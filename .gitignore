@@ -1,0 +1,15 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Environment variables
+.env
+.env.*
+
+# macOS
+.DS_Store
+
+# Figma Plugin
+figma-plugin/
