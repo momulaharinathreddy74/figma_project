@@ -7,8 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from supabase import create_client, Client
 from normalizer import normalize_figma_document
-from normalizer import normalize_figma_document
-from classifier import classify_components
+from classifier import classify_design as split_and_classify
 
 load_dotenv()
 
@@ -248,13 +247,15 @@ def classify_design(design_id: str):
 
         raw_json = response.data[0]["design_json"]
 
-        normalized = normalize_figma_document(raw_json)
-        classified = classify_components(normalized)
+        normalized = normalize_figma_document(raw_json, max_depth=8)
+        result = split_and_classify(normalized, raw_document=raw_json)
 
         return {
             "success":           True,
             "design_id":         design_id,
-            "classifications":   classified,
+            "classifications":   result["widgets"],
+            "parts":             result["parts"],
+            "skeleton":          result["skeleton"],
         }
 
     except HTTPException:
@@ -263,4 +264,4 @@ def classify_design(design_id: str):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-
+

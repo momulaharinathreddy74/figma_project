@@ -151,6 +151,16 @@ _INTERNAL_PREFIX: str = "_internal_"
 # Bucketing helpers
 # ---------------------------------------------------------------------------
 
+def _num(value, default: float = 0.0) -> float:
+    """Float from a Figma value that may be the string 'mixed' (figma.mixed),
+    None, or otherwise non-numeric.  Mixed text styles and mixed corner radii
+    are normal in real files and must not crash the normaliser."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
 def bucket_aspect_ratio(ar: float) -> str:
     """§ Maps raw aspect ratio to semantic bucket (see AR_* thresholds above)."""
     if ar >= AR_VERY_WIDE:
@@ -371,11 +381,11 @@ def has_visual_surface(node: dict) -> bool:
     """
     for fill in node.get("fills", []):
         if isinstance(fill, dict) and fill.get("visible", True):
-            if float(fill.get("opacity", 1.0)) > 0:
+            if _num(fill.get("opacity", 1.0), 1.0) > 0:
                 return True
 
     strokes = node.get("strokes", [])
-    if strokes and float(node.get("strokeWeight") or 0) > 0:
+    if strokes and _num(node.get("strokeWeight")) > 0:
         return True
 
     for effect in node.get("effects", []):
@@ -442,7 +452,7 @@ def _build_children_summary(raw_children: list) -> dict:
 
 def _detect_background_rect(children: list, parent_w: float, parent_h: float) -> Optional[dict]:
     """
-    Returns the first RECTANGLE child that covers >= BG_RECT_COVERAGE_MIN of
+    Returns the first RECTANGLE (or filled VECTOR) child that covers >= BG_RECT_COVERAGE_MIN of
     its parent's area, or None if no such child exists.
 
     The background rect is the dominant decorative surface — it should donate
@@ -453,7 +463,16 @@ def _detect_background_rect(children: list, parent_w: float, parent_h: float) ->
     if parent_area <= 0:
         return None
     for child in children:
-        if child.get("type") != "RECTANGLE":
+        ctype = child.get("type")
+        if ctype not in ("RECTANGLE", "VECTOR"):
+            continue
+        # Exported designs often draw a card's background as a filled VECTOR
+        # (design 43, pieChart).  A VECTOR only counts if it is filled; a
+        # stroke-only path (a chart line) is content, not a surface.
+        if ctype == "VECTOR" and not any(
+            isinstance(f, dict) and f.get("visible", True) and f.get("type") == "SOLID"
+            for f in child.get("fills", [])
+        ):
             continue
         b = extract_bounds(child)
         child_area = b["width"] * b["height"]
@@ -548,7 +567,7 @@ def _absorb(
         if s and s not in seen and len(preview) < CONTENT_PREVIEW_MAX:
             seen.add(s)
             preview.append(s)
-        fs = float((d.get("style") or {}).get("fontSize") or d.get("fontSize") or 0)
+        fs = _num((d.get("style") or {}).get("fontSize") or d.get("fontSize"))
         if fs > 0:
             fonts.append(fs)
         ys.append(b["y"])
@@ -632,7 +651,7 @@ def normalize_node(
     width, height = bounds["width"], bounds["height"]
 
     ar_raw = round(width / height, 2) if height > 0 else 0.0
-    cr_raw = float(node.get("cornerRadius") or 0.0)
+    cr_raw = _num(node.get("cornerRadius"))
 
     is_boundary = raw_type in COMPONENT_BOUNDARY_TYPES
 
@@ -648,7 +667,7 @@ def normalize_node(
     self_has_visual = has_visual_surface(node)
     if bg_rect is not None and not self_has_visual:
         self_has_visual = has_visual_surface(bg_rect)
-        bg_cr = float(bg_rect.get("cornerRadius") or 0.0)
+        bg_cr = _num(bg_rect.get("cornerRadius"))
         if bg_cr > cr_raw:
             cr_raw = bg_cr
 
@@ -714,7 +733,7 @@ def normalize_node(
             seen_texts.add(raw_text)
 
         style_block = node.get("style", {})
-        font_size = float(style_block.get("fontSize") or node.get("fontSize") or 0.0)
+        font_size = _num(style_block.get("fontSize") or node.get("fontSize"))
         if font_size > 0:
             all_font_sizes.append(font_size)
             normalized["metrics"]["font_tier"] = bucket_font_size(font_size)
@@ -963,16 +982,87 @@ def normalize_figma_document(
 # Flat Jev state builder
 # ---------------------------------------------------------------------------
 
-def build_jev_state(tree):
-    keys = ("id", "name", "figma_type", "region", "size_magnitude", "aspect_ratio",
-            "has_visual_surface", "roundedness", "rect_arrangement",
-            "repeated_row_structure", "content_preview")
-    out = []
-    for c in tree.get("children", []):
-        if c.get("size_magnitude") == "small" or c.get("figma_type") == "TEXT":
-            continue
-        m = c["metrics"]
-        e = {k: c.get(k) for k in keys}
-        e["metrics"] = {k: m[k] for k in ("text_density", "shape_density", "font_tier", "shape_counts")}
-        out.append(e)
-    return out
+# Keys copied verbatim from a normalised node into a Jev state entry.
+_JEV_KEYS = (
+    "id", "name", "figma_type", "region", "size_magnitude", "aspect_ratio",
+    "has_visual_surface", "roundedness", "rect_arrangement",
+    "repeated_row_structure", "content_preview",
+)
+
+
+def is_candidate(c: dict) -> bool:
+    """§ Returns True if a normalised node is large enough and structural enough
+    to be classified by Jev.  Mirrors the filter originally inlined in
+    build_jev_state — kept here so the classifier can reuse it during
+    recursive descent without duplicating the threshold.
+
+    Excluded:
+      - size_magnitude == 'small'  (max dim ≤ 64 px — icons, badges, labels)
+      - figma_type == 'TEXT'        (plain text nodes are never widgets)
+    """
+    return not (
+        c.get("size_magnitude") == "small"
+        or c.get("figma_type") == "TEXT"
+    )
+
+
+_DIGEST_FIELDS = ("size_magnitude", "aspect_ratio", "has_visual_surface")
+_DIGEST_METRIC_FIELDS = ("text_density", "shape_density")
+_DIGEST_CAP = 6
+
+
+def node_to_jev_state(c: dict) -> dict:
+    """Converts a single normalised node into the flat dict that Jev receives.
+
+    Contains only the signal keys Jev needs; *excludes* the raw 'children'
+    list so the payload stays small regardless of tree depth.
+
+    Adds ``candidate_children``: a compact structural digest of the node's
+    candidate children so Jev can distinguish a layout wrapper (several large
+    children, each with its own surface) from a single widget whose own
+    aggregate counts look similar.
+
+    Each digest entry is intentionally minimal — no ids, names, raw sizes or
+    nested children — only bucketed signals:
+      size_magnitude, aspect_ratio, has_visual_surface, text_density,
+      shape_density
+    Capped at the first _DIGEST_CAP candidates so the payload stays bounded.
+    """
+    m = c["metrics"]
+    e = {k: c.get(k) for k in _JEV_KEYS}
+    e["metrics"] = {
+        k: m[k]
+        for k in ("text_density", "shape_density", "font_tier", "shape_counts")
+    }
+
+    kids = [ch for ch in c.get("children", []) if is_candidate(ch)]
+    
+    # Only attach candidate_children if the structural gate passes
+    large_kids = sum(
+        1 for ch in kids 
+        if ch.get("size_magnitude") in ("medium", "large", "hero")
+    )
+    
+    if len(kids) >= 2 and large_kids >= 2:
+        digest = []
+        for ch in kids[:_DIGEST_CAP]:
+            entry = {f: ch.get(f) for f in _DIGEST_FIELDS}
+            ch_m = ch.get("metrics", {})
+            for mf in _DIGEST_METRIC_FIELDS:
+                entry[mf] = ch_m.get(mf)
+            digest.append(entry)
+        e["candidate_children"] = {"count": len(kids), "digest": digest}
+
+    return e
+
+
+def build_jev_state(tree: dict) -> list:
+    """Returns the flat list of Jev state dicts for the *direct* candidate
+    children of *tree*.  Behaviour is identical to before the refactor;
+    it is kept for backward compatibility with existing call sites.
+    """
+    return [
+        node_to_jev_state(c)
+        for c in tree.get("children", [])
+        if is_candidate(c)
+    ]

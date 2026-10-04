@@ -109,6 +109,14 @@ The system maps normalizer metrics (like component shape count, dimensions, text
 
 Supports types: `kpi_card`, `kpi_strip`, `line_chart`, `bar_chart`, `table`, `ranked_list`, `sidebar_nav`, `other`.
 
+**Top-down traversal.** Classification walks the tree from the root: each node is classified, then its children are looked at to decide whether to commit the node as one component or descend into it. Key rules:
+
+- Primitive shapes (and empty / non-component nodes) never count as widgets on their own.
+- A container is only split when it has at least two widget-like children (look-ahead).
+- If Jev is unsure of the structure but gives `layout_container` a minimum hint, children are still inspected (e.g. page-sized frames with hidden names).
+- Page chrome labelled by Jev with high confidence (e.g. `top_navbar`) is kept atomic; its children are not split out.
+- `attach_layout` captures raw layout data per component by node id, for later reassembly.
+
 Each component result includes:
 ```json
 {
