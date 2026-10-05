@@ -118,7 +118,7 @@ def test_build_page_end_to_end_is_valid():
                            "needs_review": False} for i, r in enumerate(D36)],
               "parts": [{"id": "p1"}], "skeleton": []}
     ids = iter(__import__("uuid").UUID(int=k, version=4) for k in range(1, 500))
-    page, report = build_page(result, raw, slide_id="TS001", id_factory=lambda: str(next(ids)))
+    page, report = build_page(result, raw, slide_id="TS001", id_factory=lambda: str(next(ids)), include_chrome=True)
     assert report["validation_errors"] == [], report
     assert report["grid_warnings"] == [] and report["unmapped_labels"] == []
     assert len(page["widgets"]) == len(D36) == len(page["tiles"])
@@ -302,7 +302,7 @@ def test_build_page_absorbs_keeps_text_and_skips_empty_panels():
     result = {"widgets": [{"id": str(i), "name": r[0], "label": r[0], "confidence": 0.9,
                            "needs_review": False} for i, r in enumerate(rows)], "parts": [], "skeleton": []}
     raw["absoluteBoundingBox"].update(width=1000, height=600)
-    page, report = build_page(result, raw, slide_id="TS002")
+    page, report = build_page(result, raw, slide_id="TS002", include_chrome=True)
     assert report["validation_errors"] == []
     assert report["absorbed_into_parent"] == {"0": ["1"]}
     assert report["skipped_empty"] == ["3"]
@@ -462,7 +462,7 @@ def test_rule9_parts_with_text_inside_bounds_join_the_nearest_tile():
     result = {"widgets": [{"id": str(i), "name": r[0], "label": r[0], "confidence": 0.9, "needs_review": False}
                           for i, r in enumerate(rows)],
               "parts": [{"id": "p1", "label": "header"}, {"id": "p2", "label": "other"}], "skeleton": []}
-    page, report = build_page(result, raw, slide_id="TS004")
+    page, report = build_page(result, raw, slide_id="TS004", include_chrome=True)
     assert report["parts_placed"] == [{"node_id": "p1", "label": "header", "bbox": [220, 30, 100, 20], "into": "1", "as": "text"}]
     assert [(x["node_id"], x["bbox"], x["reason"]) for x in report["parts_not_placed"]] == \
         [("p2", [220, 300, 100, 20], "no text and no visible fill")]
@@ -1096,3 +1096,116 @@ def test_text_loss_uses_text_lines_not_decorations():
     notes = []
     assert build_widget(_comp("line_chart"), raw, "TS001", 1, "id", notes=notes)["type"] == "line"
     assert _panel_reasons(notes) == []
+
+
+# ---------------------------------------------------------------------------
+# Page chrome (sidebar) option, shared-chart-limits groups, generic titles
+# ---------------------------------------------------------------------------
+from generator.build_page import is_generic_name
+
+
+def _d36_result():
+    return {"widgets": [{"id": str(i), "name": r[0], "label": r[0], "confidence": 0.9, "needs_review": False}
+                        for i, r in enumerate(D36)], "parts": [], "skeleton": []}
+
+
+def test_sidebar_is_excluded_by_default_and_the_rest_spans_12_columns():
+    page, report = build_page(_d36_result(), _raw_doc(D36), slide_id="TS010")
+    assert report["validation_errors"] == [] and len(page["tiles"]) == len(D36) - 1
+    assert report["chrome_excluded"] == [{"node_id": "0", "name": "sidebar_nav", "label": "sidebar_nav",
+                                          "reason": "page chrome excluded: sidebar_nav"}]
+    assert page["tiles"][0]["cols"] == 12                       # the header now spans the whole width
+    _, _, pos = flow_positions(page["tiles"])
+    cells = [[0] * GRID for _ in range(GRID)]
+    for t, (r, c) in zip(page["tiles"], pos):
+        for rr in range(r, r + t["rows"]):
+            for cc in range(c, c + t["cols"]):
+                cells[rr][cc] += 1
+    assert all(sum(row) == GRID for row in cells) and all(v == 1 for row in cells for v in row)
+
+
+def test_include_chrome_restores_the_sidebar_tile():
+    page, report = build_page(_d36_result(), _raw_doc(D36), slide_id="TS011", include_chrome=True)
+    assert len(page["tiles"]) == len(D36) and (page["tiles"][0]["cols"], page["tiles"][0]["rows"]) == (2, 12)
+    assert report["chrome_excluded"] == []
+
+
+def test_components_and_parts_inside_the_sidebar_leave_with_it():
+    rows = [("sidebar_nav", 0, 0, 200, 600), ("promo_card", 10, 400, 150, 100), ("header", 200, 0, 800, 100),
+            ("kpi_card", 200, 120, 800, 200)]
+    raw = _raw_doc(rows)
+    raw["absoluteBoundingBox"].update(width=1000, height=600)
+    raw["children"].append({"id": "p1", "type": "GROUP", "name": "footer",
+                            "absoluteBoundingBox": {"x": 10, "y": 550, "width": 100, "height": 20},
+                            "children": [_txt("p1t", "Made with care", 10, 550)]})
+    result = {"widgets": [{"id": str(i), "name": r[0], "label": r[0], "confidence": 0.9, "needs_review": False}
+                          for i, r in enumerate(rows)], "parts": [{"id": "p1", "label": "other"}], "skeleton": []}
+    page, report = build_page(result, raw, slide_id="TS012")
+    assert len(page["tiles"]) == 2 and report["validation_errors"] == []
+    reasons = {e["node_id"]: e["reason"] for e in report["chrome_excluded"]}
+    assert reasons == {"0": "page chrome excluded: sidebar_nav", "1": "page chrome excluded: nested in sidebar_nav",
+                       "p1": "page chrome excluded: part inside excluded chrome"}
+    assert report["parts_tiled"] == [] and report["parts_not_placed"] == []
+
+
+def _pair_card(i, y):
+    return {"id": f"b{i}", "name": f"bars{i}", "type": "FRAME", "visible": True, "opacity": 1,
+            "absoluteBoundingBox": {"x": 0, "y": y, "width": 500, "height": 300},
+            "fills": _fill(1, 1, 1), "children": [
+                _txt(f"b{i}t", "Revenue", 10, y + 5, 16), _txt(f"b{i}l1", "Electronics", 20, y + 60),
+                _txt(f"b{i}v1", "30.0%", 330, y + 60), _txt(f"b{i}l2", "Fashion", 20, y + 120),
+                _txt(f"b{i}v2", "18.0%", 250, y + 120), _txt(f"b{i}l3", "Home", 20, y + 180),
+                _txt(f"b{i}v3", "12.0%", 200, y + 180)]}
+
+
+def _pairs_doc(n):
+    return {"id": "root", "name": "Bars", "type": "FRAME", "absoluteBoundingBox": {"x": 0, "y": 0, "width": 500, "height": 300 * n},
+            "children": [_pair_card(i, i * 300) for i in range(n)]}, \
+           {"widgets": [{"id": f"b{i}", "name": f"bars{i}", "label": "bar_chart", "confidence": .9, "needs_review": False}
+                        for i in range(n)], "parts": [], "skeleton": []}
+
+
+def test_two_or_more_msbar2d_widgets_get_one_shared_chart_limits_group():
+    doc, res = _pairs_doc(2)
+    page, report = build_page(res, doc, slide_id="TS013")
+    ms = [w["widgetId"] for w in page["widgets"] if w["type"] == "msBar2d"]
+    assert len(ms) == 2 and report["validation_errors"] == []
+    assert page["widgetGroups"] == [{"type": "shared-chart-limits", "widgetIds": ms}]
+    doc, res = _pairs_doc(1)
+    page, report = build_page(res, doc, slide_id="TS014")
+    assert [w["type"] for w in page["widgets"]] == ["bar2d", "msBar2d"] and page["widgetGroups"] == []
+    page, _ = build_page(_d36_result(), _raw_doc(D36), slide_id="TS015")
+    assert page["widgetGroups"] == []
+
+
+def test_validator_checks_shared_chart_limits_groups():
+    doc, res = _pairs_doc(2)
+    page, _ = build_page(res, doc, slide_id="TS016")
+    assert validate_page(page) == []
+    ms = page["widgetGroups"][0]["widgetIds"]
+    other = next(w["widgetId"] for w in page["widgets"] if w["type"] == "bar2d")
+    page["widgetGroups"] = [{"type": "shared-chart-limits", "widgetIds": [ms[0], other]}]
+    assert any("not msBar2d" in e for e in validate_page(page))
+    page["widgetGroups"] = [{"type": "shared-chart-limits", "widgetIds": [ms[0]]}]
+    assert any("at least two" in e for e in validate_page(page))
+    page["widgetGroups"] = [{"widgetIds": ms}]
+    assert any("missing type" in e for e in validate_page(page))
+
+
+def test_generic_names_are_recognised():
+    for generic in ("Frame 29", "Frame 696", "Group 12", "Desktop - 3", "Page 1", "draft", "body", "bodi", "div",
+                    "Main Content", "Untitled", "", None):
+        assert is_generic_name(generic), generic
+    for real in ("Dashboard", "Food Delivery Dashboard", "Revenue Analytics Card", "Compliance Engine", "Q3 Sales"):
+        assert not is_generic_name(real), real
+
+
+def test_generic_design_name_uses_the_first_header_text_else_keeps_the_name():
+    result = _d36_result()
+    page, _ = build_page(result, _raw_doc(D36), slide_id="TS017", title="Frame 29")
+    assert page["title"] == "header title"                            # first header text from the design
+    page, _ = build_page(result, _raw_doc(D36), slide_id="TS018", title="Sales dashboard")
+    assert page["title"] == "Sales dashboard"                         # a real name is kept
+    no_header = {"widgets": [w for w in result["widgets"] if w["label"] != "header"], "parts": [], "skeleton": []}
+    page, _ = build_page(no_header, _raw_doc(D36), slide_id="TS019", title="Desktop - 3")
+    assert page["title"] == "Desktop - 3"                             # no header: fall back to the name

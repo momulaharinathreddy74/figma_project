@@ -87,7 +87,7 @@ def client(monkeypatch, tmp_path):
 
 
 def test_generate_response_shape(client):
-    r = client.post(f"/designs/{DESIGN_ID}/generate")
+    r = client.post(f"/designs/{DESIGN_ID}/generate?include_chrome=true")
     assert r.status_code == 200
     body = r.json()
     assert set(body) == {"page", "report", "layout", "source", "flags", "unplaced", "classifier"}
@@ -121,7 +121,7 @@ def test_layout_rows_sum_to_12_and_use_the_flow_order_placement(client):
 
 
 def test_flagged_tile_and_fill_come_through(client):
-    layout = client.post(f"/designs/{DESIGN_ID}/generate").json()["layout"]
+    layout = client.post(f"/designs/{DESIGN_ID}/generate?include_chrome=true").json()["layout"]
     table = next(t for t in layout if t["widget_types"] == ["table"])
     assert table["flagged"] and any("low confidence" in r for r in table["reasons"])
     assert not next(t for t in layout if t["source_node_ids"] == ["3:1"])["flagged"]
@@ -244,3 +244,20 @@ def test_zero_widgets_from_the_generator_is_a_422_and_is_not_cached(client, monk
     r = client.post(f"/designs/{DESIGN_ID}/generate")
     assert r.status_code == 422 and "0 widgets" in r.json()["detail"]
     assert not os.path.exists(classify_cache._path(DESIGN_ID))
+
+
+# ---------------------------------------------------------------------------
+# include_chrome
+# ---------------------------------------------------------------------------
+
+def test_sidebar_is_left_out_by_default_and_include_chrome_restores_it(client):
+    default = client.post(f"/designs/{DESIGN_ID}/generate").json()
+    assert len(default["page"]["tiles"]) == 7 and default["layout"][0]["cols"] == 12
+    assert [e["reason"] for e in default["report"]["chrome_excluded"]] == ["page chrome excluded: sidebar_nav"]
+    assert any(f["kind"] == "chrome_excluded" and f["text"] == "page chrome excluded: sidebar_nav"
+               for f in default["flags"]["info"])
+    side = next(b for b in default["source"]["boxes"] if b["node_id"] == "2:1")      # still drawn, as an untiled box
+    assert side["tile_id"] is None
+    full = client.post(f"/designs/{DESIGN_ID}/generate?include_chrome=true").json()
+    assert len(full["page"]["tiles"]) == 8 and (full["layout"][0]["cols"], full["layout"][0]["rows"]) == (2, 12)
+    assert full["report"]["chrome_excluded"] == []

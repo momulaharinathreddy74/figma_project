@@ -307,12 +307,13 @@ def classify_design(design_id: str, reclassify: bool = False):
 # -------------------------
 
 @app.post("/designs/{design_id}/generate")
-def generate_design(design_id: str, reclassify: bool = False):
+def generate_design(design_id: str, reclassify: bool = False, include_chrome: bool = False):
     """Returns {page, report, layout, source, flags, unplaced, classifier}: the page.json, the
     generator's review report, one layout entry per tile (flow-order cell position, widget type, title,
     source node ids, flag), the classified boxes with the frame size, the flags split into "attention"
     and "info", the parts that were not placed, and where the classifier result came from ("cached",
-    "fresh" or "fresh (cache outdated)").  ?reclassify=true forces a fresh classifier call.
+    "fresh" or "fresh (cache outdated)").  ?reclassify=true forces a fresh classifier call.  ?include_chrome=true keeps the sidebar (page chrome)
+    in the tiles; by default components labelled sidebar_nav are left out and the grid reflows.
     422 when there is nothing to generate; such results are not cached."""
     try:
         row = _fetch_design_row(design_id)
@@ -322,7 +323,8 @@ def generate_design(design_id: str, reclassify: bool = False):
             raise HTTPException(status_code=422, detail=(
                 "The classifier returned no components for this design (a flat or ungrouped frame?), "
                 "so there is nothing to generate. Not cached."))
-        out = generate_page(raw_json, result, design_id=design_id, name=row.get("name"))
+        out = generate_page(raw_json, result, design_id=design_id, name=row.get("name"),
+                            include_chrome=include_chrome)
         if not out["page"]["widgets"]:
             raise HTTPException(status_code=422, detail=(
                 f"The generator produced 0 widgets from {len(result['widgets'])} classified component(s) "

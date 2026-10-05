@@ -6,6 +6,7 @@
 `report` lists everything a human should look at; the page itself is always returned and
 carries no extra keys beyond the Vista format.
 """
+import re
 import uuid
 
 from .background import build_background, contrast_issues, find_surface
@@ -132,14 +133,63 @@ def _share_roll_patterns(comps, raw_idx, parents, extras):
 
 
 def build_page(result, raw_document, slide_id="FG001", title=None, description=" ",
-               id_factory=lambda: str(uuid.uuid4())):
+               id_factory=lambda: str(uuid.uuid4()), include_chrome=False):
     """-> (page, report).  See build_page_traced() for the variant that also returns a trace."""
-    page, report, _ = build_page_traced(result, raw_document, slide_id, title, description, id_factory)
+    page, report, _ = build_page_traced(result, raw_document, slide_id, title, description, id_factory,
+                                        include_chrome)
     return page, report
 
 
+CHROME_LABELS = {"sidebar_nav"}          # page chrome left out of the tiles unless include_chrome is set
+GENERIC_NAME = re.compile(
+    r"^\s*((frame|group|desktop|page|mobile|tablet|artboard|screen|slide|rectangle|section|component|instance|"
+    r"layout|container|design)\s*[-_ ]*\d*|untitled\s*\d*|draft\s*\d*|bod(y|i)|div|main content|content|"
+    r"copy( of .*)?)\s*$", re.I)
+
+
+def is_generic_name(name):
+    """True for Figma's default or throwaway names (Frame 29, Desktop - 3, draft, body, div, Main Content...)."""
+    return not (name or "").strip() or bool(GENERIC_NAME.match(name))
+
+
+def _split_chrome(comps):
+    """-> (kept, excluded).  Components labelled as page chrome are left out, together with components
+    that lie (80 % or more) inside one of them, so nothing from the sidebar reflows into the content."""
+    chrome = [c for c in comps if c.get("label") in CHROME_LABELS]
+    if not chrome:
+        return comps, []
+    excluded, kept = [], []
+    for c in comps:
+        if c in chrome:
+            excluded.append(dict(c, chrome_reason=f"page chrome excluded: {c['label']}"))
+            continue
+        area = c["box"].w * c["box"].h
+        host = next((h for h in chrome if area > 0 and _overlap(c["box"], h["box"]) / area >= 0.8), None)
+        if host:
+            excluded.append(dict(c, chrome_reason=f"page chrome excluded: nested in {host['label']}"))
+        else:
+            kept.append(c)
+    return kept, excluded
+
+
+def _overlap(a, b):
+    ix = max(0.0, min(a.x1, b.x1) - max(a.x, b.x))
+    iy = max(0.0, min(a.y1, b.y1) - max(a.y, b.y))
+    return ix * iy
+
+
+def _first_header_text(comps, raw_idx, extras):
+    """The first real text line of the top-most component labelled header."""
+    heads = sorted((c for c in comps if c.get("label") == "header"), key=lambda c: (c["box"].y, c["box"].x))
+    for c in heads:
+        for t in component_texts(raw_idx.get(c["id"]) or {}, c["box"], extras.get(c["id"], [])):
+            if any(ch.isalpha() for ch in t["text"]):
+                return t["text"]
+    return None
+
+
 def build_page_traced(result, raw_document, slide_id="FG001", title=None, description=" ",
-                      id_factory=lambda: str(uuid.uuid4())):
+                      id_factory=lambda: str(uuid.uuid4()), include_chrome=False):
     """-> (page, report, trace).  Same pipeline as build_page; trace adds what the preview needs:
     trace["components"]: every component the grid saw (id, name, label, confidence, needs_review,
     box, parts that became components), trace["tile_sources"]: component ids per tile (parallel to
@@ -150,8 +200,25 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
 
     comps, page_box, missing = components_from_result(result, raw_document)
     comps, unmapped = map_components(comps)
-    comps, tiled_part_ids = _parts_to_components(result.get("parts", []), comps, raw_idx, page_box)
-    trace_components = [dict(c) for c in comps]
+    all_parts = list(result.get("parts", []))
+    chrome = []
+    if not include_chrome:
+        comps, chrome = _split_chrome(comps)
+        # parts lying inside excluded chrome (a sidebar footer, say) are excluded with it
+        host_boxes = [c["box"] for c in chrome if c.get("chrome_reason", "").endswith(tuple(CHROME_LABELS))]
+        kept_parts = []
+        for p in all_parts:
+            b = (raw_idx.get(p.get("id")) or {}).get("absoluteBoundingBox")
+            cx, cy = (b["x"] + b["width"] / 2, b["y"] + b["height"] / 2) if b else (None, None)
+            host = next((h for h in host_boxes if b and h.x <= cx <= h.x1 and h.y <= cy <= h.y1), None)
+            if host is not None:
+                chrome.append({"id": p.get("id"), "name": p.get("name"), "label": p.get("label"),
+                               "chrome_reason": "page chrome excluded: part inside excluded chrome"})
+            else:
+                kept_parts.append(p)
+        all_parts = kept_parts
+    comps, tiled_part_ids = _parts_to_components(all_parts, comps, raw_idx, page_box)
+    trace_components = [dict(c) for c in comps] + [dict(c) for c in chrome if "box" in c]
     # components mostly inside another belong to it (their text is kept on the parent)
     comps, absorbed = absorb_nested(comps)
     extras = {c["id"]: [raw_idx[i] for i in c["absorbed"] if i in raw_idx] for c in comps}
@@ -167,7 +234,7 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
     if missing:
         warnings.append(f"no pixel box for components (skipped): {missing}")
 
-    parts = [p for p in result.get("parts", []) if p.get("id") not in tiled_part_ids]
+    parts = [p for p in all_parts if p.get("id") not in tiled_part_ids]
     if comps and grid.get("bounds"):
         part_extras, parts_placed, parts_not_placed = _place_parts(parts, comps, raw_idx, grid["bounds"], page_box)
         for cid, nodes in part_extras.items():
@@ -227,12 +294,17 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
     backdrop = page_fill or "#FFFFFF"
     unit = (page_box.w / 12, page_box.h / 12) if page_box.w > 0 and page_box.h > 0 else None
     paths, drawn, bg_extra = build_background(bg_items, backdrop, unit)
+    # all msBar2d widgets share one scale (the company sample's shared-chart-limits group)
+    ms_ids = [w["widgetId"] for w in widgets if w["type"] == "msBar2d"]
+    widget_groups = [{"type": "shared-chart-limits", "widgetIds": ms_ids}] if len(ms_ids) >= 2 else []
+    if title is None or is_generic_name(title):
+        title = _first_header_text(comps, raw_idx, extras) or title
     page = {
         "contentId": slide_id, "slideId": slide_id, "pageId": id_factory(),
         "title": title or root.get("name") or "Untitled",
         "description": description,
         "widgets": widgets, "tiles": tiles,
-        "footnotes": [], "widgetGroups": [],
+        "footnotes": [], "widgetGroups": widget_groups,
         "backgroundPaths": paths,
     }
 
@@ -255,7 +327,7 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
         if pid in skipped_empty:
             node = raw_idx.get(pid) or {}
             b = node.get("absoluteBoundingBox") or {}
-            part = next((p for p in result.get("parts", []) if p.get("id") == pid), {})
+            part = next((p for p in all_parts if p.get("id") == pid), {})
             parts_not_placed.append({"node_id": pid, "label": part.get("label"),
                                      "bbox": [round(b.get(k, 0)) for k in ("x", "y", "width", "height")],
                                      "reason": "fill only: no text to show, not a widget"})
@@ -293,6 +365,8 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
         "parts_tiled": [pid for pid in tiled_part_ids if pid not in skipped_empty and pid in by_id],
         "parts_placed": parts_placed,
         "parts_not_placed": parts_not_placed,
+        "chrome_excluded": [{"node_id": c["id"], "name": c.get("name"), "label": c.get("label"),
+                             "reason": c["chrome_reason"]} for c in chrome],
     }
     trace = {"components": trace_components, "tile_sources": [list(t["ids"]) for t in grid["tiles"]],
              "absorbed": absorbed, "page_box": page_box}

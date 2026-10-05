@@ -132,7 +132,16 @@ def validate_page(page: dict) -> list:
             errors.append(f"backgroundPaths[{n}]: outside the 12x12 grid")
 
     # --- widgetGroups
+    types = {w.get("widgetId"): w.get("type") for w in widgets}
     for n, g in enumerate(page.get("widgetGroups") or []):
+        if not g.get("type"):
+            errors.append(f"widgetGroups[{n}]: missing type")
+        if g.get("type") == "shared-chart-limits":
+            if len(g.get("widgetIds") or []) < 2:
+                errors.append(f"widgetGroups[{n}]: shared-chart-limits needs at least two widgets")
+            for i in g.get("widgetIds") or []:
+                if i in types and types[i] != "msBar2d":
+                    errors.append(f"widgetGroups[{n}]: widget {i!r} is {types[i]}, not msBar2d")
         for i in g.get("widgetIds") or []:
             if i not in widget_ids:
                 errors.append(f"widgetGroups[{n}]: widgetId {i!r} not found")

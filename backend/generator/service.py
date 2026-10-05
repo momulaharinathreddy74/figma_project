@@ -147,6 +147,9 @@ def build_flags(report, layout, source):
                 row = {"kind": kind, "node_ids": [i["node_id"]], "where": f"{v['name']} ({cid})",
                        "text": i["text"], "color": i["color"], "surface": i["surface"], "ratio": i["ratio"]}
                 (attention if kind == "invisible_text" else info).append(row)      # ratio 1.5-3 is info only
+    for e in report["chrome_excluded"]:
+        info.append({"kind": "chrome_excluded", "node_ids": [e["node_id"]],
+                     "where": f"{e.get('name') or e['node_id']} ({e.get('label')})", "text": e["reason"]})
     for e in report["validation_errors"]:
         attention.append({"kind": "validation_error", "text": e})
     for t in report["unverified_templates"]:
@@ -200,13 +203,14 @@ def build_unplaced(report, trace, raw_document):
     return out
 
 
-def generate(raw_document, classify_result, design_id=None, name=None):
+def generate(raw_document, classify_result, design_id=None, name=None, include_chrome=False):
     """-> {"page", "report", "layout", "source", "flags", "unplaced"} for one design.
 
     classify_result is classify_design()'s dict ({"widgets", "parts", "skeleton"}).
     """
     slide_id = "G" + re.sub(r"[^0-9A-Za-z]", "", str(design_id or "")).upper()[-4:].rjust(4, "0")
-    page, report, trace = build_page_traced(classify_result, raw_document, slide_id=slide_id, title=name)
+    page, report, trace = build_page_traced(classify_result, raw_document, slide_id=slide_id, title=name,
+                                            include_chrome=include_chrome)
     layout = build_layout(page, report, trace)
     source = build_source(trace, layout)
     return {"page": page, "report": report, "layout": layout, "source": source,

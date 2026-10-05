@@ -200,6 +200,8 @@
       <button class="gbtn" onclick="generateDesign()">Generate</button>
       <label style="display:inline;font-weight:400;font-size:12px;margin-left:6px;">
         <input type="checkbox" id="reclassify"> Re-classify (ignore the cached classifier result)</label>
+      <label style="display:inline;font-weight:400;font-size:12px;margin-left:6px;">
+        <input type="checkbox" id="include-chrome"> Include page chrome (sidebar)</label>
     </div>
 
     <!-- Classify results card -->
@@ -459,8 +461,9 @@
 
     async function runGenerate(id, name, reclassify = false) {
       const t0 = performance.now();
+      const q = [reclassify && "reclassify=true", $("include-chrome").checked && "include_chrome=true"].filter(Boolean).join("&");
       try {
-        const res = await fetch(`${API_BASE}/designs/${encodeURIComponent(id)}/generate${reclassify ? "?reclassify=true" : ""}`,
+        const res = await fetch(`${API_BASE}/designs/${encodeURIComponent(id)}/generate${q ? "?" + q : ""}`,
                                 { method: "POST" });
         const ms = Math.round(performance.now() - t0);
         let body = null;
@@ -565,7 +568,8 @@
       const infoKinds = k => flags.info.filter(f => k.includes(f.kind));
       h += "<h2>Info</h2>" + (flags.info.length
         ? group("Low-contrast text (ratio 1.5-3)", infoKinds(["low_contrast"]), "") +
-          group("Normalisations (digit-roll numbers joined or moved)", infoKinds(["digit_roll"]), "")
+          group("Normalisations (digit-roll numbers joined or moved)", infoKinds(["digit_roll"]), "") +
+          group("Page chrome left out", infoKinds(["chrome_excluded"]), "")
         : '<div class="gen-note">No info notes.</div>');
       h += "<h2>Unplaced parts</h2>" + (unplaced.length
         ? "<ul>" + cap(unplaced).map(u => `<li>${esc(u.name || u.node_id)} <code>${esc(u.node_id)}</code> — ` +

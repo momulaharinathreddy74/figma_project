@@ -45,7 +45,7 @@ def test_accept_then_compare_is_clean(samples, tmp_path):
     code, lines = _run(samples, tmp_path, "--accept")
     assert code == 0 and "1 designs" in lines[-1]
     base = json.load(open(tmp_path / ".cache" / "baseline.json"))["designs"]["7"]
-    assert base["tile_count"] == 8 and base["tiles"][0] == [2, 12, "column2d"]
+    assert base["tile_count"] == 7 and base["tiles"][0][:2] == [12, 1]      # sidebar left out, header spans 12
     assert base["attention_items"] >= 1                                   # the low-confidence table
     code, lines = _run(samples, tmp_path)
     assert code == 0 and lines == ["1 designs compared, 0 difference(s)"]
@@ -67,7 +67,8 @@ def test_changes_are_printed_and_accept_rewrites_the_baseline(samples, tmp_path)
             w["label"] = "bar_chart"                                      # the line chart becomes a bar chart
     p.write_text(json.dumps(data))
     code, lines = _run(samples, tmp_path)
-    assert code == 1 and "design 7: tile 5: 5x4 line -> 5x4 column2d" in lines
+    assert code == 1 and any(l.startswith("design 7: tile") and " line -> " in l and l.endswith("column2d")
+                             for l in lines)
     assert lines[-1].endswith("difference(s)")
     code, _ = _run(samples, tmp_path, "--accept")
     assert code == 0 and _run(samples, tmp_path)[0] == 0
