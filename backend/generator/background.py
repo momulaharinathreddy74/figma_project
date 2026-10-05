@@ -92,13 +92,19 @@ def light_chips(texts, shapes, box, emitted=None):
     return out
 
 
-def _rect_path(tile, box, r, warnings, label):
+def _rect_path(tile, box, r, warnings, label, unit=None):
     """Rectangle r (x,y,w,h,fill,stroke,radius; component-relative px) as a path inside the tile.
 
-    Cells come from the tile's own grid unit (box.w/cols wide, box.h/rows tall).  Margins are the
-    pixel remainders inside those cells; margins that would leave no size are clamped (and logged).
+    Cells use one grid unit for the whole page, `unit` = (column px, row px) = page frame / 12 (the
+    coordinate system the grid is cut in); without it the tile's own box / cells is used.  The shape's
+    position relative to its component is counted in those cells from the tile's first cell.  Margins
+    are the pixel remainders inside the cells; margins that would leave no size are clamped (and
+    logged), and a shape beyond the tile's cells is pinned to the last cell with a warning.
     """
-    cw, rh = box.w / tile["cols"], box.h / tile["rows"]
+    cw, rh = unit if unit else (box.w / tile["cols"], box.h / tile["rows"])
+    if r["x"] >= tile["cols"] * cw or r["y"] >= tile["rows"] * rh:
+        warnings.append(f"{label}: lies beyond the tile's {tile['cols']}x{tile['rows']} cells "
+                        f"(unit {cw:.1f}x{rh:.1f}px); pinned to the last cell")
     c0 = max(0, min(tile["cols"] - 1, int(r["x"] // cw)))
     c1 = max(c0 + 1, min(tile["cols"], math.ceil((r["x"] + r["w"]) / cw)))
     r0 = max(0, min(tile["rows"] - 1, int(r["y"] // rh)))
@@ -143,19 +149,23 @@ def _extra_surface(extra, box):
             "radius": radius, "name": raw.get("name") or ""}
 
 
-def _margin_record(it, tile, box, kind, name, path):
+def _margin_record(it, tile, box, kind, name, path, unit=None):
     """Report-only description of a margin-positioned path and the unit its margins assume."""
     return {"tile_node_id": it.get("cid"), "tile": f"{tile['cols']}x{tile['rows']} @ row {tile['row']}, col {tile['col']}",
             "kind": kind, "name": name, "cells": {k: path[k] for k in ("colOffset", "colSpan", "rowOffset", "rowSpan")},
             "margins_px": {k: path[k] for k in ("marginTop", "marginRight", "marginBottom", "marginLeft") if k in path},
-            "row_height_px": round(box.h / tile["rows"], 1), "col_width_px": round(box.w / tile["cols"], 1),
-            "assumption": "1 design px = 1 margin px; a grid row = component height / tile rows, "
+            "row_height_px": round(unit[1] if unit else box.h / tile["rows"], 1),
+            "col_width_px": round(unit[0] if unit else box.w / tile["cols"], 1),
+            "unit_source": "page frame / 12 (same for every tile)" if unit else "component box / tile cells",
+            "assumption": "1 design px = 1 margin px; a grid row = page frame height / 12, "
+                          "a column = page frame width / 12" if unit else
+                          "1 design px = 1 margin px; a grid row = component height / tile rows, "
                           "a column = component width / tile cols"}
 
 
-def build_background(items, backdrop="#FFFFFF"):
+def build_background(items, backdrop="#FFFFFF", unit=None):
     """items: [{"tile","box","raw","ancestors","texts","shapes","extras","emitted","cid","name"}]
-    for single-widget tiles.
+    for single-widget tiles.  unit = (column px, row px) = page frame / 12, the same for every tile.
 
     Returns (paths, drawn, extra) where drawn[i] = {"surface": hex|None, "chips": [rect dicts]}
     (component-relative px) and extra = {"tiles_without_surface": [...], "background_warnings": [...]}.
@@ -194,17 +204,17 @@ def build_background(items, backdrop="#FFFFFF"):
         for extra in it.get("extras", []):
             r = _extra_surface(extra, box)
             if r:
-                p = _rect_path(tile, box, r, warnings, f"{label} absorbed {r['name']!r}")
+                p = _rect_path(tile, box, r, warnings, f"{label} absorbed {r['name']!r}", unit)
                 if p:
                     paths.append(p)
                     info["chips"].append(r)
-                    margin_shapes.append(_margin_record(it, tile, box, "banner/absorbed surface", r["name"], p))
+                    margin_shapes.append(_margin_record(it, tile, box, "banner/absorbed surface", r["name"], p, unit))
         for chip in light_chips(it["texts"], it["shapes"], box, it.get("emitted")):
-            p = _rect_path(tile, box, chip, warnings, f"{label} chip")
+            p = _rect_path(tile, box, chip, warnings, f"{label} chip", unit)
             if p:
                 paths.append(p)
                 info["chips"].append(chip)
-                margin_shapes.append(_margin_record(it, tile, box, "chip/pill/badge", chip["name"], p))
+                margin_shapes.append(_margin_record(it, tile, box, "chip/pill/badge", chip["name"], p, unit))
     return paths, drawn, {"tiles_without_surface": no_surface, "background_warnings": warnings,
                           "margin_shapes": margin_shapes}
 

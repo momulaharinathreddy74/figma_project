@@ -213,7 +213,8 @@ def build_page(result, raw_document, slide_id="FG001", title=None, description="
         if isinstance(f, dict) and f.get("type") == "SOLID" and f.get("visible", True):
             page_fill = _hex_of(f.get("color"))
     backdrop = page_fill or "#FFFFFF"
-    paths, drawn, bg_extra = build_background(bg_items, backdrop)
+    unit = (page_box.w / 12, page_box.h / 12) if page_box.w > 0 and page_box.h > 0 else None
+    paths, drawn, bg_extra = build_background(bg_items, backdrop, unit)
     page = {
         "contentId": slide_id, "slideId": slide_id, "pageId": id_factory(),
         "title": title or root.get("name") or "Untitled",

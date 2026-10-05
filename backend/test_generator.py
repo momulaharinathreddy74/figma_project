@@ -824,3 +824,28 @@ def test_report_lists_margin_shapes_with_the_row_height_assumption_and_page_back
     _, report = build_page(result, raw, slide_id="TS009")
     assert report["page_background"] == {"color": "#FFFFFF", "found_in_page_frame": True, "source": "page frame solid fill"}
     assert [x["node_id"] for x in report["tiles_skipped_fill_equals_page_background"]] == ["0"]
+
+
+def test_margin_unit_is_page_frame_over_12_for_a_component_taller_than_the_frame():
+    # design-36 sidebar: 1440px box, 1128px frame; the pill must stay inside its row span
+    side = {"id": "s", "type": "FRAME", "absoluteBoundingBox": {"x": 0, "y": 0, "width": 256, "height": 1440},
+            "children": [{**_shape("pill", "Nav Item / Element 1", "FRAME", 16, 109, 224, 48,
+                                   _fill(0.388, 0.4, 0.945)), "cornerRadius": 8,
+                          "children": [_light("lbl", "Dashboard", 60, 121)]}]}
+    box, tile = Box(0, 0, 256, 1440), {"col": 0, "row": 0, "cols": 2, "rows": 12}
+    unit = (1440 / 12, 1128 / 12)                                   # frame 1440x1128 / 12
+    paths, _, extra = build_background([_bg_item(side, box, tile, extract_texts(side, box))],
+                                       backdrop="#FFFFFF", unit=unit)
+    pill = [p for p in paths if p.get("borderRadius") == 8][0]
+    assert (pill["rowOffset"], pill["rowSpan"]) == (1, 1)            # not the old 120px-row cells
+    span = pill["rowSpan"] * 94.0
+    assert pill["marginTop"] > 0 and pill["marginBottom"] > 0
+    assert pill["marginTop"] + 48 + pill["marginBottom"] == span      # margins + pill fill exactly its span
+    ms = extra["margin_shapes"][0]
+    assert ms["row_height_px"] == 94.0 and ms["col_width_px"] == 120.0 and "page frame / 12" in ms["unit_source"]
+    assert extra["background_warnings"] == []
+    # a shape beyond the tile's cells is pinned to the last cell and logged
+    far = {**side, "children": [{**_shape("p2", "far", "FRAME", 16, 1300, 100, 40, _fill(0, 0, 0.3)),
+                                 "cornerRadius": 4, "children": [_light("l2", "X", 20, 1305)]}]}
+    _, _, extra2 = build_background([_bg_item(far, box, tile, extract_texts(far, box))], unit=unit)
+    assert any("beyond the tile" in w for w in extra2["background_warnings"])
