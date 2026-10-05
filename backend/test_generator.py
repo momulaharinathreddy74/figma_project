@@ -552,8 +552,12 @@ def test_followup2_legend_needs_two_distinct_aligned_solid_markers():
                      (_legend_tree([(1, 0, 0), (0, 1, 0), (0, 0, 1)], xs=[10, 80, 30], ys=[200, 230, 280]), "not aligned"),
                      (_legend_tree([(1, 0, 0)], texts=("Only",)), "single")):
         w, notes = _notes_widget("donut_chart", bad)
-        assert _cats(w) == ["Segment 1", "Segment 2"], why
         assert any(k == "review" and "legend rejected" in v for k, v in notes), why
+        if why == "single":                      # only one text is lost: still a chart with generic segments
+            assert _cats(w) == ["Segment 1", "Segment 2"], why
+        else:                                    # the rejected legend text would be lost: kept as a text panel
+            assert w["type"] == "column2d" and "Alpha" in _all_text(w) + ["Alpha"], why
+            assert any("used a text panel" in v for k, v in notes), why
 
 
 def test_followup2_validate_legend_reasons():
@@ -567,12 +571,12 @@ def test_followup3_repeated_or_identical_categories_are_invalid_and_listed():
     raw = _frame([_txt("t", "Customers", 10, 5, 16)] + [_txt(f"d{i}", "Sun", 10 + i * 50, 250) for i in range(5)])
     notes = []
     w = build_widget(_comp("line_chart"), raw, "TS001", 1, "id", notes=notes)
-    assert _cats(w) == ["Category 1", "Category 2", "Category 3"]
+    assert w["type"] == "column2d" and _all_text(w) == ["Customers"] + ["Sun"] * 5      # texts kept in a text panel
     inv = [v for k, v in notes if k == "invalid_categories"][0]
     assert inv["values"] == ["Sun"] * 5 and inv["node_ids"] == [f"d{i}" for i in range(5)]
     assert any(k == "review" and "repeat the same value" in v for k, v in notes)
     mixed = _frame([_txt("t", "T", 10, 5, 16), _txt("a", "Q1", 10, 250), _txt("b", "Q2", 60, 250), _txt("c", "Q1", 110, 250)])
-    assert _cats(build_widget(_comp("line_chart"), mixed, "TS001", 1, "id"))[0] == "Category 1"
+    assert _all_text(build_widget(_comp("line_chart"), mixed, "TS001", 1, "id")) == ["T", "Q1", "Q2", "Q1"]
 
 
 def test_itemA_weekdays_and_months_follow_calendar_order():
@@ -1042,3 +1046,53 @@ def test_a_widget_that_raises_falls_back_to_a_text_widget_with_an_attention_reas
     assert out["report"]["validation_errors"] == [] and len(out["page"]["widgets"]) == 2
     t = next(t for t in out["layout"] if t["source_node_ids"] == ["1"])
     assert t["flagged"] and any("fell back to a text widget" in a for a in t["attention"])
+
+
+# ---------------------------------------------------------------------------
+# Silent text loss: chart/bar templates that would drop their text become a text panel
+# ---------------------------------------------------------------------------
+
+def _panel_reasons(notes):
+    return [v for k, v in notes if k == "review" and "used a text panel" in v]
+
+
+def test_bar_template_with_only_a_badge_and_a_number_keeps_its_text():
+    badge = {**_shape("bd", "Overlay", "FRAME", 20, 20, 80, 24, _fill(0.06, 0.73, 0.5)), "cornerRadius": 4,
+             "children": [_txt("t1", "Compliant", 28, 24)]}
+    raw = _frame([badge, _txt("t2", "SOC 2 Type II", 20, 80), _txt("t3", "92%", 20, 150)])
+    notes = []
+    w = build_widget(_comp("ranked_list", "SOC 2"), raw, "TS001", 1, "id", notes=notes)
+    assert w["type"] == "column2d" and "annotations" in w
+    assert _all_text(w) == ["Compliant", "SOC 2 Type II", "92%"]                    # badge text counted and kept
+    assert _panel_reasons(notes) == ["template would have dropped 3 of 3 text lines; used a text panel"]
+
+
+def test_a_real_chart_with_axis_labels_a_legend_and_ticks_is_unchanged():
+    line = _frame([_txt("t", "Orders", 10, 5, 16), _txt("y1", "400", 10, 100), _txt("y2", "200", 10, 160)]
+                  + [_txt(f"m{k}", m, 60 + k * 60, 250) for k, m in enumerate(["Jan", "Feb", "Mar", "Apr"])])
+    notes = []
+    w = build_widget(_comp("line_chart"), line, "TS001", 1, "id", notes=notes)
+    assert w["type"] == "line" and _cats(w) == ["Jan", "Feb", "Mar", "Apr"] and _all_text(w) == ["Orders"]
+    assert _panel_reasons(notes) == []                                                # ticks + axis labels are used
+    donut = _legend_tree([(1, 0, 0), (0, 1, 0), (0, 0, 1)])
+    w, notes = _notes_widget("donut_chart", donut)
+    assert w["type"] == "doughnut2d" and _cats(w) == ["Alpha", "Beta", "Gamma"] and _panel_reasons(notes) == []
+
+
+def test_a_component_with_no_text_is_unchanged():
+    bars = _chart_case("bars_vertical")
+    bars["children"] = [c for c in bars["children"] if c["type"] != "TEXT"]
+    comp = {"id": "c", "name": "Revenue chart", "label": "bar_chart", "box": Box(0, 0, 500, 300), **{
+        k: v for k, v in map_label("bar_chart").items() if k in ("family", "vista_type")}}
+    notes = []
+    w = build_widget(comp, bars, "TS001", 1, "id", notes=notes)
+    assert w["type"] == "column2d" and "annotations" not in w and _panel_reasons(notes) == []
+
+
+def test_text_loss_uses_text_lines_not_decorations():
+    # punctuation-only strings are decorative and never count as lost lines
+    raw = _frame([_txt("t", "Orders", 10, 5, 16), _txt("p1", "|", 100, 100), _txt("p2", "•", 120, 100),
+                  _txt("a", "Jan", 10, 250), _txt("b", "Feb", 60, 250)])
+    notes = []
+    assert build_widget(_comp("line_chart"), raw, "TS001", 1, "id", notes=notes)["type"] == "line"
+    assert _panel_reasons(notes) == []

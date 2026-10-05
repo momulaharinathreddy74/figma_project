@@ -1037,6 +1037,130 @@
      "family": "Inter",
      "style": "Regular"
     }
+   },
+   {
+    "id": "bv0",
+    "name": "30%",
+    "type": "TEXT",
+    "characters": "30%",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 420,
+     "y": 54,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "bv1",
+    "name": "24%",
+    "type": "TEXT",
+    "characters": "24%",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 420,
+     "y": 104,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "bv2",
+    "name": "18%",
+    "type": "TEXT",
+    "characters": "18%",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 420,
+     "y": 154,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "bv3",
+    "name": "12%",
+    "type": "TEXT",
+    "characters": "12%",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 420,
+     "y": 204,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
    }
   ]
  },

@@ -592,12 +592,48 @@ def build_widgets(comp, raw, slide_id, n, new_id, extra_raw=(), notes=None):
     local = []
     try:
         widgets = _build_widgets(comp, raw, slide_id, n, new_id, extra_raw, local)
+        widgets = _text_loss_guard(comp, raw, slide_id, n, new_id, extra_raw, widgets, local)
     except Exception as e:                    # noqa: BLE001 - deliberate: one bad tile must not lose the page
         notes.append(("review", f"widget build failed for tile {comp.get('name')!r} ({comp.get('id')}): "
                                 f"{type(e).__name__}: {e}; fell back to a text widget"))
         return [_text_fallback(comp, raw, slide_id, n, new_id, extra_raw, notes)]
-    notes.extend(local)
+    notes.extend(x for x in local if x[0] not in ("used", "axis_valid"))      # internal bookkeeping
     return widgets
+
+
+def _is_text_line(t):
+    """A real text line: has a letter or digit (punctuation-only strings are decorative)."""
+    return any(ch.isalnum() for ch in t["text"])
+
+
+def text_loss(comp, raw, extra_raw, notes):
+    """(total, lost) for a chart/bar template.  A text line counts as USED when its text node is in the
+    emitted set (chart title/subtitle, bar-pair labels and values), was consumed as an axis label or legend
+    entry, or - when the chart has valid axis categories - is numeric (axis ticks and values are consumed on
+    purpose).  Lost = real lines (see _is_text_line) that are none of these."""
+    lines = [t for t in component_texts(raw, comp["box"], extra_raw, comp.get("roll_override")) if _is_text_line(t)]
+    used = set()
+    for kind, val in notes:
+        if kind in ("emitted", "used"):
+            used |= val
+    axis = any(k == "axis_valid" for k, _ in notes)
+    lost = [t for t in lines if t["id"] not in used and not (axis and _is_numeric(t["text"]))]
+    return len(lines), len(lost)
+
+
+def _text_loss_guard(comp, raw, slide_id, n, new_id, extra_raw, widgets, local):
+    """A chart or bar template that would silently drop all, or more than half, of its component's text
+    lines is replaced by a text panel (annotation-only column2d) that keeps the text, with a
+    needs-attention reason.  Genuine charts (their axis labels, legends and ticks are used) are untouched."""
+    if comp.get("family") not in ("bar", "line", "donut"):
+        return widgets
+    total, lost = text_loss(comp, raw, extra_raw, local)
+    if not total or not (lost == total or lost * 2 > total):
+        return widgets
+    # keep what explains the situation (review reasons, invalid categories); drop the chart's own bookkeeping
+    local[:] = [x for x in local if x[0] in ("review", "invalid_categories")]
+    local.append(("review", f"template would have dropped {lost} of {total} text lines; used a text panel"))
+    return [_text_fallback(comp, raw, slide_id, n, new_id, extra_raw, local)]
 
 
 def _text_fallback(comp, raw, slide_id, n, new_id, extra_raw, notes):
@@ -707,6 +743,11 @@ def _single_widget(comp, texts, shapes, slide_id, n, widget_id, prefix, notes):
             if fam == "bar":
                 w["type"] = "bar2d" if comp.get("orientation") == "horizontal" else "column2d"
                 notes.append(("unverified", "vertical bar chart"))
+        # texts consumed as categories (axis labels / legend entries) are "used"; with valid categories the
+        # chart really has axis data, so its numeric ticks and values are consumed on purpose too
+        if (bool(labels) if fam == "donut" else cats is labels):
+            notes.append(("used", {t["id"] for t in nodes}))
+            notes.append(("axis_valid", True))
         # ticks, legend and axis text only feed the data; the chart keeps title/subtitle
         if head:
             w["annotations"] = {"groups": [_annotation_group(prefix, head, box)]}
