@@ -1,0 +1,633 @@
+"""Widget templates: Vista widgets for one component.
+
+Text, fonts and colours are read from the raw Figma subtree of the component.  Chart
+data stays as placeholders (value 0), matching the company sample.  Offsets in
+annotations are Figma pixels relative to the component's top-left, used 1:1 (the
+sample does the same; the real tile pixel size is not known).
+
+Chart widgets (line, bar, doughnut) keep only title/subtitle as annotations: axis ticks,
+x-axis labels and legend entries only fill the chart's categories (data).
+
+Table config, the bar2d+msBar2d pair and image styling are NOT fully shown in the guide
+or sample, so they are reported as "unverified".
+"""
+import re
+
+CHART_OFF = {
+    "chartTopMargin": "0", "chartLeftMargin": "0",
+    "showLabels": "0", "showValues": "0", "showLegend": "0",
+    "showXAxisLine": "0", "showYAxisLine": "0",
+    "plotFillAlpha": "0", "plotHoverEffect": "0",
+    "showYAxisValues": "0", "divLineAlpha": "0", "showTooltip": "0",
+}
+DEFAULT_FONT = "Montserrat"
+DEFAULT_COLOR = "#000000"
+UNVERIFIED_FAMILIES = {"table", "image"}
+ZERO_WIDTH = re.compile("[​‌‍﻿]")
+
+
+# ---------------------------------------------------------------------------
+# Raw Figma helpers (tolerant of both plugin-API and REST field names)
+# ---------------------------------------------------------------------------
+
+def _hex(c):
+    if isinstance(c, str):
+        return c.upper() if c.startswith("#") else None
+    if isinstance(c, dict) and all(k in c for k in ("r", "g", "b")):
+        r, g, b = (max(0, min(255, round(float(c[k]) * 255))) for k in ("r", "g", "b"))
+        return f"#{r:02X}{g:02X}{b:02X}"
+    return None
+
+
+def solid_fill(node):
+    """First visible solid fill colour of a raw node as '#RRGGBB', else None."""
+    for f in node.get("fills") or []:
+        if isinstance(f, dict) and f.get("visible", True) and f.get("type", "SOLID") == "SOLID":
+            if float(f.get("opacity", 1) or 0) > 0:
+                h = _hex(f.get("color"))
+                if h:
+                    return h
+    return None
+
+
+def solid_stroke(node):
+    for s in node.get("strokes") or []:
+        if isinstance(s, dict) and s.get("visible", True):
+            h = _hex(s.get("color"))
+            if h:
+                return h
+    return None
+
+
+def fill_or_gradient(node):
+    """(hex, kind): the solid fill, else the average of a gradient's stops (kind "gradient")."""
+    f = solid_fill(node)
+    if f:
+        return f, "solid"
+    for fl in node.get("fills") or []:
+        if isinstance(fl, dict) and fl.get("visible", True) and str(fl.get("type", "")).startswith("GRADIENT"):
+            stops = [_hex(st.get("color")) for st in fl.get("gradientStops") or []]
+            stops = [h for h in stops if h]
+            if stops:
+                rgb = [[int(h[i:i + 2], 16) for i in (1, 3, 5)] for h in stops]
+                avg = [round(sum(c[k] for c in rgb) / len(rgb)) for k in range(3)]
+                return "#%02X%02X%02X" % tuple(avg), "gradient"
+    return None, None
+
+
+def has_image_fill(node):
+    return any(isinstance(f, dict) and f.get("visible", True) and f.get("type") == "IMAGE"
+               for f in node.get("fills") or [])
+
+
+def _hidden(n):
+    if n.get("visible", True) is False:
+        return True
+    try:
+        return float(n.get("opacity", 1)) == 0.0
+    except (TypeError, ValueError):
+        return False
+
+
+def _font(node):
+    st = node.get("style")
+    st = st if isinstance(st, dict) else {}
+    fn = node.get("fontName")
+    fn = fn if isinstance(fn, dict) else {}          # Figma gives a string ("mixed") for mixed fonts
+    fam = st.get("fontFamily") or fn.get("family")
+    size = st.get("fontSize") or node.get("fontSize")
+    style = fn.get("style") or ""
+    weight = st.get("fontWeight") or node.get("fontWeight") or 0
+    bold = (isinstance(weight, (int, float)) and weight >= 600) or bool(
+        re.search(r"bold|semibold|black|heavy", str(style), re.I))
+    try:
+        size = round(float(size))
+    except (TypeError, ValueError):
+        size = None
+    return fam, size, bold
+
+
+def _box(node):
+    b = node.get("absoluteBoundingBox") or {}
+    return b.get("x", 0.0), b.get("y", 0.0), b.get("width", 0.0), b.get("height", 0.0)
+
+
+def clean_text(s):
+    """Strip zero-width characters and collapse all whitespace (never truncates)."""
+    return " ".join(ZERO_WIDTH.sub("", s or "").split())
+
+
+def _is_digit_roll(raw):
+    """Animated digit counters: >3 single-digit lines, or a repeating all-digit sequence."""
+    lines = [l.strip() for l in (raw or "").split("\n") if l.strip()]
+    if len(lines) > 3 and all(len(l) == 1 and l.isdigit() for l in lines):
+        return True
+    flat = "".join(lines)
+    if len(flat) >= 6 and flat.isdigit() and len(set(flat)) > 1:
+        for k in range(1, len(flat) // 2 + 1):
+            if flat == (flat[:k] * (len(flat) // k + 1))[:len(flat)]:
+                return True
+    return False
+
+
+def _collapse_digit_nodes(out):
+    """Several single-character nodes ("1", ",", "2", "5", "0") in a row or column are one number
+    split into pieces (digit rolls, animated counters): join them into one item at the first node.
+
+    Roll columns (animated digit strips already reduced to their first line) sit at arbitrary
+    vertical offsets, so for those only the horizontal sequence counts; the joined item takes the
+    y of the first plain character (a comma, say) when there is one, else of the first node."""
+    def ok(t):
+        return len(t["text"]) == 1 and (t["text"].isdigit() or t["text"] in ",.%$")
+
+    singles = [t for t in out if ok(t)]
+    drop = set()
+    for along, across, gap in (("x", "y", 1.4), ("y", "x", 2.4)):
+        groups = []
+        for t in sorted(singles, key=lambda t: (t[along], t[across])):
+            prev = groups[-1][-1] if groups else None
+            same = prev is not None and (
+                abs(prev[across] - t[across]) <= max(4, t["size"] * 0.6)
+                or (across == "y" and (prev["roll"] or t["roll"])))
+            if same and 0 <= t[along] - prev[along] <= t["size"] * gap + 6:
+                groups[-1].append(t)
+            else:
+                groups.append([t])
+        for g in groups:
+            g = [t for t in g if id(t) not in drop]
+            if len(g) >= 3 and any(t["text"].isdigit() for t in g):
+                plain = next((t for t in g if not t["roll"]), None)
+                g[0]["text"] = "".join(t["text"] for t in g)
+                g[0]["roll"] = True
+                if plain is not None:
+                    g[0]["y"] = plain["y"]
+                drop.update(id(t) for t in g[1:])
+    return [t for t in out if id(t) not in drop]
+
+
+def extract_texts(raw, box):
+    """TEXT nodes under `raw` -> [{id, text, x, y, w, h, size, font, bold, color, groups, roll}].
+
+    x/y are relative to the component box (top-left origin).  Text is cleaned (zero-width
+    characters removed, whitespace collapsed).  A digit-roll counter is replaced by its first
+    line, and runs of single-character nodes are joined; both are marked roll=True.  Hidden
+    (invisible / opacity 0) nodes are skipped.  `groups` = lowercase names of the ancestors.
+    """
+    out = []
+
+    def walk(n, groups):
+        if _hidden(n):
+            return
+        groups = groups + ((n.get("name") or "").lower(),)
+        if n.get("type") == "TEXT":
+            chars = n.get("characters") or ""
+            roll = _is_digit_roll(chars)
+            if roll:
+                chars = next((l for l in chars.split("\n") if l.strip()), "")
+            text = clean_text(chars)
+            if text:
+                x, y, w, h = _box(n)
+                fam, size, bold = _font(n)
+                out.append({"id": n.get("id"), "text": text, "x": max(0, round(x - box.x)),
+                            "y": max(0, round(y - box.y)), "w": round(w), "h": round(h), "size": size or 12,
+                            "font": fam or DEFAULT_FONT, "bold": bold, "color": solid_fill(n) or DEFAULT_COLOR,
+                            "groups": groups, "roll": roll})
+        for c in n.get("children") or []:
+            walk(c, groups)
+
+    walk(raw, ())
+    out = _collapse_digit_nodes(out)
+    out.sort(key=lambda t: (t["y"] // 4, t["x"]))
+    return out
+
+
+def extract_shapes(raw, box):
+    """Visible non-text descendants with a size ->
+    [{id,x,y,w,h,type,radius,fill,solid,grad,image,stroke,name}]; `fill` is the solid colour or the
+    average of a gradient's stops, `solid` only a true solid fill (used for legend markers)."""
+    out = []
+
+    def walk(n, top):
+        if _hidden(n):
+            return
+        if not top and n.get("type") != "TEXT":
+            x, y, w, h = _box(n)
+            if w > 0 and h > 0:
+                try:
+                    r = float(n.get("cornerRadius") or 0)
+                except (TypeError, ValueError):
+                    r = 0.0
+                fill, kind = fill_or_gradient(n)
+                out.append({"id": n.get("id"), "x": round(x - box.x), "y": round(y - box.y), "w": round(w),
+                            "h": round(h), "type": n.get("type"), "radius": r, "fill": fill,
+                            "solid": solid_fill(n), "grad": kind == "gradient", "image": has_image_fill(n),
+                            "stroke": solid_stroke(n), "name": (n.get("name") or ""), "node": n})
+        for c in n.get("children") or []:
+            walk(c, False)
+
+    walk(raw, True)
+    return out
+
+
+def _is_numeric(s):
+    return bool(re.fullmatch(r"[\s$€£+\-−]*[\d.,]+\s*[%KkMmBb]?\+?", s))
+
+
+def _punct_only(s):
+    return not any(ch.isalnum() for ch in s)
+
+
+def _slug(s):
+    return re.sub(r"[^a-z0-9]+", "-", (s or "").lower()).strip("-") or "item"
+
+
+# ---------------------------------------------------------------------------
+# Chart structure: legend, x-axis, chips, titles
+# ---------------------------------------------------------------------------
+CHIP_MAX_AREA = 0.15      # a chip/pill is small relative to its component
+CHIP_MAX_H = 64
+CHIP_MAX_RATIO = 8        # pills are not long bars
+MARKER_MAX = 20           # legend colour markers are tiny squares/dots
+MARKER_GAP = 28
+# whole-text match: "Chart" / "Show Value" are controls, "Chart Order" is a title
+CONTROL_TEXT = re.compile(r"(show|hide)( \w+)?|view|chart|table|filter|toggle|switch|export|download|print|"
+                          r"save|menu|settings|more|see all|select|sort", re.I)
+CONTROL_NAME = re.compile(r"toggle|switch|checkbox|check box|radio|tab|button|btn|dropdown", re.I)
+WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+
+
+def find_chips(shapes, box):
+    """Small filled/stroked shapes (pills, tabs, badges, buttons)."""
+    area = (box.w * box.h) or 1.0
+    return [s for s in shapes if s["w"] * s["h"] / area < CHIP_MAX_AREA and 8 <= s["h"] <= CHIP_MAX_H
+            and s["w"] >= s["h"] * 0.8 and s["w"] <= s["h"] * CHIP_MAX_RATIO and s["w"] <= box.w * 0.6
+            and (s["fill"] or s["stroke"])
+            and (s["radius"] > 0 or s["type"] in ("FRAME", "RECTANGLE", "ELLIPSE"))]
+
+
+def _inside(t, s, tol=3):
+    return (t["x"] >= s["x"] - tol and t["y"] >= s["y"] - tol
+            and t["x"] + t["w"] <= s["x"] + s["w"] + tol and t["y"] + t["h"] <= s["y"] + s["h"] + tol)
+
+
+def chip_texts(texts, shapes, box):
+    """ids of texts sitting inside a small shape (button, tab, filter, pill) or shaped like a control."""
+    chips = find_chips(shapes, box)
+    return {id(t) for t in texts if any(_inside(t, c) for c in chips) or CONTROL_TEXT.fullmatch(t["text"])}
+
+
+def find_markers(shapes):
+    return [s for s in shapes if s["w"] <= MARKER_MAX and s["h"] <= MARKER_MAX and s["w"] >= 4
+            and s["h"] >= 4 and s["solid"] and 0.5 <= s["w"] / s["h"] <= 2.0]
+
+
+def legend_entries(texts, shapes):
+    """Candidate legend entries: [(text, marker)] = short text right next to a small solid-filled marker.
+
+    No validation here, see validate_legend().  Full characters, no truncation.
+    """
+    out = []
+    for t in texts:
+        if _punct_only(t["text"]):
+            continue
+        for m in find_markers(shapes):
+            cy_t, cy_m = t["y"] + t["h"] / 2, m["y"] + m["h"] / 2
+            gap = t["x"] - (m["x"] + m["w"])
+            if -2 <= gap <= MARKER_GAP and abs(cy_t - cy_m) <= max(10, t["h"]):
+                out.append((t, m))
+                break
+    return out
+
+
+def validate_legend(entries):
+    """A legend needs >=2 entries paired with solid markers of different colours, aligned in a row
+    or a column, and none of them may look like a UI control.  Returns (valid_entries, reason)."""
+    ok = [(t, m) for t, m in entries
+          if not CONTROL_TEXT.fullmatch(t["text"]) and not CONTROL_NAME.search(m["name"] or "")
+          and not any(CONTROL_NAME.search(g) for g in t["groups"])]
+    if len(ok) < 2:
+        return [], "fewer than 2 legend entries paired with a marker" if not entries else \
+            "legend candidates look like UI controls or are fewer than 2"
+    if len({m["solid"] for _, m in ok}) < 2:
+        return [], "legend markers share one colour"
+    cx = [m["x"] + m["w"] / 2 for _, m in ok]
+    cy = [m["y"] + m["h"] / 2 for _, m in ok]
+    if max(cx) - min(cx) > 8 and max(cy) - min(cy) > 8:
+        return [], "legend entries are not aligned in a row or column"
+    return ok, ""
+
+
+def _order_labels(items):
+    """Weekday / month names follow their canonical sequence; anything else is sorted by x centre."""
+    keys = [t["text"].strip().lower()[:3] for t in items]
+    if all(k in MONTHS for k in keys) and len(set(keys)) == len(keys):
+        return sorted(items, key=lambda t: MONTHS.index(t["text"].strip().lower()[:3]))
+    if all(k in WEEKDAYS for k in keys) and len(set(keys)) == len(keys):
+        first = min(items, key=lambda t: t["x"])["text"].strip().lower()[:3]
+        start = 6 if first == "sun" else 0                       # Sun..Sat if the source starts on Sunday
+        return sorted(items, key=lambda t: (WEEKDAYS.index(t["text"].strip().lower()[:3]) - start) % 7)
+    return sorted(items, key=lambda t: t["x"] + t["w"] / 2)
+
+
+def axis_categories(texts, box, exclude):
+    """x-axis labels: the row of >=2 texts in the lower part of the chart (text node objects)."""
+    cand = [t for t in texts if t["y"] >= box.h * 0.55 and not _punct_only(t["text"])
+            and id(t) not in exclude]
+    rows = [r for r in _rows(cand) if len(r) >= 2]
+    if not rows:
+        return []
+    best = max(rows, key=lambda r: (len(r), r[0]["y"]))
+    return _order_labels(best)
+
+
+def _title_subtitle(texts, box, exclude):
+    top = [t for t in texts if t["y"] <= box.h * 0.35 and not _is_numeric(t["text"])
+           and not _punct_only(t["text"]) and id(t) not in exclude]
+    if not top or top[0]["y"] > box.h * 0.25:
+        return []
+    title = top[0]
+    # a subtitle sits right under the title (within ~2 lines), not further down the chart
+    sub = next((t for t in top[1:] if title["y"] < t["y"] <= title["y"] + title["size"] * 2.5 + 6
+                and t["size"] <= title["size"]), None)
+    return [title] + ([sub] if sub else [])
+
+
+def _cy(t):
+    return t["y"] + (t.get("h") or t["size"]) / 2
+
+
+def _rows(texts):
+    """Group texts into visual rows (same vertical centre within half a line), cells left to right."""
+    rows = []
+    for t in sorted(texts, key=lambda t: (_cy(t), t["x"])):
+        if rows and abs(_cy(rows[-1][0]) - _cy(t)) <= max(4, t["size"] * 0.6):
+            rows[-1].append(t)
+        else:
+            rows.append([t])
+    return [sorted(r, key=lambda t: t["x"]) for r in rows]
+
+
+def table_grid(texts, box):
+    """Ordered table from text positions -> (title, columns, rows).
+
+    Rows come from the vertical centre of each text; the header row is the first row with
+    nearly as many cells as the widest row (rows above it are the table title).  Columns are
+    anchored on the header cells' left edges, so an indented cell or a button/link text falls in
+    its own column instead of being interleaved.  Lines that wrap inside one logical row (much
+    closer together than the table's row pitch) are merged into the same cells.
+    """
+    rows = _rows(texts)
+    if not rows:
+        return "", [], []
+    widest = max(len(r) for r in rows)
+    hi = next(i for i, r in enumerate(rows) if len(r) >= max(2, 0.75 * widest))
+    title = " ".join(t["text"] for r in rows[:hi] for t in r)
+    header, body = rows[hi], rows[hi + 1:]
+    starts = [t["x"] for t in header]
+
+    def col(t):
+        ok = [i for i, x in enumerate(starts) if x <= t["x"] + 8]
+        return ok[-1] if ok else 0
+
+    blocks = []
+    if body:
+        centers = [sum(_cy(t) for t in r) / len(r) for r in body]
+        gaps = [b - a for a, b in zip(centers, centers[1:])]
+        thr = (max(gaps) + min(gaps)) / 2 if gaps and max(gaps) > 1.5 * min(gaps) else 0
+        cur = [body[0]]
+        for r, g in zip(body[1:], gaps):
+            if g < thr:
+                cur.append(r)
+            else:
+                blocks.append(cur)
+                cur = [r]
+        blocks.append(cur)
+    grid = []
+    for blk in blocks:
+        cells = [""] * len(starts)
+        for r in blk:
+            for t in r:
+                c = col(t)
+                cells[c] = (cells[c] + " " + t["text"]).strip()
+        grid.append(cells)
+    return title, [t["text"] for t in header], grid
+
+
+def component_texts(raw, box, extra_raw=()):
+    """Texts of a component plus those of components absorbed into it, in reading order."""
+    texts = extract_texts(raw, box)
+    for e in extra_raw:
+        texts += extract_texts(e, box)
+    if extra_raw:
+        texts.sort(key=lambda t: (t["y"] // 4, t["x"]))
+    return texts
+
+
+# ---------------------------------------------------------------------------
+# Templates
+# ---------------------------------------------------------------------------
+
+def _text_item(prefix, n, t, box_w):
+    item = {"id": f"{prefix}-text-{n}", "type": "text", "text": t["text"],
+            "x": f"$chartLeftMargin+{t['x']}", "y": f"$chartTopMargin+{t['y']}",
+            "fontSize": str(t["size"]), "font": t["font"], "color": t["color"]}
+    if t["bold"]:
+        item["bold"] = "1"
+    wrap = int(box_w - t["x"])
+    if wrap > 0 and t["w"] >= wrap * 0.9:      # only wrap text that actually fills the line
+        item["wrapWidth"] = str(wrap)
+    return item
+
+
+def _annotation_group(prefix, texts, box):
+    return {"id": f"{prefix}-section", "textAlign": "left",
+            "items": [_text_item(prefix, i + 1, t, box.w) for i, t in enumerate(texts)]}
+
+
+def _static(widget_id, slide_id, n, data):
+    return {"moduleCode": "CMP", "type": "static",
+            "staticData": [{"id": widget_id, "label": f"{slide_id.lower()}-widget-{n}-collection-1",
+                            "data": data}]}
+
+
+# chart configs copied from the company sample's bar2d (labels) / msBar2d (bars) widgets
+BAR_LABELS_CHART = {
+    "chartLeftMargin": "45", "chartRightMargin": "20", "chartTopMargin": "5",
+    "showLabels": "0", "showValues": "0", "showLegend": "0", "showXAxisLine": "0", "showYAxisLine": "0",
+    "plotFillAlpha": "0", "plotHoverEffect": "0", "showYAxisValues": "0", "divLineAlpha": "0",
+    "showTooltip": "0", "theme": "fusion,cigna-light"}
+BAR_VALUES_CHART = {
+    "chartLeftMargin": "0", "chartRightMargin": "30", "chartTopMargin": "10", "chartBottomMargin": "5",
+    "showLabels": "0", "showValues": "1", "decimals": 1, "forceDecimals": "1", "showYAxisValues": "0",
+    "showLegend": "0", "showYAxisLine": "0", "plotHoverEffect": "1", "paletteColors": "#387ADB",
+    "showXAxisLine": "0", "labelFont": "Montserrat", "labelFontSize": "11", "labelFontBold": "1",
+    "valueFont": "Montserrat", "valueFontSize": "13", "valueFontBold": "1", "plotSpacePercent": "40",
+    "placeValuesInside": "0", "forceValuesOutside": True, "showTooltip": "0", "theme": "fusion,cigna-light"}
+
+
+def _horizontal_rows(texts, box, title_ids, exclude):
+    """Left-aligned row labels with numeric values to their right => horizontal bar rows."""
+    labels = [t for t in texts if not _is_numeric(t["text"]) and not _punct_only(t["text"])
+              and t["x"] <= box.w * 0.4 and id(t) not in title_ids and id(t) not in exclude]
+    if len(labels) < 2 or max(t["x"] for t in labels) - min(t["x"] for t in labels) > 8:
+        return None
+    if len({t["y"] // 6 for t in labels}) < len(labels):
+        return None
+    x0 = min(t["x"] for t in labels)
+    values = [t for t in texts if _is_numeric(t["text"]) and t["x"] > x0 + 40]
+    if len(values) < 2:
+        return None
+    return sorted(labels, key=lambda t: t["y"]), values
+
+
+def _bar_pair(labels, values, slide_id, n, ids, prefix):
+    suffix = "%" if any("%" in v["text"] for v in values) else ""
+    data = [{"label": t["text"], "value": 0} for t in labels]
+    w_lab = {"widgetId": ids[0], "type": "bar2d", "width": "30%",
+             "dataMappings": [{"id": ids[0], "type": "dynamic-annotation", "defaultValue": "0",
+                               "mappings": [{"source": "$dataIndex", "target": "label$dataIndex",
+                                             "labelDisplayKey": "%l", "dataDisplayTemplate": "%l"}]}],
+             "chart": dict(BAR_LABELS_CHART),
+             "annotations": {"groups": [{"id": "labels", "showBelow": "1", "color": "#202020",
+                                         "font": "Montserrat", "fontSize": "11", "textAlign": "left",
+                                         "repeatItemConfig": {"dynamicMappingTarget": "label$dataIndex"},
+                                         "items": [{"id": "label$dataIndex", "type": "text",
+                                                    "x": "$dataset.0.set.$dataIndex.startX",
+                                                    "y": "$dataset.0.set.$dataIndex.centerY",
+                                                    "bold": "1", "wrapWidth": "110"}]}]},
+             "dataRequest": _static(ids[0], slide_id, n, data)}
+    chart = dict(BAR_VALUES_CHART)
+    if suffix:
+        chart["numberSuffix"] = suffix
+    w_bars = {"widgetId": ids[1], "type": "msBar2d", "width": "70%", "chart": chart,
+              "annotations": {"groups": [{"id": f"{prefix}-vline", "textAlign": "left", "color": "#4E525A",
+                                          "items": [{"id": f"{prefix}-vline1", "type": "line",
+                                                     "x": "$dataset.0.set.0.startX-1", "y": "$chartStartY+20",
+                                                     "toY": "$chartEndY", "thickness": "2"}]}]},
+              "dataRequest": _static(ids[1], slide_id, n + 1, data)}
+    return [w_lab, w_bars]
+
+
+def build_widgets(comp, raw, slide_id, n, new_id, extra_raw=(), notes=None):
+    """-> list of widgets for one component (2 for a horizontal-bar pair, else 1).
+
+    notes: optional list collecting side information for the report:
+      ("review", reason) / ("unverified", template) / ("invalid_categories", {values, node_ids}) /
+      ("emitted", {text node ids that were actually written into the widgets}).
+    """
+    notes = notes if notes is not None else []
+    fam, box = comp["family"], comp["box"]
+    texts = component_texts(raw, box, extra_raw)
+    shapes = extract_shapes(raw, box)
+    for e in extra_raw:
+        shapes += extract_shapes(e, box)
+    prefix = _slug(comp.get("name")) + f"-{n}"
+    if any(t["roll"] for t in texts):
+        notes.append(("review", "digit-roll/animation text (split or animated digits) was joined or reduced"))
+    wid = new_id()
+
+    if fam == "bar":
+        cand = {id(t) for t, _ in legend_entries(texts, shapes)}
+        exclude = chip_texts(texts, shapes, box) | cand
+        head = _title_subtitle(texts, box, exclude)
+        hr = _horizontal_rows(texts, box, {id(t) for t in head}, exclude)
+        if hr:
+            labels, values = hr
+            notes.append(("unverified", "bar2d+msBar2d pair"))
+            notes.append(("emitted", {t["id"] for t in labels + values}))
+            return _bar_pair(labels, values, slide_id, n, [wid, new_id()], prefix)
+
+    return [_single_widget(comp, texts, shapes, slide_id, n, wid, prefix, notes)]
+
+
+def build_widget(comp, raw, slide_id, n, widget_id, extra_raw=(), notes=None):
+    """Single-widget wrapper: the first widget of build_widgets, with a fixed id."""
+    ids = iter([widget_id] + [f"{widget_id}-{i}" for i in range(1, 5)])
+    return build_widgets(comp, raw, slide_id, n, lambda: next(ids), extra_raw, notes)[0]
+
+
+def _categories_ok(labels, texts_nodes, notes, fallback, what):
+    """Sanity check: >=2 labels, none repeated.  Otherwise generic fallback + review + node ids."""
+    if len(labels) >= 2 and len({l.strip().lower() for l in labels}) == len(labels):
+        return labels
+    if len(labels) >= 2:         # repeated / identical entries: invalid chart, show what the element is
+        notes.append(("invalid_categories", {"what": what, "values": list(labels),
+                                             "node_ids": [t["id"] for t in texts_nodes]}))
+        notes.append(("review", f"{what} repeat the same value ({labels[0]!r}...); generic categories used"))
+    else:
+        notes.append(("review", f"fewer than 2 valid {what} found; generic categories used"))
+    return fallback
+
+
+def _single_widget(comp, texts, shapes, slide_id, n, widget_id, prefix, notes):
+    fam, vtype, box = comp["family"], comp["vista_type"], comp["box"]
+    w = {"widgetId": widget_id, "type": vtype}
+
+    if fam == "annotation":
+        w["chart"] = {**CHART_OFF, "theme": "fusion,cigna-light"}
+        w["annotations"] = {"groups": [_annotation_group(prefix, texts, box)]} if texts else {"groups": []}
+        w["dataRequest"] = _static(widget_id, slide_id, n, [{"label": "header", "value": 1}])
+        notes.append(("emitted", {t["id"] for t in texts}))
+        return w
+
+    if fam in ("bar", "line", "donut"):
+        cand = legend_entries(texts, shapes)
+        exclude = chip_texts(texts, shapes, box) | {id(t) for t, _ in cand}
+        head = _title_subtitle(texts, box, exclude)
+        if fam == "donut":
+            valid, why = validate_legend(cand)
+            nodes = [t for t, _ in valid]
+            labels = [t["text"] for t in nodes]
+            if not valid:
+                notes.append(("review", f"legend rejected: {why}"))
+            else:
+                labels = _categories_ok(labels, nodes, notes, [], "legend entries")
+            cats = labels or ["Segment 1", "Segment 2"]
+            colours = [m["solid"] for _, m in valid] if labels else []
+            w["chart"] = {"doughnutRadius": "55%", "pieRadius": "85%", "showLabels": "0",
+                          "showValues": "0", "showLegend": "0", "showTooltip": "0",
+                          "paletteColors": ",".join(colours) if colours else "#0133FF,#D6D6D6",
+                          "theme": "fusion,cigna-light"}
+        else:
+            nodes = axis_categories(texts, box, exclude)
+            labels = [t["text"] for t in nodes]
+            cats = _categories_ok(labels, nodes, notes, ["Category 1", "Category 2", "Category 3"],
+                                  "axis categories")
+            w["chart"] = {"showValues": "1", "showLegend": "0", "theme": "fusion,cigna-light"}
+            if fam == "bar":
+                w["type"] = "column2d"           # vertical bars: x-axis categories
+                notes.append(("unverified", "vertical bar chart"))
+        # ticks, legend and axis text only feed the data; the chart keeps title/subtitle
+        if head:
+            w["annotations"] = {"groups": [_annotation_group(prefix, head, box)]}
+        notes.append(("emitted", {t["id"] for t in head}))
+        w["dataRequest"] = _static(widget_id, slide_id, n, [{"label": c, "value": 0} for c in cats])
+        return w
+
+    if fam == "comment":
+        head = _title_subtitle(texts, box, set())
+        w["comment"] = {"hideMissingData": True,
+                        "headerText": head[0]["text"] if head else "Comments/Insights",
+                        "bodyStyle": {"textAlign": "left", "fontFace": DEFAULT_FONT,
+                                      "color": "#333333", "fontSize": "12px"},
+                        "headerStyle": {"textAlign": "left", "fontWeight": "bold", "fontSize": "13px"}}
+        notes.append(("emitted", {t["id"] for t in head[:1]}))
+        return w
+
+    if fam == "table":
+        title, columns, rows = table_grid(texts, box)
+        w["chart"] = {"theme": "fusion,cigna-light"}
+        w["table"] = {"title": title, "columns": columns, "rows": rows}
+        first = [r[0] for r in rows] or ["Row 1"]
+        w["dataRequest"] = _static(widget_id, slide_id, n, [{"label": c, "value": 0} for c in first])
+        notes.append(("unverified", "table"))
+        notes.append(("emitted", {t["id"] for t in texts}))
+        return w
+
+    # image (and anything else): keep the space with a static image placeholder
+    w["type"] = "image"
+    w["image"] = {"url": f"/assets/images/{_slug(comp.get('name'))}.svg",
+                  "style": {"width": "100%", "height": "100%"}}
+    notes.append(("unverified", "image"))
+    return w
