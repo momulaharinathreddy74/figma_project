@@ -261,8 +261,10 @@ def find_chips(shapes, box):
     """Small filled/stroked shapes (pills, tabs, badges, buttons)."""
     area = (box.w * box.h) or 1.0
     return [s for s in shapes if s["w"] * s["h"] / area < CHIP_MAX_AREA and 8 <= s["h"] <= CHIP_MAX_H
-            and s["w"] >= s["h"] * 0.8 and s["w"] <= s["h"] * CHIP_MAX_RATIO and s["w"] <= box.w * 0.6
-            and (s["fill"] or s["stroke"])
+            and s["w"] >= s["h"] * 0.8 and s["w"] <= s["h"] * CHIP_MAX_RATIO
+            # a filled shape may span most of its card (a sidebar's active-item pill); an outline-only
+            # shape must stay clearly smaller than the card, or header frames would count as chips
+            and (s["fill"] or (s["stroke"] and s["w"] <= box.w * 0.6))
             and (s["radius"] > 0 or s["type"] in ("FRAME", "RECTANGLE", "ELLIPSE"))]
 
 

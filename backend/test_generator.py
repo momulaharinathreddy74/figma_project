@@ -455,9 +455,9 @@ def test_rule9_parts_with_text_inside_bounds_join_the_nearest_tile():
                           for i, r in enumerate(rows)],
               "parts": [{"id": "p1", "label": "header"}, {"id": "p2", "label": "other"}], "skeleton": []}
     page, report = build_page(result, raw, slide_id="TS004")
-    assert report["parts_placed"] == [{"node_id": "p1", "label": "header", "bbox": [220, 30, 100, 20], "into": "1"}]
+    assert report["parts_placed"] == [{"node_id": "p1", "label": "header", "bbox": [220, 30, 100, 20], "into": "1", "as": "text"}]
     assert [(x["node_id"], x["bbox"], x["reason"]) for x in report["parts_not_placed"]] == \
-        [("p2", [220, 300, 100, 20], "no text to place")]
+        [("p2", [220, 300, 100, 20], "no text and no visible fill")]
     assert "Extra title" in _all_text(page["widgets"][1])
 
 
@@ -634,7 +634,7 @@ def test_itemF_tiles_without_surface_are_listed_with_reasons():
     assert "no fill found" in reasons["a"] and "equals page background" in reasons["b"]
 
 
-def test_itemG_chip_margins_that_leave_no_size_are_skipped_with_a_warning():
+def test_itemG_chip_margins_past_the_span_are_clamped_and_logged():
     box, tile = Box(0, 0, 300, 200), {"col": 0, "row": 0, "cols": 3, "rows": 2}
     ok = _shape("c1", "pill", "RECTANGLE", 10, 10, 60, 24, _fill(0, 0, 0.3))
     ok["cornerRadius"] = 12
@@ -644,7 +644,9 @@ def test_itemG_chip_margins_that_leave_no_size_are_skipped_with_a_warning():
     from generator.background import _rect_path
     warnings = []
     bad = {"x": 290, "y": 190, "w": 0, "h": 0, "fill": "#000000", "stroke": None, "radius": 0}
-    assert _rect_path(tile, box, bad, warnings, "tile x") is None and "non-positive size" in warnings[0]
+    path = _rect_path(tile, box, bad, warnings, "tile x")
+    assert path is not None and "clamped" in warnings[0]
+    assert path.get("marginTop", 0) + path.get("marginBottom", 0) <= 2 * 100 - 4      # leaves >= 4px of 2 rows
 
 
 def test_collapse_digit_nodes_needs_three_pieces():
@@ -712,3 +714,46 @@ def test_header_strip_parts_above_the_grid_get_a_tile_and_outside_frame_parts_st
     assert report["parts_tiled"] == ["p1"] and "Dashboard" in _all_text(page["widgets"][0])    # p2 absorbed
     assert [x["node_id"] for x in report["parts_not_placed"]] == ["p3"]
     assert report["parts_not_placed"][0]["reason"] == "no pixel box" or "outside" in report["parts_not_placed"][0]["reason"]
+
+
+def test_sidebar_active_item_pill_spanning_most_of_the_sidebar_is_drawn():
+    # design-36 shape: 224x48 rounded pill (fill #6366F1) in a 256-wide sidebar, white label on it
+    side = {"id": "s", "type": "FRAME", "absoluteBoundingBox": {"x": 0, "y": 0, "width": 256, "height": 1000},
+            "children": [
+                {"id": "nav", "name": "Nav Item", "type": "FRAME", "strokes": [{"type": "SOLID", "color": {"r": .9, "g": .9, "b": .9}}],
+                 "absoluteBoundingBox": {"x": 16, "y": 109, "width": 224, "height": 48},
+                 "children": [{**_shape("pill", "Nav Item / Element 1", "FRAME", 16, 109, 224, 48, _fill(0.388, 0.4, 0.945)),
+                               "cornerRadius": 8, "children": [_light("lbl", "Dashboard", 60, 121)]}]}]}
+    box, tile = Box(0, 0, 256, 1000), {"col": 0, "row": 0, "cols": 2, "rows": 12}
+    texts = extract_texts(side, box)
+    shapes = extract_shapes(side, box)
+    paths, drawn, extra = build_background([_bg_item(side, box, tile, texts)], backdrop="#FFFFFF")
+    pill = [p for p in paths if p.get("borderRadius") == 8]
+    assert pill and pill[0]["color"] == "#6366F1"
+    assert contrast_issues(texts, drawn[0], "#FFFFFF", box, shapes) == []
+    # an outline-only wide header frame is still not a chip
+    hdr = {"id": "h", "type": "FRAME", "strokes": [{"type": "SOLID", "color": {"r": 0, "g": 0, "b": 0}}],
+           "absoluteBoundingBox": {"x": 0, "y": 0, "width": 250, "height": 28}, "children": []}
+    from generator.widgets import find_chips
+    assert find_chips(extract_shapes(_frame([hdr]), Box(0, 0, 400, 300)), Box(0, 0, 400, 300)) == []
+
+
+def test_fill_only_parts_inside_a_tile_are_drawn_as_background_rectangles():
+    rows = [("kpi_card", 0, 0, 500, 300)]
+    raw = _raw_doc(rows)
+    raw["absoluteBoundingBox"].update(width=500, height=300)
+    band = {"id": "p1", "type": "RECTANGLE", "name": "band", "fills": _fill(0.9, 0.9, 0.95),
+            "absoluteBoundingBox": {"x": 20, "y": 200, "width": 200, "height": 40}, "children": []}
+    empty = {"id": "p2", "type": "FRAME", "name": "empty", "fills": [],
+             "absoluteBoundingBox": {"x": 20, "y": 250, "width": 100, "height": 20}, "children": []}
+    out = {"id": "p3", "type": "RECTANGLE", "name": "out", "fills": _fill(0, 0, 0),
+           "absoluteBoundingBox": {"x": 900, "y": 250, "width": 100, "height": 20}, "children": []}
+    raw["children"] += [band, empty, out]
+    result = {"widgets": [{"id": "0", "name": "k", "label": "kpi_card", "confidence": 0.9, "needs_review": False}],
+              "parts": [{"id": "p1", "label": "header"}, {"id": "p2", "label": "header"}, {"id": "p3", "label": "header"}],
+              "skeleton": []}
+    page, report = build_page(result, raw, slide_id="TS007")
+    assert [(x["node_id"], x["as"]) for x in report["parts_placed"]] == [("p1", "background rectangle")]
+    assert any(p["color"] == "#E6E6F2" for p in page["backgroundPaths"])
+    assert {x["node_id"]: x["reason"] for x in report["parts_not_placed"]} == {
+        "p2": "no text and no visible fill", "p3": "outside the page frame"}

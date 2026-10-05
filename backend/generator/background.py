@@ -23,6 +23,7 @@ from .widgets import extract_shapes, find_chips, fill_or_gradient, has_image_fil
 PAGE_OUTLINE = {"type": "rectangle-leaf", "borderColor": "#000000", "color": "transparent",
                 "colOffset": 0, "colSpan": 12, "rowOffset": 0, "rowSpan": 12}
 SURFACE_DEPTH = 4                    # shapes this many levels down count (wrapper groups are skipped)
+MIN_PATH_PX = 4                      # smallest size a margin-clamped path keeps
 MIN_COVER = 0.6                      # child shape must cover this share of the component's area
 BG_NAME = re.compile(r"background|(^|[^a-z])bg([^a-z]|$)", re.I)
 SHAPE_TYPES = {"RECTANGLE", "FRAME", "VECTOR", "BOOLEAN_OPERATION"}
@@ -95,7 +96,7 @@ def _rect_path(tile, box, r, warnings, label):
     """Rectangle r (x,y,w,h,fill,stroke,radius; component-relative px) as a path inside the tile.
 
     Cells come from the tile's own grid unit (box.w/cols wide, box.h/rows tall).  Margins are the
-    pixel remainders inside those cells; a path whose margins leave no positive size is skipped.
+    pixel remainders inside those cells; margins that would leave no size are clamped (and logged).
     """
     cw, rh = box.w / tile["cols"], box.h / tile["rows"]
     c0 = max(0, min(tile["cols"] - 1, int(r["x"] // cw)))
@@ -104,11 +105,18 @@ def _rect_path(tile, box, r, warnings, label):
     r1 = max(r0 + 1, min(tile["rows"], math.ceil((r["y"] + r["h"]) / rh)))
     m = {"marginLeft": r["x"] - c0 * cw, "marginRight": c1 * cw - (r["x"] + r["w"]),
          "marginTop": r["y"] - r0 * rh, "marginBottom": r1 * rh - (r["y"] + r["h"])}
-    height = (r1 - r0) * rh - m["marginTop"] - m["marginBottom"]
-    width = (c1 - c0) * cw - m["marginLeft"] - m["marginRight"]
-    if height <= 0 or width <= 0:
-        warnings.append(f"{label}: margins leave non-positive size ({round(width)}x{round(height)} px); path skipped")
-        return None
+    clamped = []
+    for lo, hi, span, name in (("marginTop", "marginBottom", (r1 - r0) * rh, "height"),
+                               ("marginLeft", "marginRight", (c1 - c0) * cw, "width")):
+        room = span - MIN_PATH_PX
+        a, b = max(m[lo], 0.0), max(m[hi], 0.0)
+        if a + b > room:                      # margins past the span: clamp to span minus a minimum size
+            f = max(room, 0.0) / (a + b) if a + b else 0.0
+            m[lo], m[hi] = a * f, b * f
+            clamped.append(name)
+    if clamped:
+        warnings.append(f"{label}: margins exceeded the {'/'.join(clamped)} of the cells; clamped to leave "
+                        f"{MIN_PATH_PX}px")
     p = {"type": "rectangle", "color": r["fill"], "borderColor": r["stroke"] or r["fill"],
          "borderRadius": int(round(r["radius"])),
          "colOffset": tile["col"] + c0, "colSpan": c1 - c0,

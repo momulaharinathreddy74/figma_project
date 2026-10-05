@@ -8,7 +8,7 @@ carries no extra keys beyond the Vista format.
 """
 import uuid
 
-from .background import build_background, contrast_issues
+from .background import build_background, contrast_issues, find_surface
 from .grid import Box, absorb_nested, build_tiles, components_from_result, content_bounds
 from .mapping import map_components
 from .validate_page import validate_page
@@ -39,8 +39,9 @@ def _has_text(node):
     return any(_has_text(c) for c in node.get("children") or [])
 
 
-def _place_parts(parts, comps, raw_idx, bounds):
-    """Parts with text whose centre is inside the grid bounds join the nearest component.
+def _place_parts(parts, comps, raw_idx, bounds, page_box=None):
+    """Parts inside the grid bounds join a tile: text parts the nearest component, fill-only parts
+    (no text, a visible fill) the component whose box contains them (drawn as a background rectangle).
 
     Returns (extras {comp_id: [raw nodes]}, placed, not_placed).
     """
@@ -54,11 +55,16 @@ def _place_parts(parts, comps, raw_idx, bounds):
             not_placed.append({**info, "reason": "no pixel box"})
             continue
         cx, cy = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+        if page_box is not None and page_box.w > 0 and not (
+                page_box.x <= cx <= page_box.x1 and page_box.y <= cy <= page_box.y1):
+            not_placed.append({**info, "reason": "outside the page frame"})
+            continue
         if not (bounds[0] <= cx <= bounds[2] and bounds[1] <= cy <= bounds[3]):
             not_placed.append({**info, "reason": "outside the grid bounds"})
             continue
-        if not _has_text(node):
-            not_placed.append({**info, "reason": "no text to place"})
+        has_text = _has_text(node)
+        if not has_text and not find_surface(node)[1]:
+            not_placed.append({**info, "reason": "no text and no visible fill"})
             continue
 
         def dist(c):
@@ -67,8 +73,11 @@ def _place_parts(parts, comps, raw_idx, bounds):
             dy = max(bx.y - cy, 0, cy - bx.y1)
             return dx * dx + dy * dy
         target = min(comps, key=dist)
+        if not has_text and dist(target) > 0:
+            not_placed.append({**info, "reason": "fill-only part lies inside no tile"})
+            continue
         extras.setdefault(target["id"], []).append(node)
-        placed.append({**info, "into": target["id"]})
+        placed.append({**info, "into": target["id"], "as": "text" if has_text else "background rectangle"})
     return extras, placed, not_placed
 
 
@@ -127,7 +136,7 @@ def build_page(result, raw_document, slide_id="FG001", title=None, description="
 
     parts = [p for p in result.get("parts", []) if p.get("id") not in tiled_part_ids]
     if comps and grid.get("bounds"):
-        part_extras, parts_placed, parts_not_placed = _place_parts(parts, comps, raw_idx, grid["bounds"])
+        part_extras, parts_placed, parts_not_placed = _place_parts(parts, comps, raw_idx, grid["bounds"], page_box)
         for cid, nodes in part_extras.items():
             extras[cid] = extras[cid] + nodes
     else:
