@@ -285,6 +285,8 @@ The first run per design calls the classifier once (needs `JEV_API_KEY`) and sav
 `backend/samples/classify/`; later runs reuse it. Pages, overlays and per-design reports are written to
 `backend/samples/out/`. All three folders are git-ignored.
 
+`python -m generator.compare` is a regression check: it regenerates every saved design that has a cached classification (no Jev calls) and compares per-design metrics (tile count, the ordered list of cols × rows × widget type, and the number of attention and info items) with a saved baseline in `backend/.cache/baseline.json` (git-ignored). It prints every difference and exits 1 if there are any; `--accept` rewrites the baseline after you have reviewed a change.
+
 `python -m generator.sample_check` compares the generator with the company's sample page and needs the
 `handoff/company/` folder; without it the three sample tests are skipped.
 
