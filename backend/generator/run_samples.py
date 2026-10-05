@@ -143,7 +143,8 @@ def main(argv):
         print(f"design {did}: {len(page['widgets'])} widgets, {len(page['tiles'])} tiles, "
               f"validation errors {len(report['validation_errors'])}, classified now: {ran}\n"
               f"   needs_review {len(report['needs_review'])} | unverified {report['unverified_templates']} | "
-              f"light-text flags {sum(v['count'] for v in report['light_text_without_dark_surface'].values())} | "
+              f"invisible text {sum(v['count'] for v in report['light_text_without_dark_surface'].values())}, "
+              f"low contrast {sum(v['count'] for v in report['low_contrast_text'].values())} | "
               f"parts placed {len(report['parts_placed'])}, not placed {len(report['parts_not_placed'])}")
     json.dump(summary, open(os.path.join(OUT_DIR, "summary.json"), "w", encoding="utf-8"), indent=1)
 

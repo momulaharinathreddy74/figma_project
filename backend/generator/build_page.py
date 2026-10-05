@@ -9,10 +9,10 @@ carries no extra keys beyond the Vista format.
 import uuid
 
 from .background import build_background, contrast_issues
-from .grid import absorb_nested, build_tiles, components_from_result
+from .grid import Box, absorb_nested, build_tiles, components_from_result, content_bounds
 from .mapping import map_components
 from .validate_page import validate_page
-from .widgets import (UNVERIFIED_FAMILIES, _hex as _hex_of, build_widgets, clean_text,
+from .widgets import (UNVERIFIED_FAMILIES, fill_or_gradient, _hex as _hex_of, build_widgets, clean_text,
                       component_texts, extract_shapes)
 
 
@@ -72,6 +72,36 @@ def _place_parts(parts, comps, raw_idx, bounds):
     return extras, placed, not_placed
 
 
+def _parts_to_components(parts, comps, raw_idx, page_box):
+    """Parts that lie inside the page frame but outside the grid bounds (a header strip above or
+    beside the grid, say) and carry text or a visible fill become components of their own, so they
+    get a tile instead of being dropped.  Parts inside the bounds are placed into a tile later;
+    parts outside the frame stay unplaced.  Returns (components + new, ids of the new ones)."""
+    if not comps or not parts:
+        return comps, []
+    # bounds of what will really be tiled: text-only panels without text are dropped later
+    live = [c for c in comps if c["family"] != "annotation"
+            or component_texts(raw_idx.get(c["id"]) or {}, c["box"])] or comps
+    bx0, by0, bx1, by1 = content_bounds(live, page_box)
+    new = []
+    for p in parts:
+        node = raw_idx.get(p.get("id"))
+        b = (node or {}).get("absoluteBoundingBox")
+        if not b:
+            continue
+        cx, cy = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+        in_frame = page_box.w <= 0 or (page_box.x <= cx <= page_box.x1 and page_box.y <= cy <= page_box.y1)
+        if not in_frame or (bx0 <= cx <= bx1 and by0 <= cy <= by1):
+            continue
+        if not (_has_text(node) or fill_or_gradient(node)[0]):
+            continue
+        new.append({"id": p["id"], "name": p.get("name"), "label": p.get("label"),
+                    "confidence": p.get("confidence"), "needs_review": True,
+                    "box": Box(b["x"], b["y"], b["width"], b["height"])})
+    new, _ = map_components(new)
+    return comps + new, [c["id"] for c in new]
+
+
 def build_page(result, raw_document, slide_id="FG001", title=None, description=" ",
                id_factory=lambda: str(uuid.uuid4())):
     root = raw_document.get("document", raw_document)
@@ -80,6 +110,7 @@ def build_page(result, raw_document, slide_id="FG001", title=None, description="
 
     comps, page_box, missing = components_from_result(result, raw_document)
     comps, unmapped = map_components(comps)
+    comps, tiled_part_ids = _parts_to_components(result.get("parts", []), comps, raw_idx, page_box)
     # components mostly inside another belong to it (their text is kept on the parent)
     comps, absorbed = absorb_nested(comps)
     extras = {c["id"]: [raw_idx[i] for i in c["absorbed"] if i in raw_idx] for c in comps}
@@ -94,7 +125,7 @@ def build_page(result, raw_document, slide_id="FG001", title=None, description="
     if missing:
         warnings.append(f"no pixel box for components (skipped): {missing}")
 
-    parts = result.get("parts", [])
+    parts = [p for p in result.get("parts", []) if p.get("id") not in tiled_part_ids]
     if comps and grid.get("bounds"):
         part_extras, parts_placed, parts_not_placed = _place_parts(parts, comps, raw_idx, grid["bounds"])
         for cid, nodes in part_extras.items():
@@ -162,17 +193,29 @@ def build_page(result, raw_document, slide_id="FG001", title=None, description="
         "backgroundPaths": paths,
     }
 
-    light_text = {}
+    light_text, low_contrast = {}, {}
     for it, info in zip(bg_items, drawn):
         issues = contrast_issues(it["texts"], info, backdrop, it["box"], it["shapes"], it["emitted"])
-        if issues:
-            light_text[it["cid"]] = {"name": it["name"], "count": len(issues), "items": issues}
+        for level, target in (("invisible", light_text), ("low", low_contrast)):
+            hit = [i for i in issues if i["level"] == level]
+            if hit:
+                target[it["cid"]] = {"name": it["name"], "count": len(hit), "items": hit}
 
     pf = page_box
     outside = [{"node_id": c["id"], "name": c["name"], "reason": "component lies outside the page frame"}
                for c in comps if pf.w > 0 and (c["box"].x1 <= pf.x or c["box"].x >= pf.x1
                                                or c["box"].y1 <= pf.y or c["box"].y >= pf.y1)]
     tiles_without_surface = bg_extra["tiles_without_surface"] + merged_without_surface + outside
+
+    # a part that became a component but had no text left after absorbing its nested parts
+    for pid in tiled_part_ids:
+        if pid in skipped_empty:
+            node = raw_idx.get(pid) or {}
+            b = node.get("absoluteBoundingBox") or {}
+            part = next((p for p in result.get("parts", []) if p.get("id") == pid), {})
+            parts_not_placed.append({"node_id": pid, "label": part.get("label"),
+                                     "bbox": [round(b.get(k, 0)) for k in ("x", "y", "width", "height")],
+                                     "reason": "fill only: no text to show, not a widget"})
 
     review = {c["id"] for c in comps if c.get("needs_review")}
     review_reasons = {}
@@ -195,9 +238,11 @@ def build_page(result, raw_document, slide_id="FG001", title=None, description="
         "absorbed_into_parent": absorbed,
         "skipped_empty": skipped_empty,
         "light_text_without_dark_surface": light_text,
+        "low_contrast_text": low_contrast,
         "invalid_categories": invalid_categories,
         "tiles_without_surface": tiles_without_surface,
         "background_warnings": bg_extra["background_warnings"],
+        "parts_tiled": [pid for pid in tiled_part_ids if pid not in skipped_empty and pid in by_id],
         "parts_placed": parts_placed,
         "parts_not_placed": parts_not_placed,
     }

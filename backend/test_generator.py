@@ -650,3 +650,65 @@ def test_itemG_chip_margins_that_leave_no_size_are_skipped_with_a_warning():
 def test_collapse_digit_nodes_needs_three_pieces():
     pair = extract_texts(_frame([_txt("a", "5", 10, 40, 24), _txt("b", "%", 22, 40, 24)]), Box(0, 0, 400, 300))
     assert [t["text"] for t in pair] == ["5", "%"]
+
+
+# ---------------------------------------------------------------------------
+# Contrast ratio levels and header-strip parts (this round)
+# ---------------------------------------------------------------------------
+from generator.background import contrast_ratio
+
+
+def _levels(color_fill, surface):
+    from generator.widgets import extract_texts
+    t = {**_txt("t", "Hi", 5, 5), "fills": _fill(*color_fill)}
+    texts = extract_texts(_card([t]), Box(0, 0, 300, 200))
+    return [(i["level"], i["ratio"]) for i in contrast_issues(texts, {"surface": surface, "chips": []})]
+
+
+def test_contrast_ratio_levels_white_on_white_grey_on_white_white_on_black():
+    assert contrast_ratio("#FFFFFF", "#FFFFFF") == 1.0 and round(contrast_ratio("#FFFFFF", "#000000")) == 21
+    assert _levels((1, 1, 1), "#FFFFFF") == [("invisible", 1.0)]               # white on white: invisible
+    grey = _levels((163 / 255,) * 3, "#FFFFFF")                                # #A3A3A3 on white: ~2.5, low
+    assert [lv for lv, _ in grey] == ["low"] and 2.4 < grey[0][1] < 2.6
+    assert _levels((1, 1, 1), "#000000") == []                                 # white on black: fine
+    assert _levels((0, 0, 0), "#111111")[0][0] == "invisible"                  # dark on dark is caught too
+    assert _levels((0.2, 0.2, 0.2), "#FFFFFF") == []
+
+
+def test_build_page_splits_invisible_and_low_contrast_in_the_report():
+    rows = [("header", 0, 0, 400, 100)]
+    raw = _raw_doc(rows)
+    raw["absoluteBoundingBox"].update(width=400, height=100)
+    raw["children"][0]["children"][0]["fills"] = _fill(1, 1, 1)                # white title on white card
+    raw["children"][0]["children"][1]["fills"] = _fill(0.64, 0.64, 0.64)       # grey number
+    result = {"widgets": [{"id": "0", "name": "h", "label": "header", "confidence": 0.9, "needs_review": False}],
+              "parts": [], "skeleton": []}
+    _, report = build_page(result, raw, slide_id="TS005")
+    inv = report["light_text_without_dark_surface"]["0"]["items"]
+    low = report["low_contrast_text"]["0"]["items"]
+    assert [i["text"] for i in inv] == ["header title"] and inv[0]["ratio"] < 1.5 and inv[0]["node_id"]
+    assert [i["text"] for i in low] == ["1,250"] and 1.5 <= low[0]["ratio"] < 3
+
+
+def test_header_strip_parts_above_the_grid_get_a_tile_and_outside_frame_parts_stay_unplaced():
+    rows = [("kpi_card", 0, 200, 500, 300)]
+    raw = _raw_doc(rows)
+    raw["absoluteBoundingBox"].update(width=500, height=500)
+    strip = {"id": "p1", "type": "RECTANGLE", "name": "strip", "fills": _fill(1, 1, 1),
+             "absoluteBoundingBox": {"x": 0, "y": 20, "width": 500, "height": 60}, "children": []}
+    title = {"id": "p2", "type": "GROUP", "name": "title",
+             "absoluteBoundingBox": {"x": 20, "y": 30, "width": 120, "height": 20},
+             "children": [_txt("p2t", "Dashboard", 20, 30)]}
+    away = {"id": "p3", "type": "GROUP", "name": "away",
+            "absoluteBoundingBox": {"x": 900, "y": 30, "width": 100, "height": 20},
+            "children": [_txt("p3t", "Far away", 900, 30)]}
+    raw["children"] += [strip, title, away]
+    result = {"widgets": [{"id": "0", "name": "k", "label": "kpi_card", "confidence": 0.9, "needs_review": False}],
+              "parts": [{"id": "p1", "label": "header"}, {"id": "p2", "label": "header"},
+                        {"id": "p3", "label": "header"}], "skeleton": []}
+    page, report = build_page(result, raw, slide_id="TS006")
+    assert report["validation_errors"] == [] and len(page["tiles"]) == 2
+    assert page["tiles"][0]["cols"] == 12 and page["tiles"][0]["rows"] < page["tiles"][1]["rows"]
+    assert report["parts_tiled"] == ["p1"] and "Dashboard" in _all_text(page["widgets"][0])    # p2 absorbed
+    assert [x["node_id"] for x in report["parts_not_placed"]] == ["p3"]
+    assert report["parts_not_placed"][0]["reason"] == "no pixel box" or "outside" in report["parts_not_placed"][0]["reason"]

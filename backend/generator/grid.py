@@ -226,6 +226,16 @@ def _clip_components(components, frame):
     return out
 
 
+def _union(components):
+    return (min(c["box"].x for c in components), min(c["box"].y for c in components),
+            max(c["box"].x1 for c in components), max(c["box"].y1 for c in components))
+
+
+def content_bounds(components, page_box):
+    """Grid bounds for these components (frame-clipped union), as build_tiles will use them."""
+    return _union(_clip_components(components, page_box)) if components else None
+
+
 def build_tiles(components, page_box):
     """components: [{"id", "box": Box, ...}]; page_box: Box of the page frame.
 
@@ -240,8 +250,7 @@ def build_tiles(components, page_box):
     # outside it is not rendered (a sidebar taller than the page must not stretch the
     # grid), so only the visible part counts.
     components = _clip_components(components, page_box)
-    bounds = (min(c["box"].x for c in components), min(c["box"].y for c in components),
-              max(c["box"].x1 for c in components), max(c["box"].y1 for c in components))
+    bounds = _union(components)
     tiles = []
     _layout(components, bounds, (0, 0, GRID, GRID), warnings, tiles)
     tiles.sort(key=lambda t: (t["row"], t["col"]))

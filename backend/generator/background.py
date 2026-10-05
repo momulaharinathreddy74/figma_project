@@ -12,8 +12,8 @@ stroke) is not drawn.  Small chips (pills, badges, buttons) that hold light text
 surfaces of components/parts absorbed into a tile, get their own `rectangle` path positioned
 inside the tile with pixel margins (the sample does the same).
 
-contrast_issues() checks light text against what is actually DRAWN, and explains, per text,
-why no dark surface was drawn behind it.
+contrast_issues() checks emitted text against what is actually DRAWN (WCAG contrast ratio) and
+explains, per invisible text, why no suitable surface was drawn behind it.
 """
 import math
 import re
@@ -213,16 +213,36 @@ def _why(t, box, shapes, info, backdrop):
     return f"no fill found behind the text; page backdrop {backdrop} is light"
 
 
+INVISIBLE_BELOW = 1.5                # WCAG contrast ratio below this: text is likely invisible
+LOW_BELOW = 3.0                      # below this (but >= INVISIBLE_BELOW): low contrast, listed apart
+
+
+def wcag_luminance(hex_color):
+    h = hex_color.lstrip("#")
+    out = []
+    for i in (0, 2, 4):
+        c = int(h[i:i + 2], 16) / 255
+        out.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * out[0] + 0.7152 * out[1] + 0.0722 * out[2]
+
+
+def contrast_ratio(a, b):
+    la, lb = wcag_luminance(a), wcag_luminance(b)
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
 def contrast_issues(texts, info, backdrop="#FFFFFF", box=None, shapes=(), emitted=None):
-    """Light emitted text with no dark surface actually drawn behind it.
+    """Emitted text whose WCAG contrast ratio against the drawn surface behind it is poor.
 
     Behind a text = the last drawn rect containing its centre, else the drawn tile surface, else
-    `backdrop`.  Returns [{node_id, text, color, surface, reason}].
+    `backdrop` (the page background).  ratio < 1.5 -> level "invisible"; 1.5 <= ratio < 3 -> level
+    "low".  Returns [{node_id, text, color, surface, ratio, level, reason}].
     """
     info = info or {"surface": None, "chips": []}
     out = []
     for t in texts:
-        if lum(t["color"]) < LIGHT or (emitted is not None and t["id"] not in emitted):
+        if emitted is not None and t["id"] not in emitted:
             continue
         cx, cy = t["x"] + t["w"] / 2, t["y"] + t["h"] / 2
         behind = None
@@ -230,8 +250,14 @@ def contrast_issues(texts, info, backdrop="#FFFFFF", box=None, shapes=(), emitte
             if c["x"] <= cx <= c["x"] + c["w"] and c["y"] <= cy <= c["y"] + c["h"]:
                 behind = c["fill"]
         behind = behind or info["surface"] or backdrop
-        if lum(behind) >= DARK:
-            out.append({"node_id": t.get("id"), "text": t["text"], "color": t["color"], "surface": behind,
-                        "reason": _why(t, box, shapes, info, backdrop) if box is not None
-                        else f"no dark surface drawn; behind it: {behind}"})
+        ratio = contrast_ratio(t["color"], behind)
+        if ratio >= LOW_BELOW:
+            continue
+        level = "invisible" if ratio < INVISIBLE_BELOW else "low"
+        if box is not None and level == "invisible":
+            reason = _why(t, box, shapes, info, backdrop)
+        else:
+            reason = f"{t['color']} on {behind}: contrast {ratio:.2f}:1"
+        out.append({"node_id": t.get("id"), "text": t["text"], "color": t["color"], "surface": behind,
+                    "ratio": round(ratio, 2), "level": level, "reason": reason})
     return out
