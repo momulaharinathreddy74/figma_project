@@ -14,7 +14,8 @@ or sample, so they are reported as "unverified".
 import re
 
 from .chart_geometry import classify_chart_shapes, detect_bars
-from .chart_values import (axis_range, bar_values, donut_segments, find_ticks, parse_number, placeholder_values,
+from .chart_values import (arc_colours, axis_range, background_colours, bar_colour, bar_values, line_colour,
+                            donut_segments, find_ticks, parse_number, placeholder_values,
                            values_for_categories)
 
 CHART_OFF = {
@@ -701,6 +702,10 @@ def _build_widgets(comp, raw, slide_id, n, new_id, extra_raw=(), notes=None):
             notes.append(("emitted", {t["id"] for t in labels + values}))
             pair, source = _bar_pair(labels, values, slide_id, n, [wid, new_id()], prefix)
             notes.append(("values", source))
+            found = detect_bars(shapes, box)
+            colour = bar_colour(found[1], background_colours(shapes, box)) if found else None
+            if colour:
+                pair[1]["chart"]["paletteColors"] = colour
             return pair
 
     return [_single_widget(comp, texts, shapes, slide_id, n, wid, prefix, notes)]
@@ -763,7 +768,8 @@ def _single_widget(comp, texts, shapes, slide_id, n, widget_id, prefix, notes):
             if fam == "bar":
                 w["type"] = "bar2d" if comp.get("orientation") == "horizontal" else "column2d"
                 notes.append(("unverified", "vertical bar chart"))
-        vals, source = None, "none"
+        vals, source, palette = None, "none", None
+        bg = background_colours(shapes, box)
         if fam == "donut":
             segs = donut_segments(texts, chip_texts(texts, shapes, box) | {id(t) for t in head})   # legend names pair too
             if segs:                                    # names and numbers read from the design's text
@@ -780,6 +786,7 @@ def _single_widget(comp, texts, shapes, slide_id, n, widget_id, prefix, notes):
                 orient, bars = found
                 ticks = find_ticks(texts, exclude, box, bars, orient)
                 bvals, source = bar_values(bars, orient, ticks)
+                palette = bar_colour(bars, bg)
                 vals = values_for_categories(bars, bvals, orient, nodes if cats is labels else [])
                 if vals is None:
                     source = "none"
@@ -789,9 +796,17 @@ def _single_widget(comp, texts, shapes, slide_id, n, widget_id, prefix, notes):
             ticks = find_ticks(texts, exclude, box)
             lo, hi = axis_range(ticks)
             vals, source = placeholder_values(len(cats), lo, hi), "placeholder"
+            palette = line_colour(shapes, box, bg)
             if ticks:
                 notes.append(("used", {t["id"] for _, _, t in ticks}))
         notes.append(("values", source))
+        if fam == "donut":      # legend marker colours, else the arcs' fills in order, else the guide's default
+            legend_cols = [m["solid"] for _, m in valid] if valid else []
+            arcs = arc_colours(shapes, box, bg, len(cats))
+            chosen = legend_cols if legend_cols and len(legend_cols) == len(cats) else arcs
+            w["chart"]["paletteColors"] = ",".join(chosen) if chosen else "#0133FF,#D6D6D6"
+        elif palette:
+            w["chart"]["paletteColors"] = palette
         # texts consumed as categories (axis labels / legend entries) are "used"; with valid categories the
         # chart really has axis data, so its numeric ticks and values are consumed on purpose too
         if (bool(labels) if fam == "donut" else cats is labels):

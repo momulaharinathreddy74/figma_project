@@ -1350,3 +1350,93 @@ def test_value_sources_are_recorded_per_widget_shown_in_tile_details_and_counted
     assert {t["value_source"] for t in out["layout"]} == {"axis_ticks", "placeholder"}
     assert any("fitted from the axis tick labels" in i for t in out["layout"] for i in t["info"])
     assert all(f["kind"] != "value_source" for f in out["flags"]["info"])             # tile details only
+
+
+# ---------------------------------------------------------------------------
+# Donut counts in names, and colours from the design
+# ---------------------------------------------------------------------------
+
+def test_donut_counts_and_percentages_inside_the_name_text():
+    counts = _donut([_txt("a", "Present (141)", 20, 100), _txt("b", "Late (25)", 20, 130), _txt("c", "Absent (12)", 20, 160),
+                     _txt("t1", "Total", 150, 100), _txt("t2", "178", 150, 120)])         # a centre total is not a segment
+    ws, src = _chart_notes("donut_chart", counts)
+    assert src == {"values": "text"} and ws[0]["type"] == "doughnut2d"
+    assert list(zip(_cats(ws[0]), _values(ws[0]))) == [("Present", 141.0), ("Late", 25.0), ("Absent", 12.0)]
+    pct = _donut([_txt("a", "Web (45%)", 20, 100), _txt("b", "iOS (35%)", 20, 130), _txt("c", "Other (20%)", 20, 160)])
+    ws, src = _chart_notes("donut_chart", pct)
+    assert list(zip(_cats(ws[0]), _values(ws[0]))) == [("Web", 45.0), ("iOS", 35.0), ("Other", 20.0)]
+    bad = _donut([_txt("a", "Web (45%)", 20, 100), _txt("b", "iOS (35%)", 20, 130)])         # sums to 80
+    assert _chart_notes("donut_chart", bad)[1].get("values") != "text"                     # rejected: sums to 80
+    one = _donut([_txt("a", "Present (141)", 20, 100)])                                      # one segment is not enough
+    assert _chart_notes("donut_chart", one)[1].get("values") != "text"
+
+
+def _palette(w):
+    return w["chart"].get("paletteColors")
+
+
+def _bars_with(colours, background=None, ticks=True):
+    kids = [_shape(f"b{k}", "bar", "VECTOR", 60 + k * 70, 250 - h, 40, h, _fill(*c))
+            for k, (h, c) in enumerate(zip((60, 100, 160, 200), colours))]
+    kids += [_txt(f"c{k}", f"Q{k + 1}", 62 + k * 70, 262) for k in range(4)] + [_txt("t", "Sales", 10, 5, 16)]
+    if background:
+        kids.insert(0, _shape("bg", "plot", "RECTANGLE", 0, 0, 500, 300, _fill(*background)))
+    return _frame(kids)
+
+
+def test_bar_colour_is_the_most_common_solid_fill_among_the_bars():
+    blue, orange = (0.2, 0.4, 0.9), (0.9, 0.5, 0.1)
+    ws, _ = _chart_notes("bar_chart", _bars_with([blue, blue, orange, blue]))
+    assert _palette(ws[0]) == "#3366E6"
+    # a mid-tone card/plot background (a big shape) is never a data colour
+    from generator.chart_values import background_colours
+    grey = (0.5, 0.5, 0.5)
+    raw = _bars_with([blue] * 4, background=grey)
+    assert background_colours(extract_shapes(raw, Box(0, 0, 500, 300)), Box(0, 0, 500, 300)) == {"#808080"}
+    assert _palette(_chart_notes("bar_chart", raw)[0][0]) == "#3366E6"
+
+
+def test_bar_chart_with_a_white_background_and_white_bars_has_no_usable_colour():
+    white, near = (1, 1, 1), (0.97, 0.97, 0.97)
+    ws, _ = _chart_notes("bar_chart", _bars_with([white, near, white, near], background=white))
+    assert ws[0]["type"] == "column2d" and _palette(ws[0]) is None                        # left unset as before
+    ws, _ = _chart_notes("bar_chart", _bars_with([white] * 4))
+    assert _palette(ws[0]) is None
+
+
+def _stroked(i, x, y, w, h, rgb, weight=2):
+    return {**_shape(i, "line", "VECTOR", x, y, w, h, []), "strokes": [{"type": "SOLID", "color": dict(zip("rgb", rgb))}],
+            "strokeWeight": weight}
+
+
+def _line_frame(*extra):
+    kids = [_shape("bg", "card", "RECTANGLE", 0, 0, 400, 300, _fill(1, 1, 1)), _txt("t", "Orders", 10, 5, 16)]
+    kids += [_txt(f"m{k}", m, 60 + k * 60, 262) for k, m in enumerate(["Jan", "Feb", "Mar"])] + list(extra)
+    return _frame(kids)
+
+
+def test_line_colour_is_the_stroke_of_the_line_vector_and_area_colour_its_fill():
+    ws, _ = _chart_notes("line_chart", _line_frame(_stroked("l1", 60, 100, 280, 80, (0.1, 0.5, 0.2))))
+    assert ws[0]["type"] == "line" and _palette(ws[0]) == "#1A8033"
+    area = _shape("a1", "area", "VECTOR", 60, 100, 280, 140, _fill(0.4, 0.4, 0.9))
+    ws, _ = _chart_notes("line_chart", _line_frame(area))
+    assert _palette(ws[0]) == "#6666E6"
+    both, _ = _chart_notes("line_chart", _line_frame(area, _stroked("l1", 60, 100, 280, 80, (0.1, 0.5, 0.2))))
+    assert _palette(both[0]) == "#1A8033"                                                  # the line wins over the area
+    grey_only, _ = _chart_notes("line_chart", _line_frame(_stroked("l1", 60, 100, 280, 80, (1, 1, 1))))
+    assert _palette(grey_only[0]) is None
+
+
+def test_donut_colours_legend_markers_first_then_arcs_in_order_else_the_default():
+    legend = _legend_tree([(1, 0, 0), (0, 1, 0), (0, 0, 1)])
+    w, _ = _notes_widget("donut_chart", legend)
+    assert _palette(w) == "#FF0000,#00FF00,#0000FF"
+    arcs = [_shape("r1", "arc", "VECTOR", 20, 60, 60, 60, _fill(0.9, 0.2, 0.2)), _shape("r2", "arc", "VECTOR", 80, 60, 60, 60, _fill(0.2, 0.2, 0.9))]
+    texts_ = [_txt("a", "A: 60%", 200, 100), _txt("b", "B: 40%", 200, 130)]
+    ws, _ = _chart_notes("donut_chart", _donut(texts_ + arcs))
+    assert _palette(ws[0]) == "#E63333,#3333E6"
+    three = arcs + [_shape("r3", "arc", "VECTOR", 20, 130, 60, 60, _fill(0.2, 0.9, 0.2))]
+    ws, _ = _chart_notes("donut_chart", _donut(texts_ + three))                           # 3 arcs, 2 segments
+    assert _palette(ws[0]) == "#0133FF,#D6D6D6"
+    ws, _ = _chart_notes("donut_chart", _donut(texts_))
+    assert _palette(ws[0]) == "#0133FF,#D6D6D6"

@@ -13,6 +13,7 @@ import re
 _NUM = re.compile(r"^(-?\d+(?:\.\d+)?)([kKmMbB]?)(%?)\+?$")
 _MULT = {"": 1.0, "k": 1e3, "m": 1e6, "b": 1e9}
 _NAME_VALUE = re.compile(r"^(.*?[^\W\d_].*?)\s*[:\-–]\s*(-?\d[\d.,]*)\s*%\s*$")
+_NAME_COUNT = re.compile(r"^(.*?[^\W\d_].*?)\s*\(\s*(\d[\d.,]*)\s*(%?)\s*\)\s*$")        # "Present (141)", "Web (45%)"
 TICK_TOL = 0.05              # a fitted axis may deviate by this share of its range
 SHAPE = (0.5, 0.62, 0.55, 0.7, 0.66, 0.8, 0.74, 0.9)          # the gentle fixed placeholder shape
 
@@ -130,15 +131,26 @@ def values_for_categories(bars, values, orientation, cat_nodes):
 
 def donut_segments(texts, exclude_ids):
     """Segments [(name, value, [text nodes])] from "Name: NN.N%" texts, or a name node and a number node in the
-    same row (name left of the number) or the same column (name above), no markers needed.  Used only if at least 2
-    are found and they sum to roughly 100 (percentages) or to roughly 1 (proportions, scaled to 100)."""
-    segs, used = [], set()
+    same row (name left of the number) or the same column (name above), no markers needed.  Also "Name (141)" / "Name (45%)" (the number inside the name).  Used only if at least 2
+    are found and they sum to roughly 100 (percentages) or to roughly 1 (proportions, scaled to 100); plain counts in
+    parentheses are proportions already and are kept as they are."""
+    segs, used, counts = [], set(), set()
     pool = [t for t in texts if t["id"] not in exclude_ids and id(t) not in exclude_ids]
     for t in pool:
         m = _NAME_VALUE.match(t["text"])
         if m and parse_number(m.group(2)) is not None:
             segs.append((m.group(1).strip(), parse_number(m.group(2)), [t]))
             used.add(id(t))
+    for t in pool:                                  # the number inside the name: "Name (141)" / "Name (45%)"
+        m = _NAME_COUNT.match(t["text"]) if id(t) not in used else None
+        if m and parse_number(m.group(2)) is not None:
+            segs.append((m.group(1).strip(), parse_number(m.group(2)), [t]))
+            used.add(id(t))
+            if not m.group(3):
+                counts.add(id(t))
+    inline = list(segs)                             # numbers inside the name text define the series
+    if len(inline) >= 2:                            # (a separate "Total / 178" pair is not a segment)
+        return _accept(inline, counts)
     names = [t for t in pool if id(t) not in used and parse_number(t["text"]) is None
              and any(ch.isalpha() for ch in t["text"])]
     for n in [t for t in pool if id(t) not in used and parse_number(t["text"]) is not None]:
@@ -151,10 +163,17 @@ def donut_segments(texts, exclude_ids):
         if pick is not None:
             used.add(id(pick)); used.add(id(n))
             segs.append((pick["text"], v, [pick, n]))
+    return _accept(segs, counts)
+
+
+def _accept(segs, counts):
+    """Apply the acceptance rule to candidate segments; -> rounded, reading-ordered segments or None."""
     if len(segs) < 2:
         return None
-    segs.sort(key=lambda s: (min(_cy(t) for t in s[2]), min(t["x"] for t in s[2])))
+    segs = sorted(segs, key=lambda s: (min(_cy(t) for t in s[2]), min(t["x"] for t in s[2])))
     total = sum(v for _, v, _ in segs)
+    if all(id(ts[0]) in counts for _, _, ts in segs):        # all plain counts: proportions by definition
+        return [(n, round(v, 1), ts) for n, v, ts in segs]
     if 95 <= total <= 105:
         return [(n, round(v, 1), ts) for n, v, ts in segs]
     if all(0 <= v <= 1 for _, v, _ in segs) and 0.95 <= total <= 1.05:
@@ -174,3 +193,57 @@ def placeholder_values(n, lo=0.0, hi=100.0):
 def axis_range(ticks):
     vals = [v for _, v, _ in ticks]
     return (min(vals), max(vals)) if len(vals) >= 2 and max(vals) > min(vals) else (0.0, 100.0)
+
+
+# ---------------------------------------------------------------------------
+# Colours from the chart's own shapes
+# ---------------------------------------------------------------------------
+NEAR_WHITE = 0.9            # relative luminance at/above this is white or near-white: never a data colour
+BACKGROUND_SHARE = 0.4      # a shape covering this much of the chart is the card or plot background
+
+
+def _lum(hex_color):
+    h = hex_color.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def background_colours(shapes, box):
+    """Fills of the big shapes (card, plot area): not data colours."""
+    area = (box.w * box.h) or 1.0
+    return {s["solid"] for s in shapes if s["solid"] and s["w"] * s["h"] / area >= BACKGROUND_SHARE}
+
+
+def _usable(colour, bg):
+    return bool(colour) and colour not in bg and _lum(colour) < NEAR_WHITE
+
+
+def bar_colour(bars, bg):
+    """The most common usable solid fill among the bar shapes, or None."""
+    counts = {}
+    for b in bars:
+        if _usable(b["solid"], bg):
+            counts[b["solid"]] = counts.get(b["solid"], 0) + 1
+    return max(counts, key=counts.get) if counts else None
+
+
+def line_colour(shapes, box, bg):
+    """A line chart's colour: the stroke of the line vector; for an area (a filled vector, no stroke) its fill."""
+    vecs = [s for s in shapes if s["type"] in ("VECTOR", "BOOLEAN_OPERATION", "LINE") and s["w"] >= 0.4 * box.w
+            and s["h"] >= 0.1 * box.h and s["w"] * s["h"] / ((box.w * box.h) or 1) < 0.4]
+    vecs.sort(key=lambda s: -s["w"] * s["h"])
+    for s in vecs:
+        if _usable(s["stroke"], bg):
+            return s["stroke"]
+    for s in vecs:
+        if _usable(s["solid"], bg):
+            return s["solid"]
+    return None
+
+
+def arc_colours(shapes, box, bg, n):
+    """The donut arcs' fills in order, if there are exactly n distinct usable ones; else None."""
+    area = (box.w * box.h) or 1.0
+    cols = [s["solid"] for s in shapes if s["type"] in ("VECTOR", "BOOLEAN_OPERATION") and s["w"] >= 20
+            and s["h"] >= 20 and s["w"] * s["h"] / area < BACKGROUND_SHARE and _usable(s["solid"], bg)]
+    return cols if len(cols) == n and len(set(cols)) == n else None
