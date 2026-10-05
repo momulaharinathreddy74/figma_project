@@ -57,11 +57,11 @@ def test_classify_components_order_and_failure(mock_get_client, mock_node_to_jev
     # 3 components. The 2nd one fails both attempts.
     # Build a fake normalised tree with 3 children.
     fake_children = [
-        {"id": "A", "name": "A_name", "_fake": True},
-        {"id": "B", "name": "B_name", "_fake": True},
-        {"id": "C", "name": "C_name", "_fake": True},
+        {"id": "A", "name": "A_name", "_fake": True, "content_preview": ["text"]},
+        {"id": "B", "name": "B_name", "_fake": True, "content_preview": ["text"]},
+        {"id": "C", "name": "C_name", "_fake": True, "content_preview": ["text"]},
     ]
-    fake_tree = {"children": fake_children}
+    fake_tree = {"id": "root", "children": fake_children}
 
     # is_candidate accepts all three children
     mock_is_candidate.return_value = True
