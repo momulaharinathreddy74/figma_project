@@ -218,6 +218,30 @@ CREATE POLICY "allow anon select" ON public.designs FOR SELECT TO anon USING (tr
 
 ---
 
+## Generating a Vista `page.json` from sample designs
+
+The generator (`backend/generator/`) turns classifier output plus the raw Figma tree into a validated
+Vista `page.json`. The sample designs are not in the repo (they are company data):
+
+1. Open the Backend Manager UI (`http://127.0.0.1:8001`), load a design with `GET /designs/{id}` and use
+   **Download JSON**. Save the file into `backend/samples/` (the name `designs_{id}_<timestamp>.json` is
+   what the script looks for).
+2. From `backend/`, run:
+
+```bash
+python -m generator.run_samples            # every design found in backend/samples/
+python -m generator.run_samples 36 44      # only these designs
+```
+
+The first run per design calls the classifier once (needs `JEV_API_KEY`) and saves the result to
+`backend/samples/classify/`; later runs reuse it. Pages, overlays and per-design reports are written to
+`backend/samples/out/`. All three folders are git-ignored.
+
+`python -m generator.sample_check` compares the generator with the company's sample page and needs the
+`handoff/company/` folder; without it the three sample tests are skipped.
+
+---
+
 ## Key Design Decisions
 
 **Why delegate Supabase fetch to the UI iframe?**  
