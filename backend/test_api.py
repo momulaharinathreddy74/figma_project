@@ -261,3 +261,32 @@ def test_sidebar_is_left_out_by_default_and_include_chrome_restores_it(client):
     full = client.post(f"/designs/{DESIGN_ID}/generate?include_chrome=true").json()
     assert len(full["page"]["tiles"]) == 8 and (full["layout"][0]["cols"], full["layout"][0]["rows"]) == (2, 12)
     assert full["report"]["chrome_excluded"] == []
+
+
+# ---------------------------------------------------------------------------
+# Packaging parameters
+# ---------------------------------------------------------------------------
+
+def test_package_parameters_set_ids_title_and_target_path(client):
+    q = "?slide_id=EC001&title=E-commerce%20Revenue%20Summary&subject_area=sales&topic=ecommerce&slide_name=revenue-summary"
+    r = client.post(f"/designs/{DESIGN_ID}/generate{q}")
+    assert r.status_code == 200
+    body = r.json()
+    page = body["page"]
+    assert page["contentId"] == page["slideId"] == "EC001" and page["title"] == "E-commerce Revenue Summary"
+    assert body["target_path"] == "src/data/page/dashboard/sales/ecommerce/revenue-summary/page.json"
+    labels = [w["dataRequest"]["staticData"][0]["label"] for w in page["widgets"] if w.get("dataRequest", {}).get("staticData")]
+    assert labels and all(l.startswith("ec001-widget-") for l in labels)
+    plain = client.post(f"/designs/{DESIGN_ID}/generate").json()
+    assert "target_path" not in plain and plain["page"]["slideId"].startswith("G")
+
+
+@pytest.mark.parametrize("query,needle", [
+    ("?slide_id=EC01", "exactly 5"), ("?slide_id=EC0001", "exactly 5"),
+    ("?subject_area=sales&topic=ecommerce&slide_name=Revenue_Summary", "kebab-case"),
+    ("?subject_area=Sales&topic=ecommerce&slide_name=ok", "lowercase"),
+    ("?subject_area=sales", "together"),
+])
+def test_invalid_package_parameters_are_a_422(client, query, needle):
+    r = client.post(f"/designs/{DESIGN_ID}/generate{query}")
+    assert r.status_code == 422 and needle in r.json()["detail"]

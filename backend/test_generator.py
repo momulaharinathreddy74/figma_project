@@ -1440,3 +1440,83 @@ def test_donut_colours_legend_markers_first_then_arcs_in_order_else_the_default(
     assert _palette(ws[0]) == "#0133FF,#D6D6D6"
     ws, _ = _chart_notes("donut_chart", _donut(texts_))
     assert _palette(ws[0]) == "#0133FF,#D6D6D6"
+
+
+# ---------------------------------------------------------------------------
+# Background colours by role
+# ---------------------------------------------------------------------------
+
+def test_background_is_a_rectangle_or_frame_spanning_90_percent_never_a_vector():
+    from generator.chart_values import background_colours
+    box = Box(0, 0, 500, 300)
+    big_rect = _shape("r", "plot", "RECTANGLE", 0, 0, 480, 290, _fill(0.5, 0.5, 0.5))          # >= 90 % both ways
+    big_frame = _shape("f", "card", "FRAME", 0, 0, 500, 300, _fill(0.4, 0.4, 0.4))
+    big_vector = _shape("v", "area", "VECTOR", 0, 0, 500, 300, _fill(0.2, 0.7, 0.2))            # vectors are data marks
+    half_rect = _shape("h", "panel", "RECTANGLE", 0, 0, 250, 300, _fill(0.9, 0.1, 0.1))         # not 90 % wide
+    wide_short = _shape("w", "strip", "RECTANGLE", 0, 0, 500, 100, _fill(0.1, 0.1, 0.9))        # not 90 % tall
+    shapes = extract_shapes(_frame([big_rect, big_frame, big_vector, half_rect, wide_short]), box)
+    assert background_colours(shapes, box) == {"#808080", "#666666"}
+
+
+def test_a_big_area_vector_is_a_data_mark_so_its_fill_is_the_line_colour():
+    area = _shape("a1", "area", "VECTOR", 60, 100, 280, 140, _fill(0.4, 0.4, 0.9))             # an area, not a background
+    ws, _ = _chart_notes("line_chart", _line_frame(area))
+    assert _palette(ws[0]) == "#6666E6"
+
+
+# ---------------------------------------------------------------------------
+# Packaging
+# ---------------------------------------------------------------------------
+from generator import package as pkg
+
+
+def test_package_validation():
+    assert pkg.validate_target("EC001", "sales", "ecommerce", "revenue-summary") == []
+    assert pkg.validate_target() == []
+    assert any("exactly 5" in e for e in pkg.validate_target("EC01"))
+    assert any("exactly 5" in e for e in pkg.validate_target("EC0011"))
+    assert any("kebab-case" in e for e in pkg.validate_target(None, "sales", "ecommerce", "Revenue_Summary"))
+    assert any("kebab-case" in e for e in pkg.validate_target(None, "sales", "ecommerce", "revenue--summary"))
+    assert any("lowercase" in e for e in pkg.validate_target(None, "Sales", "ecommerce", "x"))
+    assert any("lowercase" in e for e in pkg.validate_target(None, "sales", "E-Commerce", "x"))
+    assert any("together" in e for e in pkg.validate_target(None, "sales", None, None))
+    assert pkg.relative_target("sales", "ecommerce", "revenue-summary") == \
+        "src/data/page/dashboard/sales/ecommerce/revenue-summary/page.json"
+
+
+def _package_samples(tmp_path):
+    root = tmp_path / "samples"
+    (root / "classify").mkdir(parents=True)
+    raw = json.load(open(os.path.join(HERE, "fixtures", "design_synthetic.json"), encoding="utf-8"))
+    cls = json.load(open(os.path.join(HERE, "fixtures", "design_synthetic_classify.json"), encoding="utf-8"))
+    (root / "designs_7_fixture.json").write_text(json.dumps({"success": True, "data": {"id": 7, "name": "Frame 1", "design_json": raw}}))
+    (root / "classify" / "designs_7_classify.json").write_text(json.dumps(
+        {"design_id": "7", "classifications": cls["widgets"], "parts": [], "skeleton": []}))
+    return root
+
+
+def test_package_command_writes_page_json_at_the_vista_path(tmp_path):
+    samples, out_dir, lines = _package_samples(tmp_path), tmp_path / "out", []
+    code = pkg.main(["7", "--slide-id", "EC001", "--subject-area", "sales", "--topic", "ecommerce",
+                     "--slide-name", "revenue-summary", "--title", "E-commerce Revenue Summary",
+                     "--out", str(out_dir), "--samples", str(samples)], out=lines.append)
+    path = out_dir / "src" / "data" / "page" / "dashboard" / "sales" / "ecommerce" / "revenue-summary" / "page.json"
+    assert code == 0 and path.exists() and lines[0] == f"wrote {path}"
+    page = json.loads(path.read_text(encoding="utf-8"))
+    assert page["contentId"] == page["slideId"] == "EC001" and page["title"] == "E-commerce Revenue Summary"
+    labels = [w["dataRequest"]["staticData"][0]["label"] for w in page["widgets"] if w.get("dataRequest", {}).get("staticData")]
+    assert labels and all(l.startswith("ec001-widget-") and l.endswith("-collection-1") for l in labels)
+    assert validate_page(page) == []
+
+
+def test_package_command_rejects_bad_arguments_and_missing_designs(tmp_path):
+    samples, lines = _package_samples(tmp_path), []
+    base = ["--subject-area", "sales", "--topic", "ecommerce", "--out", str(tmp_path / "o"), "--samples", str(samples)]
+    assert pkg.main(["7", "--slide-id", "TOOLONG", "--slide-name", "ok-name", *base], out=lines.append) == 2
+    assert any("exactly 5" in l for l in lines)
+    lines.clear()
+    assert pkg.main(["7", "--slide-id", "EC001", "--slide-name", "Not Kebab", *base], out=lines.append) == 2
+    assert any("kebab-case" in l for l in lines)
+    lines.clear()
+    assert pkg.main(["99", "--slide-id", "EC001", "--slide-name", "ok", *base], out=lines.append) == 2
+    assert not (tmp_path / "o").exists()                                          # nothing written on errors

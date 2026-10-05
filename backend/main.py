@@ -1,4 +1,5 @@
 import os
+from typing import Optional
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
@@ -8,6 +9,7 @@ from pydantic import BaseModel
 from supabase import create_client, Client
 from normalizer import normalize_figma_document
 import classify_cache
+from generator.package import relative_target, validate_target
 from classifier import CLASSIFIER_VERSION, classify_design as split_and_classify
 from generator.service import generate as generate_page
 
@@ -307,15 +309,22 @@ def classify_design(design_id: str, reclassify: bool = False):
 # -------------------------
 
 @app.post("/designs/{design_id}/generate")
-def generate_design(design_id: str, reclassify: bool = False, include_chrome: bool = False):
+def generate_design(design_id: str, reclassify: bool = False, include_chrome: bool = False,
+                    slide_id: Optional[str] = None, title: Optional[str] = None, subject_area: Optional[str] = None,
+                    topic: Optional[str] = None, slide_name: Optional[str] = None):
     """Returns {page, report, layout, source, flags, unplaced, classifier}: the page.json, the
     generator's review report, one layout entry per tile (flow-order cell position, widget type, title,
     source node ids, flag), the classified boxes with the frame size, the flags split into "attention"
     and "info", the parts that were not placed, and where the classifier result came from ("cached",
-    "fresh" or "fresh (cache outdated)").  ?reclassify=true forces a fresh classifier call.  ?include_chrome=true keeps the sidebar (page chrome)
+    "fresh" or "fresh (cache outdated)").  ?reclassify=true forces a fresh classifier call.  ?slide_id= (exactly 5 characters), ?title=, and ?subject_area=&topic=&slide_name= (all three,
+    lowercase / kebab-case; the response then names the target path) package the page for the Vista static API.
+    ?include_chrome=true keeps the sidebar (page chrome)
     in the tiles; by default components labelled sidebar_nav are left out and the grid reflows.
     422 when there is nothing to generate; such results are not cached."""
     try:
+        problems = validate_target(slide_id, subject_area, topic, slide_name)
+        if problems:
+            raise HTTPException(status_code=422, detail="; ".join(problems))
         row = _fetch_design_row(design_id)
         raw_json = row["design_json"]
         result, status, token = _classify_cached(design_id, raw_json, reclassify)
@@ -324,13 +333,15 @@ def generate_design(design_id: str, reclassify: bool = False, include_chrome: bo
                 "The classifier returned no components for this design (a flat or ungrouped frame?), "
                 "so there is nothing to generate. Not cached."))
         out = generate_page(raw_json, result, design_id=design_id, name=row.get("name"),
-                            include_chrome=include_chrome)
+                            include_chrome=include_chrome, slide_id=slide_id, title=title)
         if not out["page"]["widgets"]:
             raise HTTPException(status_code=422, detail=(
                 f"The generator produced 0 widgets from {len(result['widgets'])} classified component(s) "
                 "(all were skipped as empty or could not be placed). Not cached."))
         _remember(token, result)
         out["classifier"] = status
+        if subject_area and topic and slide_name:       # where `python -m generator.package` would write it
+            out["target_path"] = relative_target(subject_area, topic, slide_name)
         return out
 
     except HTTPException:

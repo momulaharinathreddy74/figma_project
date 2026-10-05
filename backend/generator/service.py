@@ -214,14 +214,17 @@ def build_unplaced(report, trace, raw_document):
     return out
 
 
-def generate(raw_document, classify_result, design_id=None, name=None, include_chrome=False):
+def generate(raw_document, classify_result, design_id=None, name=None, include_chrome=False, slide_id=None, title=None):
     """-> {"page", "report", "layout", "source", "flags", "unplaced"} for one design.
 
     classify_result is classify_design()'s dict ({"widgets", "parts", "skeleton"}).
     """
-    slide_id = "G" + re.sub(r"[^0-9A-Za-z]", "", str(design_id or "")).upper()[-4:].rjust(4, "0")
+    # an explicit slide id (exactly 5 characters) becomes contentId/slideId and the staticData labels follow it
+    slide_id = slide_id or "G" + re.sub(r"[^0-9A-Za-z]", "", str(design_id or "")).upper()[-4:].rjust(4, "0")
     page, report, trace = build_page_traced(classify_result, raw_document, slide_id=slide_id, title=name,
                                             include_chrome=include_chrome)
+    if title:
+        page["title"] = title                       # an explicit title always wins over the name / header text
     layout = build_layout(page, report, trace)
     source = build_source(trace, layout)
     return {"page": page, "report": report, "layout": layout, "source": source,

@@ -202,6 +202,15 @@
         <input type="checkbox" id="reclassify"> Re-classify (ignore the cached classifier result)</label>
       <label style="display:inline;font-weight:400;font-size:12px;margin-left:6px;">
         <input type="checkbox" id="include-chrome"> Include page chrome (sidebar)</label>
+      <div style="margin-top:6px;font-size:12px;">
+        Package (optional):
+        <input type="text" id="pk-slide-id" placeholder="slide id (5 chars)" maxlength="5" style="width:110px;display:inline;margin:0;" oninput="updateTarget()">
+        <input type="text" id="pk-title" placeholder="title" style="width:150px;display:inline;margin:0;">
+        <input type="text" id="pk-subject" placeholder="subject-area" style="width:100px;display:inline;margin:0;" oninput="updateTarget()">
+        <input type="text" id="pk-topic" placeholder="topic" style="width:90px;display:inline;margin:0;" oninput="updateTarget()">
+        <input type="text" id="pk-name" placeholder="slide-name" style="width:110px;display:inline;margin:0;" oninput="updateTarget()">
+        <div id="pk-target" style="font-family:ui-monospace,Consolas,monospace;color:#444;margin-top:3px;"></div>
+      </div>
     </div>
 
     <!-- Classify results card -->
@@ -461,7 +470,9 @@
 
     async function runGenerate(id, name, reclassify = false) {
       const t0 = performance.now();
-      const q = [reclassify && "reclassify=true", $("include-chrome").checked && "include_chrome=true"].filter(Boolean).join("&");
+      const pk = [["slide_id", "pk-slide-id"], ["title", "pk-title"], ["subject_area", "pk-subject"], ["topic", "pk-topic"],
+                  ["slide_name", "pk-name"]].map(([k, id]) => $(id).value.trim() && `${k}=${encodeURIComponent($(id).value.trim())}`);
+      const q = [reclassify && "reclassify=true", $("include-chrome").checked && "include_chrome=true", ...pk].filter(Boolean).join("&");
       try {
         const res = await fetch(`${API_BASE}/designs/${encodeURIComponent(id)}/generate${q ? "?" + q : ""}`,
                                 { method: "POST" });
@@ -484,6 +495,19 @@
       genResults.set(id, r);
       $("req-info").textContent = `POST /designs/${id}/generate — ${r.error ? "ERROR" : "200"} (${r.ms}ms)`;
       showGen(r);
+    }
+
+    // Optional packaging inputs: the target path `python -m generator.package` / the API would use
+    function updateTarget() {
+      const v = id => $(id).value.trim(), el = $("pk-target");
+      const sid = v("pk-slide-id"), sub = v("pk-subject"), top = v("pk-topic"), name = v("pk-name"), msgs = [];
+      if (sid && sid.length !== 5) msgs.push("slide id must be exactly 5 characters");
+      if (sub && !/^[a-z0-9]+([-_][a-z0-9]+)*$/.test(sub)) msgs.push("subject area must be lowercase");
+      if (top && !/^[a-z0-9]+([-_][a-z0-9]+)*$/.test(top)) msgs.push("topic must be lowercase");
+      if (name && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) msgs.push("slide name must be kebab-case");
+      if ((sub || top || name) && !(sub && top && name)) msgs.push("give subject area, topic and slide name together");
+      el.textContent = msgs.length ? "! " + msgs.join("; ")
+        : (sub && top && name ? `target: src/data/page/dashboard/${sub}/${top}/${name}/page.json` : "");
     }
 
     function lumOf(hex) {
