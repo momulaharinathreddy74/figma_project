@@ -721,7 +721,7 @@ class TestRectArrangement:
 
 
 # ---------------------------------------------------------------------------
-# Regression test fixture using Dashboard Samples (design_id: 24) (#5)
+# Regression test on a synthetic dashboard-samples fixture (same component mix, no company data)
 # ---------------------------------------------------------------------------
 
 class TestRegressionDashboardSamplesFixture:
@@ -729,13 +729,13 @@ class TestRegressionDashboardSamplesFixture:
     @pytest.fixture
     def dashboard_samples_raw(self):
         import os
-        fixture_path = os.path.join(os.path.dirname(__file__), "fixtures", "design_24_dashboard_samples.json")
+        fixture_path = os.path.join(os.path.dirname(__file__), "fixtures", "synthetic_dashboard_samples.json")
         with open(fixture_path, "r", encoding="utf-8") as f:
             return json.load(f)
 
     def test_regression_fixture_matches_expected_components(self, dashboard_samples_raw):
         """
-        Sanity check using known-correct components from design_id 24:
+        Sanity check using known-correct components of the synthetic fixture:
         - KPI cards: 0 shapes, low text density
         - Sample Table: 4 lines (row dividers), 0 rects, 0 ellipses, high text density
         - Sample Graph: 7 lines + 7 ellipses (dots), dense shape density
@@ -806,7 +806,7 @@ class TestRegressionDashboardSamplesFixture:
 
 
 # ---------------------------------------------------------------------------
-# Regression: design_23 Sales Funnel fixture (#new)
+# Regression: synthetic Sales Funnel fixture (no company data)
 # ---------------------------------------------------------------------------
 
 class TestRegressionSalesFunnelFixture:
@@ -814,7 +814,7 @@ class TestRegressionSalesFunnelFixture:
     @pytest.fixture
     def sales_funnel_raw(self):
         import os
-        fixture_path = os.path.join(os.path.dirname(__file__), "fixtures", "design_23_sales_funnel.json")
+        fixture_path = os.path.join(os.path.dirname(__file__), "fixtures", "synthetic_sales_funnel.json")
         with open(fixture_path, "r", encoding="utf-8") as f:
             return json.load(f)
 

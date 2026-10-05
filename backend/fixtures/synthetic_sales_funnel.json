@@ -1,0 +1,1682 @@
+{
+ "id": "0:1",
+ "name": "Synthetic samples",
+ "type": "FRAME",
+ "visible": true,
+ "opacity": 1,
+ "absoluteBoundingBox": {
+  "x": 0.0,
+  "y": 0.0,
+  "width": 700.0,
+  "height": 600.0
+ },
+ "x": 0,
+ "y": 0,
+ "width": 700,
+ "height": 600,
+ "fills": [
+  {
+   "type": "SOLID",
+   "color": {
+    "r": 1,
+    "g": 1,
+    "b": 1
+   },
+   "opacity": 1,
+   "visible": true
+  }
+ ],
+ "strokes": [],
+ "effects": [],
+ "children": [
+  {
+   "id": "sf",
+   "name": "Sales Funnel",
+   "type": "FRAME",
+   "visible": true,
+   "opacity": 1,
+   "absoluteBoundingBox": {
+    "x": 40.0,
+    "y": 40.0,
+    "width": 600.0,
+    "height": 500.0
+   },
+   "x": 40,
+   "y": 40,
+   "width": 600,
+   "height": 500,
+   "fills": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 1,
+      "g": 1,
+      "b": 1
+     },
+     "opacity": 1,
+     "visible": true
+    }
+   ],
+   "strokes": [],
+   "effects": [],
+   "children": [
+    {
+     "id": "fv1",
+     "name": "Funnel top",
+     "type": "VECTOR",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 60.0,
+      "y": 80.0,
+      "width": 520.0,
+      "height": 120.0
+     },
+     "x": 60,
+     "y": 80,
+     "width": 520,
+     "height": 120,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.2,
+        "g": 0.4,
+        "b": 0.9
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": []
+    },
+    {
+     "id": "fv2",
+     "name": "Funnel bottom",
+     "type": "VECTOR",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 120.0,
+      "y": 220.0,
+      "width": 400.0,
+      "height": 120.0
+     },
+     "x": 120,
+     "y": 220,
+     "width": 400,
+     "height": 120,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.2,
+        "g": 0.4,
+        "b": 0.9
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": []
+    },
+    {
+     "id": "ic",
+     "name": "Arrow icon",
+     "type": "VECTOR",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 560.0,
+      "y": 60.0,
+      "width": 16.0,
+      "height": 16.0
+     },
+     "x": 560,
+     "y": 60,
+     "width": 16,
+     "height": 16,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.2,
+        "g": 0.4,
+        "b": 0.9
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": []
+    },
+    {
+     "id": "sft0",
+     "name": "Stage 0 - 1000 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 360.0,
+      "width": 140.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 360,
+     "width": 140,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 0 - 1000 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft1",
+     "name": "Stage 1 - 910 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 372.0,
+      "width": 133.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 372,
+     "width": 133,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 1 - 910 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft2",
+     "name": "Stage 2 - 820 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 384.0,
+      "width": 133.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 384,
+     "width": 133,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 2 - 820 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft3",
+     "name": "Stage 3 - 730 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 396.0,
+      "width": 133.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 396,
+     "width": 133,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 3 - 730 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft4",
+     "name": "Stage 4 - 640 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 408.0,
+      "width": 133.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 408,
+     "width": 133,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 4 - 640 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft5",
+     "name": "Stage 5 - 550 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 420.0,
+      "width": 133.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 420,
+     "width": 133,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 5 - 550 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft6",
+     "name": "Stage 6 - 460 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 432.0,
+      "width": 133.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 432,
+     "width": 133,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 6 - 460 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft7",
+     "name": "Stage 7 - 370 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 444.0,
+      "width": 133.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 444,
+     "width": 133,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 7 - 370 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft8",
+     "name": "Stage 8 - 280 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 456.0,
+      "width": 133.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 456,
+     "width": 133,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 8 - 280 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft9",
+     "name": "Stage 9 - 190 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 468.0,
+      "width": 133.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 468,
+     "width": 133,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 9 - 190 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft10",
+     "name": "Stage 10 - 100 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 480.0,
+      "width": 140.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 480,
+     "width": 140,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 10 - 100 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft11",
+     "name": "Stage 11 - 10 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 492.0,
+      "width": 133.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 492,
+     "width": 133,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 11 - 10 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft12",
+     "name": "Stage 12 - -80 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 504.0,
+      "width": 140.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 504,
+     "width": 140,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 12 - -80 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft13",
+     "name": "Stage 13 - -170 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 516.0,
+      "width": 147.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 516,
+     "width": 147,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 13 - -170 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft14",
+     "name": "Stage 14 - -260 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 528.0,
+      "width": 147.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 528,
+     "width": 147,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 14 - -260 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft15",
+     "name": "Stage 15 - -350 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 540.0,
+      "width": 147.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 540,
+     "width": 147,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 15 - -350 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft16",
+     "name": "Stage 16 - -440 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 552.0,
+      "width": 147.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 552,
+     "width": 147,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 16 - -440 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft17",
+     "name": "Stage 17 - -530 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 564.0,
+      "width": 147.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 564,
+     "width": 147,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 17 - -530 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft18",
+     "name": "Stage 18 - -620 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 576.0,
+      "width": 147.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 576,
+     "width": 147,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 18 - -620 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft19",
+     "name": "Stage 19 - -710 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 588.0,
+      "width": 147.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 588,
+     "width": 147,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 19 - -710 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft20",
+     "name": "Stage 20 - -800 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 600.0,
+      "width": 147.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 600,
+     "width": 147,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 20 - -800 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft21",
+     "name": "Stage 21 - -890 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 612.0,
+      "width": 147.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 612,
+     "width": 147,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 21 - -890 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft22",
+     "name": "Stage 22 - -980 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 624.0,
+      "width": 147.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 624,
+     "width": 147,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 22 - -980 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft23",
+     "name": "Stage 23 - -1070 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 636.0,
+      "width": 154.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 636,
+     "width": 154,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 23 - -1070 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft24",
+     "name": "Stage 24 - -1160 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 648.0,
+      "width": 154.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 648,
+     "width": 154,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 24 - -1160 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft25",
+     "name": "Stage 25 - -1250 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 660.0,
+      "width": 154.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 660,
+     "width": 154,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 25 - -1250 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft26",
+     "name": "Stage 26 - -1340 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 672.0,
+      "width": 154.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 672,
+     "width": 154,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 26 - -1340 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft27",
+     "name": "Stage 27 - -1430 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 684.0,
+      "width": 154.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 684,
+     "width": 154,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 27 - -1430 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft28",
+     "name": "Stage 28 - -1520 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 696.0,
+      "width": 154.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 696,
+     "width": 154,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 28 - -1520 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft29",
+     "name": "Stage 29 - -1610 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 708.0,
+      "width": 154.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 708,
+     "width": 154,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 29 - -1610 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft30",
+     "name": "Stage 30 - -1700 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 720.0,
+      "width": 154.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 720,
+     "width": 154,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 30 - -1700 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft31",
+     "name": "Stage 31 - -1790 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 732.0,
+      "width": 154.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 732,
+     "width": 154,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 31 - -1790 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft32",
+     "name": "Stage 32 - -1880 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 744.0,
+      "width": 154.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 744,
+     "width": 154,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 32 - -1880 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft33",
+     "name": "Stage 33 - -1970 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 756.0,
+      "width": 154.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 756,
+     "width": 154,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 33 - -1970 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft34",
+     "name": "Stage 34 - -2060 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 768.0,
+      "width": 154.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 768,
+     "width": 154,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 34 - -2060 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft35",
+     "name": "Stage 35 - -2150 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 780.0,
+      "width": 154.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 780,
+     "width": 154,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 35 - -2150 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft36",
+     "name": "Stage 36 - -2240 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 792.0,
+      "width": 154.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 792,
+     "width": 154,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 36 - -2240 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft37",
+     "name": "Stage 37 - -2330 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 804.0,
+      "width": 154.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 804,
+     "width": 154,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 37 - -2330 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft38",
+     "name": "Stage 38 - -2420 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 816.0,
+      "width": 154.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 816,
+     "width": 154,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 38 - -2420 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    },
+    {
+     "id": "sft39",
+     "name": "Stage 39 - -2510 leads",
+     "type": "TEXT",
+     "visible": true,
+     "opacity": 1,
+     "absoluteBoundingBox": {
+      "x": 70.0,
+      "y": 828.0,
+      "width": 154.0,
+      "height": 20.0
+     },
+     "x": 70,
+     "y": 828,
+     "width": 154,
+     "height": 20,
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "effects": [],
+     "children": [],
+     "characters": "Stage 39 - -2510 leads",
+     "fontSize": 14,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     }
+    }
+   ]
+  }
+ ]
+}
