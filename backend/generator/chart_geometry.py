@@ -61,44 +61,52 @@ def _regular(positions):
 
 def _is_bar_group(group, along, across_len, edge, chart_len):
     """group: shapes of equal thickness.  along = axis the bars are laid out on ('x' columns / 'y' rows),
-    across_len = key of the bar length, edge = key of the shared edge."""
+    across_len = key of the bar length, edge = key of the shared edge.  -> the bars sorted along the axis, or None."""
     if len(group) < MIN_BARS:
-        return False
+        return None
     group = sorted(group, key=lambda s: s[along])
     thick = "w" if along == "x" else "h"
     if any(b[along] < a[along] + a[thick] - 2 for a, b in zip(group, group[1:])):      # overlapping
-        return False
+        return None
     edges = [edge(s) for s in group]
     if max(edges) - min(edges) > max(2.0, EDGE_TOL * chart_len):
-        return False
+        return None
     lengths = [across_len(s) for s in group]
     if (max(lengths) - min(lengths)) / max(lengths) < VARIATION:
-        return False
-    return _regular([s[along] for s in group])
+        return None
+    return group if _regular([s[along] for s in group]) else None
 
 
-def classify_chart_shapes(shapes, box):
-    """-> "bar_vertical" | "bar_horizontal" | "line" | "unknown"."""
+def detect_bars(shapes, box):
+    """-> ("bar_vertical" | "bar_horizontal", [bar shapes sorted along the axis]) or None."""
     cands = _candidates(shapes, box)
-    # columns: same width (optionally same colour), shared bottom edge
-    for key in (lambda s: (s["w"], s["fill"] or ""), lambda s: (s["w"], "")):
+    for fill_split in (True, False):                 # columns: same width (optionally colour), shared bottom edge
         by_fill = {}
         for s in cands:
-            by_fill.setdefault(key(s)[1], []).append(s)
+            by_fill.setdefault((s["fill"] or "") if fill_split else "", []).append(s)
         for members in by_fill.values():
             for g in _cluster(members, lambda s: s["w"], SIZE_TOL):
-                if _is_bar_group(g, "x", lambda s: s["h"], lambda s: s["y"] + s["h"], box.h):
-                    return "bar_vertical"
-    for fill_split in (True, False):
+                bars = _is_bar_group(g, "x", lambda s: s["h"], lambda s: s["y"] + s["h"], box.h)
+                if bars:
+                    return "bar_vertical", bars
+    for fill_split in (True, False):                 # rows: same height, shared left edge
         by_fill = {}
         for s in cands:
             by_fill.setdefault((s["fill"] or "") if fill_split else "", []).append(s)
         for members in by_fill.values():
             for g in _cluster(members, lambda s: s["h"], SIZE_TOL):
-                if _is_bar_group(g, "y", lambda s: s["w"], lambda s: s["x"], box.w):
-                    return "bar_horizontal"
-    for s in cands:
-        if s["type"] in ("VECTOR", "BOOLEAN_OPERATION", "LINE") and s["w"] >= LINE_MIN_WIDTH * box.w \
-                and s["h"] >= LINE_MIN_HEIGHT * box.h:
+                bars = _is_bar_group(g, "y", lambda s: s["w"], lambda s: s["x"], box.w)
+                if bars:
+                    return "bar_horizontal", bars
+    return None
+
+
+def classify_chart_shapes(shapes, box):
+    """-> "bar_vertical" | "bar_horizontal" | "line" | "unknown"."""
+    found = detect_bars(shapes, box)
+    if found:
+        return found[0]
+    for s in _candidates(shapes, box):
+        if s["type"] in ("VECTOR", "BOOLEAN_OPERATION", "LINE") and s["w"] >= LINE_MIN_WIDTH * box.w                 and s["h"] >= LINE_MIN_HEIGHT * box.h:
             return "line"
     return "unknown"

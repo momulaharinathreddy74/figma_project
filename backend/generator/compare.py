@@ -6,7 +6,8 @@
 Reads the saved designs in backend/samples/ (designs_{id}_*.json, the GET /designs/{id} response) and
 their cached classifier results in backend/samples/classify/.  It never calls Jev: a design without a
 usable cached classification is skipped.  Per design the metrics are the tile count, the ordered list of
-(cols, rows, widget type) and the number of attention and info items (the same flags the dashboard shows).
+(cols, rows, widget type), the number of chart widgets per value source and the number of attention and
+info items (the same flags the dashboard shows).
 The baseline lives in backend/.cache/baseline.json (git-ignored).
 
 Options: --samples DIR and --baseline FILE override the default locations.
@@ -54,7 +55,10 @@ def collect_metrics(samples):
                        design_id=did)
         counts = out["flags"]["counts"]
         tiles = [[t["cols"], t["rows"], "+".join(t["widget_types"])] for t in out["layout"]]
-        metrics[did] = {"tile_count": len(tiles), "tiles": tiles,
+        sources = {}
+        for src in out["report"]["value_sources"].values():
+            sources[src] = sources.get(src, 0) + 1
+        metrics[did] = {"tile_count": len(tiles), "tiles": tiles, "value_sources": dict(sorted(sources.items())),
                         "attention_items": counts["attention_items"], "info_items": counts["info_items"]}
     return metrics, skipped
 
@@ -78,6 +82,8 @@ def diff_metrics(base, cur):
             if old != new:
                 fmt = lambda t: "-" if t is None else f"{t[0]}x{t[1]} {t[2]}"      # noqa: E731
                 lines.append(f"design {did}: tile {i}: {fmt(old)} -> {fmt(new)}")
+        if b.get("value_sources", {}) != c["value_sources"]:
+            lines.append(f"design {did}: value sources {b.get('value_sources', {})} -> {c['value_sources']}")
         for key in ("attention_items", "info_items"):
             if b[key] != c[key]:
                 lines.append(f"design {did}: {key.replace('_', ' ')} {b[key]} -> {c[key]}")

@@ -46,6 +46,7 @@ def test_accept_then_compare_is_clean(samples, tmp_path):
     assert code == 0 and "1 designs" in lines[-1]
     base = json.load(open(tmp_path / ".cache" / "baseline.json"))["designs"]["7"]
     assert base["tile_count"] == 7 and base["tiles"][0][:2] == [12, 1]      # sidebar left out, header spans 12
+    assert base["value_sources"] == {"placeholder": 1, "none": 1}           # line chart and donut of the fixture
     assert base["attention_items"] >= 1                                   # the low-confidence table
     code, lines = _run(samples, tmp_path)
     assert code == 0 and lines == ["1 designs compared, 0 difference(s)"]

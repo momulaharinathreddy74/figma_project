@@ -13,7 +13,9 @@ or sample, so they are reported as "unverified".
 """
 import re
 
-from .chart_geometry import classify_chart_shapes
+from .chart_geometry import classify_chart_shapes, detect_bars
+from .chart_values import (axis_range, bar_values, donut_segments, find_ticks, parse_number, placeholder_values,
+                           values_for_categories)
 
 CHART_OFF = {
     "chartTopMargin": "0", "chartLeftMargin": "0",
@@ -381,9 +383,13 @@ def _title_subtitle(texts, box, exclude):
     if not top or top[0]["y"] > box.h * 0.25:
         return []
     title = top[0]
-    # a subtitle sits right under the title (within ~2 lines), not further down the chart
+    # a subtitle sits right under the title (within ~2 lines), not further down the chart; a text with a number
+    # aligned next to it (to its right, same row) is a row label of a bar list, never a subtitle
+    def has_value_next_to(t):
+        return any(o is not t and parse_number(o["text"]) is not None and o["x"] > t["x"]
+                   and abs(_cy(o) - _cy(t)) <= max(6, 0.6 * t["size"]) for o in texts)
     sub = next((t for t in top[1:] if title["y"] < t["y"] <= title["y"] + title["size"] * 2.5 + 6
-                and t["size"] <= title["size"]), None)
+                and t["size"] <= title["size"] and not has_value_next_to(t)), None)
     return [title] + ([sub] if sub else [])
 
 
@@ -530,9 +536,21 @@ def _horizontal_rows(texts, box, title_ids, exclude):
     return sorted(labels, key=lambda t: t["y"]), values
 
 
+def _row_values(labels, values):
+    """The displayed number next to each row label (same row, to its right), as a float, or None."""
+    out = []
+    for lab in labels:
+        row = [v for v in values if abs(_cy(v) - _cy(lab)) <= max(8, 0.6 * lab["size"]) and v["x"] > lab["x"]]
+        out.append(parse_number(min(row, key=lambda v: v["x"])["text"]) if row else None)
+    return out
+
+
 def _bar_pair(labels, values, slide_id, n, ids, prefix):
+    """-> ([label widget, bar widget], value source).  The numbers shown in the design are the bar values."""
     suffix = "%" if any("%" in v["text"] for v in values) else ""
-    data = [{"label": t["text"], "value": 0} for t in labels]
+    shown = _row_values(labels, values)
+    data = [{"label": t["text"], "value": 0 if v is None else v} for t, v in zip(labels, shown)]
+    source = "text" if any(v is not None for v in shown) else "none"
     w_lab = {"widgetId": ids[0], "type": "bar2d", "width": "30%",
              "dataMappings": [{"id": ids[0], "type": "dynamic-annotation", "defaultValue": "0",
                                "mappings": [{"source": "$dataIndex", "target": "label$dataIndex",
@@ -555,7 +573,7 @@ def _bar_pair(labels, values, slide_id, n, ids, prefix):
                                                      "x": "$dataset.0.set.0.startX-1", "y": "$chartStartY+20",
                                                      "toY": "$chartEndY", "thickness": "2"}]}]},
               "dataRequest": _static(ids[1], slide_id, n + 1, data)}
-    return [w_lab, w_bars]
+    return [w_lab, w_bars], source
 
 
 CHART_LABELS = {"line_chart", "bar_chart"}
@@ -681,7 +699,9 @@ def _build_widgets(comp, raw, slide_id, n, new_id, extra_raw=(), notes=None):
             labels, values = hr
             notes.append(("unverified", "bar2d+msBar2d pair"))
             notes.append(("emitted", {t["id"] for t in labels + values}))
-            return _bar_pair(labels, values, slide_id, n, [wid, new_id()], prefix)
+            pair, source = _bar_pair(labels, values, slide_id, n, [wid, new_id()], prefix)
+            notes.append(("values", source))
+            return pair
 
     return [_single_widget(comp, texts, shapes, slide_id, n, wid, prefix, notes)]
 
@@ -743,6 +763,35 @@ def _single_widget(comp, texts, shapes, slide_id, n, widget_id, prefix, notes):
             if fam == "bar":
                 w["type"] = "bar2d" if comp.get("orientation") == "horizontal" else "column2d"
                 notes.append(("unverified", "vertical bar chart"))
+        vals, source = None, "none"
+        if fam == "donut":
+            segs = donut_segments(texts, chip_texts(texts, shapes, box) | {id(t) for t in head})   # legend names pair too
+            if segs:                                    # names and numbers read from the design's text
+                cats, vals, source = [n for n, _, _ in segs], [v for _, v, _ in segs], "text"
+                labels = cats
+                notes.append(("used", {t["id"] for _, _, ts in segs for t in ts}))
+                notes.append(("axis_valid", True))
+                colours = [m["solid"] for _, m in valid] if valid else []
+                w["chart"]["paletteColors"] = (",".join(colours) if len(colours) == len(cats)
+                                               else "#0133FF,#D6D6D6")
+        elif fam == "bar":
+            found = detect_bars(shapes, box)
+            if found:
+                orient, bars = found
+                ticks = find_ticks(texts, exclude, box, bars, orient)
+                bvals, source = bar_values(bars, orient, ticks)
+                vals = values_for_categories(bars, bvals, orient, nodes if cats is labels else [])
+                if vals is None:
+                    source = "none"
+                elif source == "axis_ticks":
+                    notes.append(("used", {t["id"] for _, _, t in ticks}))
+        else:                                           # line / area: only bounding boxes, so placeholder values
+            ticks = find_ticks(texts, exclude, box)
+            lo, hi = axis_range(ticks)
+            vals, source = placeholder_values(len(cats), lo, hi), "placeholder"
+            if ticks:
+                notes.append(("used", {t["id"] for _, _, t in ticks}))
+        notes.append(("values", source))
         # texts consumed as categories (axis labels / legend entries) are "used"; with valid categories the
         # chart really has axis data, so its numeric ticks and values are consumed on purpose too
         if (bool(labels) if fam == "donut" else cats is labels):
@@ -752,7 +801,9 @@ def _single_widget(comp, texts, shapes, slide_id, n, widget_id, prefix, notes):
         if head:
             w["annotations"] = {"groups": [_annotation_group(prefix, head, box)]}
         notes.append(("emitted", {t["id"] for t in head}))
-        w["dataRequest"] = _static(widget_id, slide_id, n, [{"label": c, "value": 0} for c in cats])
+        if vals is None or len(vals) != len(cats):
+            vals = [0] * len(cats)
+        w["dataRequest"] = _static(widget_id, slide_id, n, [{"label": c, "value": v} for c, v in zip(cats, vals)])
         return w
 
     if fam == "comment":

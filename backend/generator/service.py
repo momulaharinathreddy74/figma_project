@@ -58,6 +58,14 @@ def _tile_fill(page, tile_cells):
     return fill
 
 
+VALUE_SOURCE_TEXT = {
+    "text": "chart values read from numbers shown in the design",
+    "axis_ticks": "chart values fitted from the axis tick labels",
+    "relative": "relative chart values (tallest bar = 100): fewer than 2 usable axis ticks",
+    "placeholder": "placeholder chart values: line/area paths carry only bounding boxes",
+    "none": "no chart values found: values are zero",
+}
+
 INFO_PATTERN = re.compile(r"digit-roll|joined number|digit string", re.I)
 
 
@@ -113,13 +121,16 @@ def build_layout(page, report, trace):
             if low:
                 items.append({"level": "info", "kind": "low_contrast",
                               "text": f"{low} low-contrast text item(s) (ratio 1.5-3)"})
+        vsrc = next((report["value_sources"].get(i) for i in tile["widgetIds"] if i in report["value_sources"]), None)
+        if vsrc:
+            items.append({"level": "info", "kind": "value_source", "text": VALUE_SOURCE_TEXT[vsrc]})
         attention = [i["text"] for i in items if i["level"] == "attention"]
         info = [i["text"] for i in items if i["level"] == "info"]
         out.append({
             "tile_id": tile["tileId"], "col": col, "row": row, "cols": tile["cols"], "rows": tile["rows"],
             "widget_types": [w.get("type") for w in ws], "widget_ids": [w["widgetId"] for w in ws],
             "title": title, "lines": lines, "source_node_ids": list(sources),
-            "flagged": bool(attention), "items": items, "attention": attention, "info": info,
+            "flagged": bool(attention), "value_source": vsrc, "items": items, "attention": attention, "info": info,
             "reasons": attention + info,
             "fill": _tile_fill(page, (col, tile["cols"], row, tile["rows"])),
         })
@@ -136,8 +147,8 @@ def build_flags(report, layout, source):
     attention, info = [], []
     for t in layout:
         for it in t["items"]:
-            if it["kind"] in ("invisible_text", "low_contrast"):
-                continue                       # listed per text item below
+            if it["kind"] in ("invisible_text", "low_contrast", "value_source"):
+                continue                       # contrast: listed per text item below; value source: tile details only
             row = {"kind": it["kind"], "tile_id": t["tile_id"], "node_ids": t["source_node_ids"],
                    "where": ", ".join(names.get(n, n) for n in t["source_node_ids"]), "text": it["text"]}
             (attention if it["level"] == "attention" else info).append(row)

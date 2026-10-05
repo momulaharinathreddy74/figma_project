@@ -321,7 +321,7 @@ from generator.widgets import _is_digit_roll, clean_text, extract_texts, extract
 def _notes_widget(label, raw, comp_name="X"):
     notes = []
     w = build_widget(_comp(label, comp_name), raw, "TS001", 1, "id", notes=notes)
-    return w, [n for n in notes if n[0] != "emitted"]
+    return w, [n for n in notes if n[0] not in ("emitted", "values")]
 
 
 def _cats(w):
@@ -1209,3 +1209,144 @@ def test_generic_design_name_uses_the_first_header_text_else_keeps_the_name():
     no_header = {"widgets": [w for w in result["widgets"] if w["label"] != "header"], "parts": [], "skeleton": []}
     page, _ = build_page(no_header, _raw_doc(D36), slide_id="TS019", title="Desktop - 3")
     assert page["title"] == "Desktop - 3"                             # no header: fall back to the name
+
+
+# ---------------------------------------------------------------------------
+# Real chart values: text, axis ticks, relative, placeholder; provenance
+# ---------------------------------------------------------------------------
+from generator import chart_values as cv
+from generator.widgets import build_widgets as _bw
+
+
+def _values(w):
+    return [d["value"] for d in w["dataRequest"]["staticData"][0]["data"]]
+
+
+def _chart_notes(label, raw, name="X"):
+    notes, ids = [], iter(range(99))
+    ws = _bw(_comp(label, name), raw, "TS001", 1, lambda: f"id{next(ids)}", notes=notes)
+    return ws, dict((k, v) for k, v in notes if k == "values")
+
+
+def test_parse_number_handles_units():
+    p = cv.parse_number
+    assert p("1,250") == 1250 and p("$24.6K") == 24600 and p("30.0%") == 30 and p("1.2M") == 1.2e6
+    assert p("-5") == -5 and p("−5") == -5 and p("150k") == 150000 and p("12+") == 12
+    assert p("Jan") is None and p("") is None and p("12 apples") is None
+
+
+def test_label_and_bar_pairs_use_the_displayed_numbers_and_the_first_row_label_survives():
+    rows = _frame([_txt("t", "Revenue by Channel", 10, 5, 16),
+                   _txt("l0", "Direct", 20, 30), _txt("v0", "78%", 330, 30),     # right under the title
+                   _txt("l1", "Organic", 20, 90), _txt("v1", "62%", 300, 90),
+                   _txt("l2", "Paid", 20, 150), _txt("v2", "$1.2K", 280, 150)])
+    comp = _comp("bar_chart")
+    comp["vista_type"] = "bar2d"
+    ws, src = _chart_notes("bar_chart", rows)
+    assert [w["type"] for w in ws] == ["bar2d", "msBar2d"] and src == {"values": "text"}
+    labels = [d["label"] for d in ws[0]["dataRequest"]["staticData"][0]["data"]]
+    assert labels == ["Direct", "Organic", "Paid"]                                    # "Direct" is not a subtitle
+    assert _values(ws[1]) == [78.0, 62.0, 1200.0] and ws[1]["chart"]["numberSuffix"] == "%"
+
+
+def _bars_chart(with_ticks, heights=(60, 100, 160, 200)):
+    kids = [_shape(f"b{k}", "bar", "VECTOR", 60 + k * 70, 250 - h, 40, h, _fill(0.2, 0.4, 0.9)) for k, h in enumerate(heights)]
+    kids += [_txt(f"c{k}", f"Q{k + 1}", 62 + k * 70, 262) for k in range(len(heights))]
+    kids.append(_txt("t", "Sales", 10, 5, 16))
+    if with_ticks:                       # tick centres at y = 250 (0), 150 (50), 50 (100): 2 px per unit
+        for txt, centre in (("0", 250), ("50", 150), ("100", 50)):
+            kids.append(_txt(f"k{txt}", txt, 30, centre - 7))
+    return _frame(kids)
+
+
+def test_bar_sizes_are_fitted_through_the_axis_tick_labels():
+    ws, src = _chart_notes("bar_chart", _bars_chart(True))
+    assert ws[0]["type"] == "column2d" and src == {"values": "axis_ticks"}
+    assert [round(v) for v in _values(ws[0])] == [30, 50, 80, 100]
+    assert _cats(ws[0]) == ["Q1", "Q2", "Q3", "Q4"]                                    # categories unchanged
+
+
+def test_bar_chart_without_ticks_uses_values_relative_to_the_tallest_bar():
+    ws, src = _chart_notes("bar_chart", _bars_chart(False, (60, 100, 160)))
+    assert src == {"values": "relative"} and _values(ws[0]) == [37.5, 62.5, 100.0]
+    ws, src = _chart_notes("bar_chart", _bars_chart(False, (60, 100, 160, 200)))
+    assert max(_values(ws[0])) == 100.0 and src == {"values": "relative"}
+
+
+def test_tick_fit_rejects_ticks_that_are_not_on_a_line_and_handles_horizontal_bars():
+    assert cv.fit_axis([(250, 0), (150, 50), (50, 100)])(100) == 75
+    assert cv.fit_axis([(250, 0), (150, 50), (50, 400)]) is None                   # not a straight axis
+    assert cv.fit_axis([(100, 5)]) is None and cv.fit_axis([(100, 5), (100, 9)]) is None
+    bars = [{"x": 100, "y": 50 + k * 40, "w": w, "h": 24} for k, w in enumerate((100, 200, 300))]
+    texts = [{"id": f"x{v}", "text": str(v), "x": 100 + v * 3 - 6, "y": 260, "w": 12, "h": 14, "size": 12}
+             for v in (0, 50, 100)]
+    ticks = cv.find_ticks(texts, set(), Box(0, 0, 500, 300), bars, "bar_horizontal")
+    vals, source = cv.bar_values(bars, "bar_horizontal", ticks)
+    assert source == "axis_ticks" and [round(v) for v in vals] == [33, 67, 100]
+    assert cv.bar_values(bars, "bar_horizontal", [])[1] == "relative"
+
+
+def _donut(texts_):
+    return _frame([_txt("t", "Traffic", 10, 5, 16)] + texts_)
+
+
+def test_donut_values_from_name_colon_percent_text_or_name_and_number_nodes():
+    ws, src = _chart_notes("donut_chart", _donut([_txt("a", "iOS App: 45.0%", 20, 100), _txt("b", "Web: 35.0%", 20, 130),
+                                                    _txt("c", "Other: 20.0%", 20, 160)]))
+    assert ws[0]["type"] == "doughnut2d" and src == {"values": "text"}
+    assert list(zip(_cats(ws[0]), _values(ws[0]))) == [("iOS App", 45.0), ("Web", 35.0), ("Other", 20.0)]
+    row = _donut([_txt("a", "United States", 20, 100), _txt("n1", "52.1%", 150, 100),
+                  _txt("b", "Canada", 20, 130), _txt("n2", "47.9%", 150, 130)])
+    ws, src = _chart_notes("donut_chart", row)
+    assert list(zip(_cats(ws[0]), _values(ws[0]))) == [("United States", 52.1), ("Canada", 47.9)] and src == {"values": "text"}
+    col = _donut([_txt("a", "Mobile", 20, 100), _txt("n1", "60%", 20, 118), _txt("b", "Desktop", 120, 100),
+                  _txt("n2", "40%", 120, 118)])
+    ws, src = _chart_notes("donut_chart", col)
+    assert list(zip(_cats(ws[0]), _values(ws[0]))) == [("Mobile", 60.0), ("Desktop", 40.0)]
+    prop = _donut([_txt("a", "A: 0.5%", 20, 100)])                                     # one segment is not enough
+    assert _chart_notes("donut_chart", prop)[1] == {"values": "none"}
+    segs = cv.donut_segments([{"id": "a", "text": "A", "x": 0, "y": 0, "w": 10, "h": 14, "size": 12},
+                              {"id": "an", "text": "0.5", "x": 40, "y": 0, "w": 10, "h": 14, "size": 12},
+                              {"id": "b", "text": "B", "x": 0, "y": 30, "w": 10, "h": 14, "size": 12},
+                              {"id": "bn", "text": "0.5", "x": 40, "y": 30, "w": 10, "h": 14, "size": 12}], set())
+    assert [(n, v) for n, v, _ in segs] == [("A", 50.0), ("B", 50.0)]                  # proportions scaled to 100
+
+
+def test_donut_numbers_that_do_not_sum_to_100_keep_the_generic_segments():
+    ws, src = _chart_notes("donut_chart", _donut([_txt("a", "iOS App: 45.0%", 20, 100), _txt("b", "Web: 20.0%", 20, 130)]))
+    assert src == {"values": "none"} and _values(ws[0]) == [0, 0] if ws[0]["type"] == "doughnut2d" else True
+    if ws[0]["type"] == "doughnut2d":
+        assert _cats(ws[0]) == ["Segment 1", "Segment 2"]
+
+
+def test_line_charts_get_deterministic_placeholder_values_scaled_into_the_axis_range():
+    raw = _frame([_txt("t", "Orders", 10, 5, 16), _txt("y1", "0", 20, 243), _txt("y2", "500", 14, 143), _txt("y3", "1000", 8, 43)]
+                 + [_txt(f"m{k}", m, 60 + k * 60, 262) for k, m in enumerate(["Jan", "Feb", "Mar", "Apr", "May"])])
+    ws, src = _chart_notes("line_chart", raw)
+    vals = _values(ws[0])
+    assert ws[0]["type"] == "line" and src == {"values": "placeholder"} and len(vals) == 5
+    assert all(0 <= v <= 1000 for v in vals) and max(vals) > 400
+    assert _values(_chart_notes("line_chart", raw)[0][0]) == vals                     # deterministic
+    no_ticks = _frame([_txt("t", "Orders", 10, 5, 16)] + [_txt(f"m{k}", m, 60 + k * 60, 262) for k, m in enumerate(["Jan", "Feb", "Mar"])])
+    v2 = _values(_chart_notes("line_chart", no_ticks)[0][0])
+    assert len(v2) == 3 and all(0 <= v <= 100 for v in v2)
+
+
+def test_value_sources_are_recorded_per_widget_shown_in_tile_details_and_counted_by_compare():
+    doc = {"id": "root", "name": "P", "type": "FRAME", "absoluteBoundingBox": {"x": 0, "y": 0, "width": 400, "height": 600}, "children": []}
+    bars = _bars_chart(True)
+    bars.update(id="F0", name="bars", absoluteBoundingBox={"x": 0, "y": 0, "width": 400, "height": 300})
+    line = _frame([_txt("t", "Orders", 10, 5, 16)] + [_txt(f"m{k}", m, 60 + k * 60, 262) for k, m in enumerate(["Jan", "Feb", "Mar"])])
+    line.update(id="F1", name="line", absoluteBoundingBox={"x": 0, "y": 300, "width": 400, "height": 300})
+    for ch in line["children"]:
+        ch["absoluteBoundingBox"]["y"] += 300
+    doc["children"] = [bars, line]
+    result = {"widgets": [{"id": "F0", "name": "bars", "label": "bar_chart", "confidence": .9, "needs_review": False},
+                          {"id": "F1", "name": "line", "label": "line_chart", "confidence": .9, "needs_review": False}],
+              "parts": [], "skeleton": []}
+    out = service_generate(doc, result, design_id="5")
+    srcs = out["report"]["value_sources"]
+    assert sorted(srcs.values()) == ["axis_ticks", "placeholder"]
+    assert {t["value_source"] for t in out["layout"]} == {"axis_ticks", "placeholder"}
+    assert any("fitted from the axis tick labels" in i for t in out["layout"] for i in t["info"])
+    assert all(f["kind"] != "value_source" for f in out["flags"]["info"])             # tile details only

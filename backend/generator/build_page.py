@@ -247,6 +247,7 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
     widgets, tiles, bg_items = [], [], []
     notes_by_comp = {}
     emitted_by_comp = {}
+    value_sources = {}
     invalid_categories = {}
     merged_without_surface = []
     n = 0
@@ -261,6 +262,11 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
             widgets.extend(ws)
             widget_ids.extend(w["widgetId"] for w in ws)
             notes_by_comp[cid] = [x for x in notes if x[0] in ("review", "unverified")]
+            src = next((x[1] for x in notes if x[0] == "values"), "none")
+            for w in ws:                      # where each chart widget's values came from
+                if w["type"] in ("line", "doughnut2d", "bar2d", "msBar2d") or (
+                        w["type"] == "column2d" and (w.get("chart") or {}).get("showValues") == "1"):
+                    value_sources[w["widgetId"]] = src
             emitted_by_comp.setdefault(cid, set()).update(*[x[1] for x in notes if x[0] == "emitted"])
             for x in notes:
                 if x[0] == "invalid_categories":
@@ -365,6 +371,7 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
         "parts_tiled": [pid for pid in tiled_part_ids if pid not in skipped_empty and pid in by_id],
         "parts_placed": parts_placed,
         "parts_not_placed": parts_not_placed,
+        "value_sources": value_sources,
         "chrome_excluded": [{"node_id": c["id"], "name": c.get("name"), "label": c.get("label"),
                              "reason": c["chrome_reason"]} for c in chrome],
     }
