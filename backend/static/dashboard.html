@@ -197,10 +197,9 @@
       <button class="purple" onclick="classifyDesign()">
         <span class="badge post">POST</span> /designs/{id}/classify
       </button>
-      <button class="orange" onclick="orchestrateDesign()">
-        <span class="badge post">POST</span> /designs/{id}/orchestrate
-      </button>
       <button class="gbtn" onclick="generateDesign()">Generate</button>
+      <label style="display:inline;font-weight:400;font-size:12px;margin-left:6px;">
+        <input type="checkbox" id="reclassify"> Re-classify (ignore the cached classifier result)</label>
     </div>
 
     <!-- Classify results card -->
@@ -232,12 +231,13 @@
   <div class="card" id="genall-card">
     <h2 style="margin-top:0;">Generate all saved designs</h2>
     <div class="gen-note">Score only: results here are not used to change the generator.
-      Each design is generated one at a time and runs the classifier (a Jev call per design).</div>
+      Each design is generated one at a time; the cached classifier result is used when valid (the Re-classify
+      checkbox is ignored here), otherwise Jev is called. "Needs attention" counts tiles with an attention item.</div>
     <button class="gbtn" id="genall-start" onclick="generateAll()">Generate all</button>
     <button class="gbtn" id="genall-stop" onclick="genAllStop = true" disabled>Stop</button>
     <span id="genall-progress" style="font-size:12px;margin-left:8px;"></span>
     <table id="genall-table" hidden>
-      <thead><tr><th>Design id</th><th>Name</th><th>Widgets</th><th>Tiles</th><th>Needs review</th>
+      <thead><tr><th>Design id</th><th>Name</th><th>Widgets</th><th>Tiles</th><th>Needs attention</th>
         <th>Unverified templates</th><th>Validation errors</th><th>ms</th></tr></thead>
       <tbody id="genall-tbody"></tbody>
     </table>
@@ -390,11 +390,6 @@
       if (res.ok) renderClassifyResults(res.data);
     }
 
-    async function orchestrateDesign() {
-      const id = getSelectedId(); if (!id) return;
-      await apiRequest(`/designs/${id}/orchestrate`, { method: "POST" });
-    }
-
     // Render classify results as component cards
     function renderClassifyResults(data) {
       const components = data?.classified_design?.components || data?.components || [];
@@ -462,10 +457,11 @@
     let genAllStop = false, genAllRunning = false;
     const $ = id => document.getElementById(id);
 
-    async function runGenerate(id, name) {
+    async function runGenerate(id, name, reclassify = false) {
       const t0 = performance.now();
       try {
-        const res = await fetch(`${API_BASE}/designs/${encodeURIComponent(id)}/generate`, { method: "POST" });
+        const res = await fetch(`${API_BASE}/designs/${encodeURIComponent(id)}/generate${reclassify ? "?reclassify=true" : ""}`,
+                                { method: "POST" });
         const ms = Math.round(performance.now() - t0);
         let body = null;
         try { body = JSON.parse(await res.text()); } catch (_) {}
@@ -481,7 +477,7 @@
       selectDesign(id);
       const name = (designsCache.find(d => String(d.id) === id) || {}).name || "";
       $("req-info").textContent = `POST /designs/${id}/generate ... (runs the classifier)`;
-      const r = await runGenerate(id, name);
+      const r = await runGenerate(id, name, $("reclassify").checked);
       genResults.set(id, r);
       $("req-info").textContent = `POST /designs/${id}/generate — ${r.error ? "ERROR" : "200"} (${r.ms}ms)`;
       showGen(r);
@@ -504,24 +500,27 @@
         $("gen-raw-pre").textContent = "";
         return;
       }
-      const { page, report, layout, source } = r.data;
+      const { page, report, layout, source, flags, unplaced } = r.data;
+      const c = flags.counts;
       $("gen-summary").textContent =
-        `${page.widgets.length} widgets · ${page.tiles.length} tiles · ${report.needs_review.length} needs review · ` +
-        `${report.validation_errors.length} validation errors · ${r.ms} ms`;
-      renderSource(source);
+        `${page.widgets.length} widgets · ${page.tiles.length} tiles · ${c.attention_tiles} tiles need attention · ` +
+        `${c.info_items} info notes · ${report.validation_errors.length} validation errors · ${r.ms} ms · ` +
+        `classifier: ${r.data.classifier}`;
+      renderSource(source, layout);
       renderGrid(layout, source.frame);
-      renderFlags(report, source, layout);
-      $("gen-details").innerHTML = '<div class="gen-note">Click a tile or box to see its widget JSON and review reasons.</div>';
+      renderFlags(flags, unplaced);
+      $("gen-details").innerHTML = '<div class="gen-note">Click a tile or box to see its widget JSON and review notes.</div>';
       const raw = $("gen-raw"); raw.open = false; $("gen-raw-pre").textContent = "";
       card.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
-    function renderSource(source) {
+    function renderSource(source, layout) {
+      const flaggedTiles = new Set(layout.filter(t => t.flagged).map(t => t.tile_id));
       const f = source.frame, fs = Math.max(11, Math.round(f.w / 48));
       let s = `<svg class="g-svg" viewBox="0 0 ${f.w} ${f.h}" preserveAspectRatio="xMinYMin meet">` +
               `<rect width="${f.w}" height="${f.h}" fill="#fff" stroke="#000" vector-effect="non-scaling-stroke"/>`;
       for (const b of source.boxes) {
-        s += `<svg class="g-box${b.needs_review ? " flag" : ""}${b.tile_id ? "" : " loose"}" x="${b.x}" y="${b.y}" ` +
+        s += `<svg class="g-box${flaggedTiles.has(b.tile_id) ? " flag" : ""}${b.tile_id ? "" : " loose"}" x="${b.x}" y="${b.y}" ` +
              `width="${Math.max(b.w, 1)}" height="${Math.max(b.h, 1)}" data-node="${esc(b.node_id)}" ` +
              `data-tile="${esc(b.tile_id || "")}" overflow="hidden"><rect width="100%" height="100%"/>` +
              `<text x="4" y="${fs + 2}" font-size="${fs}">${esc(b.label || "")}</text></svg>`;
@@ -543,36 +542,36 @@
       $("gen-grid").innerHTML = h + "</div>";
     }
 
-    function renderFlags(report, source, layout) {
-      const byNode = new Map(source.boxes.map(b => [b.node_id, b]));
-      const nameOf = id => { const b = byNode.get(id); return b ? `${b.name || id} (${b.label})` : id; };
-      const cap = (arr, n = 30) => arr.slice(0, n);
-      let h = "";
-      if (report.needs_review.length) {
-        h += "<h3>Needs review</h3><ul>" + report.needs_review.map(id => {
-          const reasons = report.review_reasons[id] || [];
-          const b = byNode.get(id);
-          if (!reasons.length && b && b.confidence != null) reasons.push(`label confidence ${b.confidence}`);
-          return `<li class="flag">${esc(nameOf(id))} <code>${esc(id)}</code>${reasons.length ? " — " + esc(reasons.join("; ")) : ""}</li>`;
-        }).join("") + "</ul>";
-      }
-      if (report.unverified_templates.length) {
-        h += "<h3>Unverified templates</h3><ul>" + report.unverified_templates.map(t => `<li>${esc(t)}</li>`).join("") + "</ul>";
-      }
-      const contrast = (obj, title, cls) => {
-        const items = Object.entries(obj).flatMap(([id, v]) => v.items.map(i => ({ id, name: v.name, ...i })));
-        if (!items.length) return "";
-        return `<h3>${title} (${items.length})</h3><ul>` + cap(items).map(i =>
-          `<li class="${cls}">“${esc(i.text.slice(0, 50))}” ${esc(i.color)} on ${esc(i.surface)} — ratio ${i.ratio} ` +
-          `<code>${esc(i.node_id)}</code> in ${esc(i.name)}</li>`).join("") +
-          (items.length > 30 ? `<li>… ${items.length - 30} more (see raw JSON)</li>` : "") + "</ul>";
+    function renderFlags(flags, unplaced) {
+      const cap = (arr, n = 40) => arr.slice(0, n);
+      const line = f => {
+        if (f.kind === "invisible_text" || f.kind === "low_contrast") {
+          return `“${esc(String(f.text).slice(0, 50))}” ${esc(f.color)} on ${esc(f.surface)} — ratio ${f.ratio} ` +
+                 `<code>${esc((f.node_ids || [""])[0])}</code> in ${esc(f.where)}`;
+        }
+        return (f.where ? `${esc(f.where)} — ` : "") + esc(f.text);
       };
-      h += contrast(report.light_text_without_dark_surface, "Likely invisible text", "flag");
-      h += contrast(report.low_contrast_text, "Low-contrast text", "");
-      if (report.validation_errors.length) {
-        h += "<h3>Validation errors</h3><ul>" + report.validation_errors.map(e => `<li class="flag">${esc(e)}</li>`).join("") + "</ul>";
-      }
-      $("gen-flags").innerHTML = h || '<div class="gen-note">No flags.</div>';
+      const group = (title, rows, cls) => rows.length
+        ? `<h3>${title} (${rows.length})</h3><ul>` + cap(rows).map(f => `<li class="${cls}">${line(f)}</li>`).join("") +
+          (rows.length > 40 ? `<li>… ${rows.length - 40} more (see raw JSON)</li>` : "") + "</ul>" : "";
+      const kinds = (k) => flags.attention.filter(f => k.includes(f.kind));
+      let h = "<h2>Needs attention</h2>";
+      h += group("Rejected legends / bad categories", kinds(["legend_rejected", "categories"]), "flag");
+      h += group("Label / geometry overrides and low label confidence", kinds(["geometry_override", "low_confidence", "review"]), "flag");
+      h += group("Likely invisible text", kinds(["invisible_text"]), "flag");
+      h += group("Low-contrast text", kinds(["low_contrast"]), "");
+      h += group("Validation errors", kinds(["validation_error"]), "flag");
+      h += group("Unverified templates", kinds(["unverified_template"]), "");
+      if (!flags.attention.length) h += '<div class="gen-note">Nothing needs attention.</div>';
+      h += "<h2>Info</h2>" + (flags.info.length
+        ? group("Normalisations (digit-roll numbers joined or moved)", flags.info, "")
+        : '<div class="gen-note">No info notes.</div>');
+      h += "<h2>Unplaced parts</h2>" + (unplaced.length
+        ? "<ul>" + cap(unplaced).map(u => `<li>${esc(u.name || u.node_id)} <code>${esc(u.node_id)}</code> — ` +
+            `${u.w ?? "?"} × ${u.h ?? "?"} at (${u.x ?? "?"}, ${u.y ?? "?"}) — ${esc(u.label || "-")} — ${esc(u.reason || "")}</li>`).join("") +
+          (unplaced.length > 40 ? `<li>… ${unplaced.length - 40} more</li>` : "") + "</ul>"
+        : '<div class="gen-note">None.</div>');
+      $("gen-flags").innerHTML = h;
     }
 
     // Linking: hover/click a source box or a tile (event delegation, no per-element listeners)
@@ -610,8 +609,9 @@
       $("gen-details").innerHTML =
         `<h3>Tile ${t.cols}x${t.rows} at col ${t.col}, row ${t.row} — ${esc(t.widget_types.join(" + "))}` +
         ` <span style="font-weight:400">from ${t.source_node_ids.map(n => `<code>${esc(n)}</code>`).join(", ")}</span></h3>` +
-        (t.reasons.length ? "<ul>" + t.reasons.map(r => `<li class="flag">${esc(r)}</li>`).join("") + "</ul>"
-                          : '<div class="gen-note">No review reasons.</div>') +
+        (t.attention.length ? "<b>Needs attention</b><ul>" + t.attention.map(r => `<li class="flag">${esc(r)}</li>`).join("") + "</ul>"
+                            : '<div class="gen-note">Nothing needs attention.</div>') +
+        (t.info.length ? "<b>Info</b><ul>" + t.info.map(r => `<li>${esc(r)}</li>`).join("") + "</ul>" : "") +
         `<pre></pre>`;
       $("gen-details").querySelector("pre").textContent = json;
     }
@@ -667,7 +667,7 @@
         } else {
           const { page, report } = r.data, un = report.unverified_templates;
           tr.innerHTML = `<td><code>${esc(id.slice(0, 8))}</code></td><td>${esc(d.name || "Untitled")}</td>` +
-            `<td>${page.widgets.length}</td><td>${page.tiles.length}</td><td>${report.needs_review.length}</td>` +
+            `<td>${page.widgets.length}</td><td>${page.tiles.length}</td><td>${r.data.flags.counts.attention_tiles}</td>` +
             `<td title="${esc(un.join(", "))}">${un.length ? esc(un.join(", ").slice(0, 60)) : "-"}</td>` +
             `<td${report.validation_errors.length ? ' class="err"' : ""}>${report.validation_errors.length}</td><td>${r.ms}</td>`;
         }

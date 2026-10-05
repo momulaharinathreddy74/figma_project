@@ -160,8 +160,8 @@ Turns the classified components and the raw Figma tree into a Vista `page.json`:
 
 Known limits:
 
-- Flat or ungrouped frames (hundreds of loose rectangles and text nodes directly under the root) give 0 widgets: the classifier returns only parts, so there is nothing to tile and the page fails validation.
-- Classifier output varies between runs, so the same design can produce different widgets, labels and review flags. The generator trusts the labels except for the chart-geometry check.
+- Flat or ungrouped frames (hundreds of loose rectangles and text nodes directly under the root) give 0 widgets: the classifier returns only parts, so `/generate` answers `422` ("no components") and the dashboard shows it as an error; nothing is cached.
+- Classifier output varies between fresh runs, so the same design can produce different widgets, labels and review flags. Results are cached per design (see above) so repeated generates are stable until the design or `CLASSIFIER_VERSION` changes or you re-classify. The generator trusts the labels except for the chart-geometry check.
 - Donut segments are generic placeholders unless the design has a proper legend (two or more distinct solid markers in a row or column), and several mini-charts inside one component become one widget.
 - Pixel margins for chips and banners are unverified against Vista's real row height (they assume page frame ÷ 12 and 1 design px = 1 margin px).
 - Text and feed panels (activity feeds, task lists, KPI cards, headers) are generated as annotation-only `column2d`, not as the `comment` widget, because the guide and sample show no body-text field for `comment`.
@@ -179,8 +179,10 @@ Known limits:
 | `POST` | `/designs` | Save a new design |
 | `GET` | `/designs/{id}` | Get raw design JSON |
 | `POST` | `/designs/{id}/normalize` | Normalize node tree |
-| `POST` | `/designs/{id}/classify` | Classify components |
-| `POST` | `/designs/{id}/generate` | Normalize → classify → generate. Returns `{page, report, layout, source}`: the `page.json`, the review report, one layout entry per tile (cell position, widget type, title, source node ids, flagged) and the classified boxes with the frame size. Not cached: every request fetches the design and runs the classifier (a Jev call) again, so results can differ between requests; the dashboard only keeps the last results in the browser's memory. |
+| `POST` | `/designs/{id}/classify?reclassify=` | Classify components. Uses the cached classifier result when valid (see below); `reclassify=true` forces a fresh Jev call and overwrites the cache. |
+| `POST` | `/designs/{id}/generate?reclassify=` | Normalize → classify → generate. Returns `{page, report, layout, source, flags, unplaced, classifier}`: the `page.json`, the review report, one layout entry per tile (cell position, widget type, title, source node ids, flagged), the classified boxes with the frame size, the flags split into `attention` and `info`, the parts that were not placed, and where the classifier result came from (`cached`, `fresh` or `fresh (cache outdated)`). Responds `422` with a message when the classifier returns no components or the generator produces 0 widgets; such results are not cached. |
+
+**Classifier cache.** Classifier results are stored per design in `backend/.cache/classify/{id}.json` (git-ignored). An entry is used only if the design id, a hash of the design JSON and `CLASSIFIER_VERSION` (a constant in `classifier.py`; bump it whenever the splitter, normalizer or Jev prompt/model changes) all match; otherwise Jev is called again. Delete the folder, or pass `?reclassify=true` (the dashboard's Re-classify checkbox), to refresh. A cached result needs no `JEV_API_KEY`.
 
 ---
 
@@ -263,7 +265,7 @@ The anon insert/select policies above are for the proof of concept only; restric
 
 ### From the dashboard
 
-Open `http://127.0.0.1:8000`. **Generate** (next to the Design ID field and on each saved-design row) calls `POST /designs/{id}/generate` and shows the source boxes beside the generated 12 × 12 tiles. Hovering or clicking a box or tile highlights its counterpart; clicking a tile shows its widget JSON and review reasons. Below are the review flags, Copy / Download `page.json`, and a collapsed raw JSON view. **Generate all** loops over the saved designs one at a time (each run calls the classifier) and fills a score table; it is for scoring only, not for tuning the generator.
+Open `http://127.0.0.1:8000`. **Generate** (next to the Design ID field and on each saved-design row; tick **Re-classify** to bypass the classifier cache) calls `POST /designs/{id}/generate` and shows the source boxes beside the generated 12 × 12 tiles. Hovering or clicking a box or tile highlights its counterpart; clicking a tile shows its widget JSON and review reasons. The summary line shows the classifier source (cached / fresh). Flags are split into **Needs attention** (rejected legends, bad categories, validation errors, invisible or low-contrast text, label/geometry overrides, low label confidence, unverified templates) and **Info** (digit-roll numbers joined or moved); only attention items count in the "!" marker, the summary and the table. Unplaced parts are listed with name, size and position. There are also Copy / Download `page.json` and a collapsed raw JSON view. **Generate all** loops over the saved designs one at a time, using the classifier cache, and fills a score table; it is for scoring only, not for tuning the generator.
 
 ### From the command line (offline report)
 
