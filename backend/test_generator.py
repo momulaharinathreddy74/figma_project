@@ -857,3 +857,64 @@ def test_margin_unit_is_page_frame_over_12_for_a_component_taller_than_the_frame
                                  "cornerRadius": 4, "children": [_light("l2", "X", 20, 1305)]}]}
     _, _, extra2 = build_background([_bg_item(far, box, tile, extract_texts(far, box))], unit=unit)
     assert any("beyond the tile" in w for w in extra2["background_warnings"])
+
+
+# ---------------------------------------------------------------------------
+# Chart geometry vs the classifier's label (synthetic fixtures)
+# ---------------------------------------------------------------------------
+from generator.chart_geometry import classify_chart_shapes
+from generator.widgets import build_widgets as _build_widgets
+
+
+def _chart_case(name):
+    path = os.path.join(HERE, "fixtures", "chart_geometry_cases.json")
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)[name]
+
+
+def _chart_widget(case, label):
+    raw = _chart_case(case)
+    comp = {"id": "c", "name": raw["name"], "label": label, "box": Box(0, 0, 500, 300), **{
+        k: v for k, v in map_label(label).items() if k in ("family", "vista_type")}}
+    notes, n = [], iter(range(99))
+    ws = _build_widgets(comp, raw, "TS001", 1, lambda: f"id{next(n)}", notes=notes)
+    return ws[0], [v for k, v in notes if k == "review" and "geometry" in v]
+
+
+def test_geometry_classifies_the_fixture_shapes():
+    from generator.widgets import extract_shapes
+    box = Box(0, 0, 500, 300)
+    got = {c: classify_chart_shapes(extract_shapes(_chart_case(c), box), box)
+           for c in ("bars_vertical", "bars_horizontal", "line", "ambiguous", "equal_blocks")}
+    assert got == {"bars_vertical": "bar_vertical", "bars_horizontal": "bar_horizontal", "line": "line",
+                   "ambiguous": "unknown", "equal_blocks": "unknown"}
+
+
+def test_bars_labelled_line_chart_use_the_geometry_type_and_are_flagged():
+    w, reasons = _chart_widget("bars_vertical", "line_chart")
+    assert w["type"] == "column2d" and reasons == ["label says line_chart; geometry shows bars, used column2d"]
+    assert [d["label"] for d in w["dataRequest"]["staticData"][0]["data"]][:3] == ["Jan", "Feb", "Mar"]
+    w, reasons = _chart_widget("bars_horizontal", "line_chart")
+    assert w["type"] == "bar2d" and reasons == ["label says line_chart; geometry shows bars, used bar2d"]
+
+
+def test_line_labelled_bar_chart_uses_a_line_widget_and_is_flagged():
+    w, reasons = _chart_widget("line", "bar_chart")
+    assert w["type"] == "line" and reasons == ["label says bar_chart; geometry shows a line, used line"]
+
+
+def test_ambiguous_geometry_keeps_the_label_and_does_not_flag():
+    for case in ("ambiguous", "equal_blocks"):
+        w, reasons = _chart_widget(case, "line_chart")
+        assert w["type"] == "line" and reasons == []
+        w, reasons = _chart_widget(case, "bar_chart")
+        assert w["type"] == "column2d" and reasons == []
+
+
+def test_correct_charts_are_unchanged():
+    w, reasons = _chart_widget("line", "line_chart")
+    assert w["type"] == "line" and reasons == []
+    w, reasons = _chart_widget("bars_vertical", "bar_chart")
+    assert w["type"] == "column2d" and reasons == []
+    w, reasons = _chart_widget("bars_horizontal", "bar_chart")          # orientation made explicit, still bars
+    assert w["type"] == "bar2d" and reasons == ["label says bar_chart; geometry shows horizontal bars, used bar2d"]

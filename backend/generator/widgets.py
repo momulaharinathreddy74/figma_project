@@ -13,6 +13,8 @@ or sample, so they are reported as "unverified".
 """
 import re
 
+from .chart_geometry import classify_chart_shapes
+
 CHART_OFF = {
     "chartTopMargin": "0", "chartLeftMargin": "0",
     "showLabels": "0", "showValues": "0", "showLegend": "0",
@@ -555,6 +557,30 @@ def _bar_pair(labels, values, slide_id, n, ids, prefix):
     return [w_lab, w_bars]
 
 
+CHART_LABELS = {"line_chart", "bar_chart"}
+
+
+def apply_chart_geometry(comp, shapes, box, notes):
+    """If the chart's own shapes clearly disagree with the classifier's label, use the geometry's type
+    (and say so in a review note).  Ambiguous geometry keeps the label.  Returns the (maybe new) comp."""
+    if comp.get("label") not in CHART_LABELS or comp["family"] not in ("line", "bar"):
+        return comp
+    geo = classify_chart_shapes(shapes, box)
+    label, fam = comp["label"], comp["family"]
+    if fam == "line" and geo in ("bar_vertical", "bar_horizontal"):
+        horiz = geo == "bar_horizontal"
+        used = "bar2d" if horiz else "column2d"
+        notes.append(("review", f"label says {label}; geometry shows bars, used {used}"))
+        return {**comp, "family": "bar", "vista_type": "bar2d", "orientation": "horizontal" if horiz else "vertical"}
+    if fam == "bar" and geo == "line":
+        notes.append(("review", f"label says {label}; geometry shows a line, used line"))
+        return {**comp, "family": "line", "vista_type": "line"}
+    if fam == "bar" and geo == "bar_horizontal":
+        notes.append(("review", f"label says {label}; geometry shows horizontal bars, used bar2d"))
+        return {**comp, "orientation": "horizontal"}
+    return comp
+
+
 def build_widgets(comp, raw, slide_id, n, new_id, extra_raw=(), notes=None):
     """-> list of widgets for one component (2 for a horizontal-bar pair, else 1).
 
@@ -568,6 +594,8 @@ def build_widgets(comp, raw, slide_id, n, new_id, extra_raw=(), notes=None):
     shapes = extract_shapes(raw, box)
     for e in extra_raw:
         shapes += extract_shapes(e, box)
+    comp = apply_chart_geometry(comp, shapes, box, notes)
+    fam = comp["family"]
     prefix = _slug(comp.get("name")) + f"-{n}"
     if any(t["roll"] for t in texts):
         notes.append(("review", "digit-roll/animation text (split or animated digits) was joined or reduced"))
@@ -646,7 +674,7 @@ def _single_widget(comp, texts, shapes, slide_id, n, widget_id, prefix, notes):
                                   "axis categories")
             w["chart"] = {"showValues": "1", "showLegend": "0", "theme": "fusion,cigna-light"}
             if fam == "bar":
-                w["type"] = "column2d"           # vertical bars: x-axis categories
+                w["type"] = "bar2d" if comp.get("orientation") == "horizontal" else "column2d"
                 notes.append(("unverified", "vertical bar chart"))
         # ticks, legend and axis text only feed the data; the chart keeps title/subtitle
         if head:

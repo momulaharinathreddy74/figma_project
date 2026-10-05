@@ -1,0 +1,2545 @@
+{
+ "bars_vertical": {
+  "id": "c1",
+  "name": "Revenue chart",
+  "type": "FRAME",
+  "visible": true,
+  "opacity": 1,
+  "absoluteBoundingBox": {
+   "x": 0,
+   "y": 0,
+   "width": 500,
+   "height": 300
+  },
+  "fills": [
+   {
+    "type": "SOLID",
+    "color": {
+     "r": 1,
+     "g": 1,
+     "b": 1
+    },
+    "opacity": 1,
+    "visible": true
+   }
+  ],
+  "strokes": [],
+  "children": [
+   {
+    "id": "abg",
+    "name": "card",
+    "type": "RECTANGLE",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 0,
+     "y": 0,
+     "width": 500,
+     "height": 300
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 1,
+       "g": 1,
+       "b": 1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "aplot",
+    "name": "plot",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 40,
+     "width": 440,
+     "height": 210
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.97,
+       "g": 0.97,
+       "b": 0.97
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "ag0",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 40,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "ag1",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 92,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "ag2",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 144,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "ag3",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 196,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "ag4",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 248,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "v0",
+    "name": "shape",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 55,
+     "y": 160,
+     "width": 40,
+     "height": 90
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "v1",
+    "name": "shape",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 125,
+     "y": 145,
+     "width": 40,
+     "height": 105
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "v2",
+    "name": "shape",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 195,
+     "y": 130,
+     "width": 40,
+     "height": 120
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "v3",
+    "name": "shape",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 265,
+     "y": 110,
+     "width": 40,
+     "height": 140
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "v4",
+    "name": "shape",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 335,
+     "y": 90,
+     "width": 40,
+     "height": 160
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "v5",
+    "name": "shape",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 405,
+     "y": 65,
+     "width": 40,
+     "height": 185
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "vdup",
+    "name": "shape",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 405,
+     "y": 65,
+     "width": 40,
+     "height": 185
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "am0",
+    "name": "Jan",
+    "type": "TEXT",
+    "characters": "Jan",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 60,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "am1",
+    "name": "Feb",
+    "type": "TEXT",
+    "characters": "Feb",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 130,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "am2",
+    "name": "Mar",
+    "type": "TEXT",
+    "characters": "Mar",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 200,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "am3",
+    "name": "Apr",
+    "type": "TEXT",
+    "characters": "Apr",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 270,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "am4",
+    "name": "May",
+    "type": "TEXT",
+    "characters": "May",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 340,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "am5",
+    "name": "Jun",
+    "type": "TEXT",
+    "characters": "Jun",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 410,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   }
+  ]
+ },
+ "bars_horizontal": {
+  "id": "c2",
+  "name": "Ranking chart",
+  "type": "FRAME",
+  "visible": true,
+  "opacity": 1,
+  "absoluteBoundingBox": {
+   "x": 0,
+   "y": 0,
+   "width": 500,
+   "height": 300
+  },
+  "fills": [
+   {
+    "type": "SOLID",
+    "color": {
+     "r": 1,
+     "g": 1,
+     "b": 1
+    },
+    "opacity": 1,
+    "visible": true
+   }
+  ],
+  "strokes": [],
+  "children": [
+   {
+    "id": "bbg",
+    "name": "card",
+    "type": "RECTANGLE",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 0,
+     "y": 0,
+     "width": 500,
+     "height": 300
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 1,
+       "g": 1,
+       "b": 1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "bplot",
+    "name": "plot",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 40,
+     "width": 440,
+     "height": 210
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.97,
+       "g": 0.97,
+       "b": 0.97
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "bg0",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 40,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "bg1",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 92,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "bg2",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 144,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "bg3",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 196,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "bg4",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 248,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "h0",
+    "name": "shape",
+    "type": "RECTANGLE",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 100,
+     "y": 50,
+     "width": 300,
+     "height": 24
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "h1",
+    "name": "shape",
+    "type": "RECTANGLE",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 100,
+     "y": 100,
+     "width": 240,
+     "height": 24
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "h2",
+    "name": "shape",
+    "type": "RECTANGLE",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 100,
+     "y": 150,
+     "width": 180,
+     "height": 24
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "h3",
+    "name": "shape",
+    "type": "RECTANGLE",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 100,
+     "y": 200,
+     "width": 120,
+     "height": 24
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "bl0",
+    "name": "North",
+    "type": "TEXT",
+    "characters": "North",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 54,
+     "width": 35,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "bl1",
+    "name": "East",
+    "type": "TEXT",
+    "characters": "East",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 104,
+     "width": 28,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "bl2",
+    "name": "South",
+    "type": "TEXT",
+    "characters": "South",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 154,
+     "width": 35,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "bl3",
+    "name": "West",
+    "type": "TEXT",
+    "characters": "West",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 204,
+     "width": 28,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   }
+  ]
+ },
+ "line": {
+  "id": "c3",
+  "name": "Growth chart",
+  "type": "FRAME",
+  "visible": true,
+  "opacity": 1,
+  "absoluteBoundingBox": {
+   "x": 0,
+   "y": 0,
+   "width": 500,
+   "height": 300
+  },
+  "fills": [
+   {
+    "type": "SOLID",
+    "color": {
+     "r": 1,
+     "g": 1,
+     "b": 1
+    },
+    "opacity": 1,
+    "visible": true
+   }
+  ],
+  "strokes": [],
+  "children": [
+   {
+    "id": "cbg",
+    "name": "card",
+    "type": "RECTANGLE",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 0,
+     "y": 0,
+     "width": 500,
+     "height": 300
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 1,
+       "g": 1,
+       "b": 1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "cplot",
+    "name": "plot",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 40,
+     "width": 440,
+     "height": 210
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.97,
+       "g": 0.97,
+       "b": 0.97
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "cg0",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 40,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "cg1",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 92,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "cg2",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 144,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "cg3",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 196,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "cg4",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 248,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "la",
+    "name": "shape",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 60,
+     "y": 100,
+     "width": 400,
+     "height": 150
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.85,
+       "b": 1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "l1",
+    "name": "shape",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 60,
+     "y": 100,
+     "width": 400,
+     "height": 60
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "l2",
+    "name": "shape",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 60,
+     "y": 120,
+     "width": 400,
+     "height": 50
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "cm0",
+    "name": "Jan",
+    "type": "TEXT",
+    "characters": "Jan",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 60,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "cm1",
+    "name": "Feb",
+    "type": "TEXT",
+    "characters": "Feb",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 130,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "cm2",
+    "name": "Mar",
+    "type": "TEXT",
+    "characters": "Mar",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 200,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "cm3",
+    "name": "Apr",
+    "type": "TEXT",
+    "characters": "Apr",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 270,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "cm4",
+    "name": "May",
+    "type": "TEXT",
+    "characters": "May",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 340,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "cm5",
+    "name": "Jun",
+    "type": "TEXT",
+    "characters": "Jun",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 410,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   }
+  ]
+ },
+ "ambiguous": {
+  "id": "c4",
+  "name": "Mixed card",
+  "type": "FRAME",
+  "visible": true,
+  "opacity": 1,
+  "absoluteBoundingBox": {
+   "x": 0,
+   "y": 0,
+   "width": 500,
+   "height": 300
+  },
+  "fills": [
+   {
+    "type": "SOLID",
+    "color": {
+     "r": 1,
+     "g": 1,
+     "b": 1
+    },
+    "opacity": 1,
+    "visible": true
+   }
+  ],
+  "strokes": [],
+  "children": [
+   {
+    "id": "dbg",
+    "name": "card",
+    "type": "RECTANGLE",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 0,
+     "y": 0,
+     "width": 500,
+     "height": 300
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 1,
+       "g": 1,
+       "b": 1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "dplot",
+    "name": "plot",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 40,
+     "width": 440,
+     "height": 210
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.97,
+       "g": 0.97,
+       "b": 0.97
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "dg0",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 40,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "dg1",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 92,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "dg2",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 144,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "dg3",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 196,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "dg4",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 248,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "s1",
+    "name": "shape",
+    "type": "RECTANGLE",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 60,
+     "y": 100,
+     "width": 28,
+     "height": 28
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "s2",
+    "name": "shape",
+    "type": "RECTANGLE",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 130,
+     "y": 100,
+     "width": 28,
+     "height": 28
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "s3",
+    "name": "shape",
+    "type": "RECTANGLE",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 200,
+     "y": 100,
+     "width": 28,
+     "height": 28
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "s4",
+    "name": "shape",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 300,
+     "y": 120,
+     "width": 6,
+     "height": 6
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "dm0",
+    "name": "Jan",
+    "type": "TEXT",
+    "characters": "Jan",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 60,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "dm1",
+    "name": "Feb",
+    "type": "TEXT",
+    "characters": "Feb",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 130,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "dm2",
+    "name": "Mar",
+    "type": "TEXT",
+    "characters": "Mar",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 200,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "dm3",
+    "name": "Apr",
+    "type": "TEXT",
+    "characters": "Apr",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 270,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "dm4",
+    "name": "May",
+    "type": "TEXT",
+    "characters": "May",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 340,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "dm5",
+    "name": "Jun",
+    "type": "TEXT",
+    "characters": "Jun",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 410,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   }
+  ]
+ },
+ "equal_blocks": {
+  "id": "c5",
+  "name": "Equal blocks",
+  "type": "FRAME",
+  "visible": true,
+  "opacity": 1,
+  "absoluteBoundingBox": {
+   "x": 0,
+   "y": 0,
+   "width": 500,
+   "height": 300
+  },
+  "fills": [
+   {
+    "type": "SOLID",
+    "color": {
+     "r": 1,
+     "g": 1,
+     "b": 1
+    },
+    "opacity": 1,
+    "visible": true
+   }
+  ],
+  "strokes": [],
+  "children": [
+   {
+    "id": "ebg",
+    "name": "card",
+    "type": "RECTANGLE",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 0,
+     "y": 0,
+     "width": 500,
+     "height": 300
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 1,
+       "g": 1,
+       "b": 1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "eplot",
+    "name": "plot",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 40,
+     "width": 440,
+     "height": 210
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.97,
+       "g": 0.97,
+       "b": 0.97
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "eg0",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 40,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "eg1",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 92,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "eg2",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 144,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "eg3",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 196,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "eg4",
+    "name": "grid",
+    "type": "VECTOR",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 40,
+     "y": 248,
+     "width": 440,
+     "height": 0
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.8,
+       "g": 0.8,
+       "b": 0.8
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "q0",
+    "name": "shape",
+    "type": "RECTANGLE",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 55,
+     "y": 190,
+     "width": 40,
+     "height": 60
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "q1",
+    "name": "shape",
+    "type": "RECTANGLE",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 125,
+     "y": 190,
+     "width": 40,
+     "height": 60
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "q2",
+    "name": "shape",
+    "type": "RECTANGLE",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 195,
+     "y": 190,
+     "width": 40,
+     "height": 60
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "q3",
+    "name": "shape",
+    "type": "RECTANGLE",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 265,
+     "y": 190,
+     "width": 40,
+     "height": 60
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "q4",
+    "name": "shape",
+    "type": "RECTANGLE",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 335,
+     "y": 190,
+     "width": 40,
+     "height": 60
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.2,
+       "g": 0.4,
+       "b": 0.9
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "strokes": [],
+    "children": []
+   },
+   {
+    "id": "em0",
+    "name": "Jan",
+    "type": "TEXT",
+    "characters": "Jan",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 60,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "em1",
+    "name": "Feb",
+    "type": "TEXT",
+    "characters": "Feb",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 130,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "em2",
+    "name": "Mar",
+    "type": "TEXT",
+    "characters": "Mar",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 200,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "em3",
+    "name": "Apr",
+    "type": "TEXT",
+    "characters": "Apr",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 270,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   },
+   {
+    "id": "em4",
+    "name": "May",
+    "type": "TEXT",
+    "characters": "May",
+    "visible": true,
+    "opacity": 1,
+    "absoluteBoundingBox": {
+     "x": 340,
+     "y": 270,
+     "width": 21,
+     "height": 14
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "color": {
+       "r": 0.1,
+       "g": 0.1,
+       "b": 0.1
+      },
+      "opacity": 1,
+      "visible": true
+     }
+    ],
+    "fontSize": 12,
+    "fontName": {
+     "family": "Inter",
+     "style": "Regular"
+    }
+   }
+  ]
+ }
+}
