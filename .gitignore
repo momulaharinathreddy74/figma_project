@@ -23,3 +23,6 @@ handoff/
 # Generated sample outputs and raw design inputs (company data)
 backend/samples/out/
 backend/samples/designs_*.json
+
+# Classifier results derived from the raw designs
+backend/samples/classify/
