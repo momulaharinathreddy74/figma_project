@@ -58,35 +58,101 @@ def _tile_fill(page, tile_cells):
     return fill
 
 
+INFO_PATTERN = re.compile(r"digit-roll|joined number|digit string", re.I)
+
+
+def reason_kind(text):
+    """-> (level, kind) for one review reason.  "info" = normalisations that need no action (digit-roll
+    numbers joined or moved); everything else "attention".  Presentation only: report fields are untouched."""
+    if INFO_PATTERN.search(text):
+        return "info", "digit_roll"
+    if "legend rejected" in text:
+        return "attention", "legend_rejected"
+    if "repeat the same value" in text or "valid axis categories" in text or "valid legend" in text:
+        return "attention", "categories"
+    if "geometry" in text:
+        return "attention", "geometry_override"
+    if "low confidence" in text:
+        return "attention", "low_confidence"
+    return "attention", "review"
+
+
+def _contrast_summary(report, cid):
+    """(invisible count, low-contrast count, lowest ratio) for one component."""
+    inv = report["light_text_without_dark_surface"].get(cid, {"items": []})["items"]
+    low = report["low_contrast_text"].get(cid, {"items": []})["items"]
+    return len(inv), len(low)
+
+
 def build_layout(page, report, trace):
-    """One entry per tile, in page order, with its flow-order cell position."""
+    """One entry per tile, in page order, with its flow-order cell position.
+
+    Each entry carries `items` ({level, kind, text}), the same split as `attention` / `info` string lists,
+    and `flagged` = it has attention items.  `reasons` keeps every reason (attention first)."""
     _, _, positions = flow_positions(page["tiles"])
     widgets = {w["widgetId"]: w for w in page["widgets"]}
     comps = {c["id"]: c for c in trace["components"]}
-    flagged_ids = set(report["needs_review"])
     out = []
     for tile, pos, sources in zip(page["tiles"], positions, trace["tile_sources"]):
         row, col = pos if pos else (0, 0)
         ws = [widgets[i] for i in tile["widgetIds"] if i in widgets]
         title, lines = describe_widget(ws[0]) if ws else ("", [])
-        reasons = []
+        items = []
         for cid in sources:
-            reasons += report["review_reasons"].get(cid, [])
+            for text in report["review_reasons"].get(cid, []):
+                level, kind = reason_kind(text)
+                items.append({"level": level, "kind": kind, "text": text})
             c = comps.get(cid, {})
             if c.get("needs_review") and c.get("confidence") is not None and c["confidence"] < LOW_CONFIDENCE:
-                reasons.append(f"label {c.get('label')} has low confidence ({c['confidence']:.2f} < {LOW_CONFIDENCE})")
-            hits = report["light_text_without_dark_surface"].get(cid)
-            if hits:
-                reasons.append(f"{hits['count']} text item(s) likely invisible against the drawn surface")
+                items.append({"level": "attention", "kind": "low_confidence", "text":
+                              f"label {c.get('label')} has low confidence ({c['confidence']:.2f} < {LOW_CONFIDENCE})"})
+            inv, low = _contrast_summary(report, cid)
+            if inv:
+                items.append({"level": "attention", "kind": "invisible_text",
+                              "text": f"{inv} text item(s) likely invisible against the drawn surface"})
+            if low:
+                items.append({"level": "attention", "kind": "low_contrast",
+                              "text": f"{low} low-contrast text item(s) (ratio 1.5-3)"})
+        attention = [i["text"] for i in items if i["level"] == "attention"]
+        info = [i["text"] for i in items if i["level"] == "info"]
         out.append({
             "tile_id": tile["tileId"], "col": col, "row": row, "cols": tile["cols"], "rows": tile["rows"],
             "widget_types": [w.get("type") for w in ws], "widget_ids": [w["widgetId"] for w in ws],
             "title": title, "lines": lines, "source_node_ids": list(sources),
-            "flagged": any(cid in flagged_ids for cid in sources) or bool(reasons),
-            "reasons": reasons,
+            "flagged": bool(attention), "items": items, "attention": attention, "info": info,
+            "reasons": attention + info,
             "fill": _tile_fill(page, (col, tile["cols"], row, tile["rows"])),
         })
     return out
+
+
+def build_flags(report, layout, source):
+    """The flags split into "attention" (needs a look) and "info" (normalisations), plus counts.
+
+    attention: rejected legends, repeated/missing categories, validation errors, invisible and low-contrast
+    text, label/geometry overrides, low label confidence, unverified templates.  info: digit-roll numbers
+    joined or moved.  Counts: attention_tiles = tiles with an attention item."""
+    names = {b["node_id"]: f"{b.get('name') or b['node_id']} ({b.get('label')})" for b in source["boxes"]}
+    attention, info = [], []
+    for t in layout:
+        for it in t["items"]:
+            if it["kind"] in ("invisible_text", "low_contrast"):
+                continue                       # listed per text item below
+            row = {"kind": it["kind"], "tile_id": t["tile_id"], "node_ids": t["source_node_ids"],
+                   "where": ", ".join(names.get(n, n) for n in t["source_node_ids"]), "text": it["text"]}
+            (attention if it["level"] == "attention" else info).append(row)
+    for kind, key in (("invisible_text", "light_text_without_dark_surface"), ("low_contrast", "low_contrast_text")):
+        for cid, v in report[key].items():
+            for i in v["items"]:
+                attention.append({"kind": kind, "node_ids": [i["node_id"]], "where": f"{v['name']} ({cid})",
+                                  "text": i["text"], "color": i["color"], "surface": i["surface"], "ratio": i["ratio"]})
+    for e in report["validation_errors"]:
+        attention.append({"kind": "validation_error", "text": e})
+    for t in report["unverified_templates"]:
+        attention.append({"kind": "unverified_template", "text": t})
+    return {"attention": attention, "info": info,
+            "counts": {"attention_tiles": sum(1 for t in layout if t["flagged"]),
+                       "attention_items": len(attention), "info_items": len(info)}}
 
 
 def build_source(trace, layout):
@@ -110,12 +176,37 @@ def build_source(trace, layout):
     return {"frame": {"w": round(pb.w, 1), "h": round(pb.h, 1)}, "boxes": boxes}
 
 
+def _index(node, out):
+    out[node.get("id")] = node
+    for c in node.get("children") or []:
+        _index(c, out)
+    return out
+
+
+def build_unplaced(report, trace, raw_document):
+    """Parts that were not placed: name, size and position (relative to the frame), label, reason."""
+    root = raw_document.get("document", raw_document)
+    idx = _index(root, {})
+    pb = trace["page_box"]
+    out = []
+    for p in report["parts_not_placed"]:
+        node = idx.get(p["node_id"]) or {}
+        bb = p.get("bbox") or [None] * 4
+        x, y, w, h = bb
+        out.append({"node_id": p["node_id"], "name": node.get("name"), "label": p.get("label"),
+                    "x": None if x is None else round(x - pb.x), "y": None if y is None else round(y - pb.y),
+                    "w": w, "h": h, "reason": p.get("reason")})
+    return out
+
+
 def generate(raw_document, classify_result, design_id=None, name=None):
-    """-> {"page", "report", "layout", "source"} for one design.
+    """-> {"page", "report", "layout", "source", "flags", "unplaced"} for one design.
 
     classify_result is classify_design()'s dict ({"widgets", "parts", "skeleton"}).
     """
     slide_id = "G" + re.sub(r"[^0-9A-Za-z]", "", str(design_id or "")).upper()[-4:].rjust(4, "0")
     page, report, trace = build_page_traced(classify_result, raw_document, slide_id=slide_id, title=name)
     layout = build_layout(page, report, trace)
-    return {"page": page, "report": report, "layout": layout, "source": build_source(trace, layout)}
+    source = build_source(trace, layout)
+    return {"page": page, "report": report, "layout": layout, "source": source,
+            "flags": build_flags(report, layout, source), "unplaced": build_unplaced(report, trace, raw_document)}

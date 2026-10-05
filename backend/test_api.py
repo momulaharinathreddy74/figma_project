@@ -14,6 +14,7 @@ os.environ.setdefault("SUPABASE_KEY", "test-key")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+import classify_cache  # noqa: E402
 import main  # noqa: E402
 from generator.validate_page import GRID, flow_positions, validate_page  # noqa: E402
 
@@ -71,7 +72,7 @@ class _Query:
 
 
 @pytest.fixture
-def client(monkeypatch):
+def client(monkeypatch, tmp_path):
     row = {"id": DESIGN_ID, "name": "Synthetic dashboard", "figma_node_id": "1:1",
            "created_at": "2026-01-01T00:00:00Z", "design_json": _load("design_synthetic.json")}
     db = FakeSupabase([row])
@@ -79,8 +80,9 @@ def client(monkeypatch):
     monkeypatch.setattr(main, "supabase", db)
     monkeypatch.setattr(main, "split_and_classify", lambda normalized, raw_document=None: classified)
     monkeypatch.setenv("JEV_API_KEY", "test")
+    monkeypatch.setattr(classify_cache, "CACHE_DIR", str(tmp_path / "classify"))      # never touch the real cache
     c = TestClient(main.app)
-    c.db = db
+    c.db, c.row = db, row
     return c
 
 
@@ -88,7 +90,9 @@ def test_generate_response_shape(client):
     r = client.post(f"/designs/{DESIGN_ID}/generate")
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"page", "report", "layout", "source"}
+    assert set(body) == {"page", "report", "layout", "source", "flags", "unplaced", "classifier"}
+    assert body["classifier"] == "fresh" and body["unplaced"] == []
+    assert set(body["flags"]) == {"attention", "info", "counts"}
     assert set(body["page"]) == VISTA_KEYS                       # only Vista keys in page.json
     assert validate_page(body["page"]) == []
     assert body["report"]["validation_errors"] == []
@@ -150,3 +154,93 @@ def test_design_list_stays_paginated_without_design_json(client):
     selects = [c[1] for c in client.db.calls if c[0] == "select"]
     assert selects and "design_json" not in selects[-1]
     assert ("range", 0, 499) in client.db.calls                  # limit capped at 500, offset floored at 0
+
+
+# ---------------------------------------------------------------------------
+# Classifier cache
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def counted(client, monkeypatch):
+    classified = _load("design_synthetic_classify.json")
+    calls = []
+
+    def stub(normalized, raw_document=None):
+        calls.append(1)
+        return classified
+    monkeypatch.setattr(main, "split_and_classify", stub)
+    client.calls = calls
+    return client
+
+
+def _gen(c, query=""):
+    r = c.post(f"/designs/{DESIGN_ID}/generate{query}")
+    assert r.status_code == 200, r.text
+    return r.json()["classifier"]
+
+
+def test_cache_miss_then_hit_calls_the_classifier_once(counted):
+    assert _gen(counted) == "fresh" and len(counted.calls) == 1
+    assert os.path.exists(classify_cache._path(DESIGN_ID))
+    assert _gen(counted) == "cached" and len(counted.calls) == 1
+
+
+def test_cache_hit_needs_no_jev_key(counted, monkeypatch):
+    _gen(counted)
+    monkeypatch.delenv("JEV_API_KEY")
+    assert _gen(counted) == "cached"
+
+
+def test_changed_design_json_is_an_outdated_miss(counted):
+    _gen(counted)
+    counted.row["design_json"]["children"][0]["name"] = "Renamed sidebar"        # any change alters the hash
+    assert _gen(counted) == "fresh (cache outdated)" and len(counted.calls) == 2
+    assert _gen(counted) == "cached" and len(counted.calls) == 2                  # and the new result is stored
+
+
+def test_new_classifier_version_is_an_outdated_miss(counted, monkeypatch):
+    _gen(counted)
+    monkeypatch.setattr(main, "CLASSIFIER_VERSION", "next")
+    assert _gen(counted) == "fresh (cache outdated)" and len(counted.calls) == 2
+
+
+def test_reclassify_forces_a_fresh_call_and_overwrites_the_cache(counted):
+    _gen(counted)
+    assert _gen(counted, "?reclassify=true") == "fresh" and len(counted.calls) == 2
+    assert _gen(counted) == "cached" and len(counted.calls) == 2
+
+
+def test_classify_endpoint_uses_the_same_cache(counted):
+    assert counted.post(f"/designs/{DESIGN_ID}/classify").json()["classifier"] == "fresh"
+    assert counted.post(f"/designs/{DESIGN_ID}/classify").json()["classifier"] == "cached"
+    assert _gen(counted) == "cached" and len(counted.calls) == 1
+
+
+def test_corrupt_cache_file_is_a_miss(counted):
+    _gen(counted)
+    with open(classify_cache._path(DESIGN_ID), "w") as f:
+        f.write("{not json")
+    assert _gen(counted) == "fresh" and len(counted.calls) == 2
+
+
+# ---------------------------------------------------------------------------
+# Empty-result guard
+# ---------------------------------------------------------------------------
+
+def test_no_components_is_a_422_and_is_not_cached(client, monkeypatch):
+    monkeypatch.setattr(main, "split_and_classify",
+                        lambda normalized, raw_document=None: {"widgets": [], "parts": [{"id": "x"}], "skeleton": []})
+    r = client.post(f"/designs/{DESIGN_ID}/generate")
+    assert r.status_code == 422 and "no components" in r.json()["detail"]
+    assert not os.path.exists(classify_cache._path(DESIGN_ID))
+    assert client.post(f"/designs/{DESIGN_ID}/classify").status_code == 200       # classify still reports it
+    assert not os.path.exists(classify_cache._path(DESIGN_ID))
+
+
+def test_zero_widgets_from_the_generator_is_a_422_and_is_not_cached(client, monkeypatch):
+    ghost = {"widgets": [{"id": "nope:1", "name": "ghost", "label": "kpi_card", "confidence": 0.9,
+                          "needs_review": False}], "parts": [], "skeleton": []}
+    monkeypatch.setattr(main, "split_and_classify", lambda normalized, raw_document=None: ghost)
+    r = client.post(f"/designs/{DESIGN_ID}/generate")
+    assert r.status_code == 422 and "0 widgets" in r.json()["detail"]
+    assert not os.path.exists(classify_cache._path(DESIGN_ID))

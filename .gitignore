@@ -26,3 +26,6 @@ backend/samples/designs_*.json
 
 # Classifier results derived from the raw designs
 backend/samples/classify/
+
+# Classifier result cache (per design)
+backend/.cache/

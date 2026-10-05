@@ -918,3 +918,70 @@ def test_correct_charts_are_unchanged():
     assert w["type"] == "column2d" and reasons == []
     w, reasons = _chart_widget("bars_horizontal", "bar_chart")          # orientation made explicit, still bars
     assert w["type"] == "bar2d" and reasons == ["label says bar_chart; geometry shows horizontal bars, used bar2d"]
+
+
+# ---------------------------------------------------------------------------
+# Flag split (attention / info) and unplaced parts in the service output
+# ---------------------------------------------------------------------------
+from generator.service import generate as service_generate, reason_kind
+
+
+def test_reason_kind_splits_info_from_attention():
+    assert reason_kind("digit-roll/animation text (split or animated digits) was joined or reduced") == ("info", "digit_roll")
+    assert reason_kind("joined number overlapped another text line; placed below that label")[0] == "info"
+    assert reason_kind("digit string made consistent with sibling cards (longest pattern used)")[0] == "info"
+    assert reason_kind("legend rejected: legend markers share one colour") == ("attention", "legend_rejected")
+    assert reason_kind("axis categories repeat the same value ('Sun'...); generic categories used")[1] == "categories"
+    assert reason_kind("label says line_chart; geometry shows bars, used column2d")[1] == "geometry_override"
+    assert reason_kind("something new")[0] == "attention"                       # unknown reasons are never hidden
+
+
+def test_info_only_tiles_are_not_flagged_and_attention_tiles_are():
+    doc = {"id": "root", "name": "P", "type": "FRAME",
+           "absoluteBoundingBox": {"x": 0, "y": 0, "width": 800, "height": 300}, "children": []}
+    for k, (label, nd) in enumerate((("New Users", 3), ("Active Users", 3))):
+        card = _roll_card(label, nd)
+        card.update(id=f"c{k}", name=label, absoluteBoundingBox={"x": k * 400, "y": 0, "width": 400, "height": 300})
+        for ch in card["children"]:
+            ch["absoluteBoundingBox"]["x"] += k * 400
+        doc["children"].append(card)
+    result = {"widgets": [{"id": "c0", "name": "a", "label": "kpi_card", "confidence": 0.9, "needs_review": False},
+                          {"id": "c1", "name": "b", "label": "kpi_card", "confidence": 0.5, "needs_review": True}],
+              "parts": [], "skeleton": []}
+    out = service_generate(doc, result, design_id="9", name="Flags")
+    t0, t1 = out["layout"]
+    assert not t0["flagged"] and t0["attention"] == [] and t0["info"]            # digit-roll only: info
+    assert t1["flagged"] and any("low confidence" in a for a in t1["attention"]) and t1["info"]
+    c = out["flags"]["counts"]
+    assert c["attention_tiles"] == 1 and c["info_items"] >= 2
+    assert all(f["kind"] == "digit_roll" for f in out["flags"]["info"])
+    assert {f["kind"] for f in out["flags"]["attention"]} >= {"low_confidence"}
+    assert out["report"]["needs_review"]                                          # report fields untouched
+
+
+def test_flags_list_includes_report_level_items_and_text_contrast_rows():
+    raw = _raw_doc([("kpi_card", 0, 0, 400, 100), ("map", 0, 100, 400, 100)])
+    raw["absoluteBoundingBox"].update(width=400, height=200)
+    raw["children"][0]["children"][0]["fills"] = _fill(1, 1, 1)                 # white on white
+    raw["children"][0]["children"][1]["fills"] = _fill(0.64, 0.64, 0.64)        # low contrast grey
+    result = {"widgets": [{"id": "0", "name": "k", "label": "kpi_card", "confidence": 0.9, "needs_review": False},
+                          {"id": "1", "name": "m", "label": "map", "confidence": 0.9, "needs_review": False}],
+              "parts": [], "skeleton": []}
+    flags = service_generate(raw, result, design_id="1")["flags"]["attention"]
+    kinds = [f["kind"] for f in flags]
+    assert "invisible_text" in kinds and "low_contrast" in kinds and "unverified_template" in kinds
+    inv = next(f for f in flags if f["kind"] == "invisible_text")
+    assert inv["ratio"] < 1.5 and inv["color"] == "#FFFFFF" and inv["node_ids"]
+
+
+def test_unplaced_parts_have_name_size_and_position_relative_to_the_frame():
+    rows = [("kpi_card", 100, 100, 400, 300)]
+    raw = _raw_doc(rows)
+    raw["absoluteBoundingBox"].update(x=100, y=100, width=400, height=300)
+    raw["children"].append({"id": "p1", "type": "RECTANGLE", "name": "empty frame",
+                            "absoluteBoundingBox": {"x": 120, "y": 130, "width": 50, "height": 20}, "children": []})
+    result = {"widgets": [{"id": "0", "name": "k", "label": "kpi_card", "confidence": 0.9, "needs_review": False}],
+              "parts": [{"id": "p1", "label": "header"}], "skeleton": []}
+    un = service_generate(raw, result, design_id="1")["unplaced"]
+    assert un == [{"node_id": "p1", "name": "empty frame", "label": "header", "x": 20, "y": 30, "w": 50, "h": 20,
+                   "reason": "no text and no visible fill"}]

@@ -7,7 +7,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from supabase import create_client, Client
 from normalizer import normalize_figma_document
-from classifier import classify_design as split_and_classify
+import classify_cache
+from classifier import CLASSIFIER_VERSION, classify_design as split_and_classify
 from generator.service import generate as generate_page
 
 load_dotenv()
@@ -245,11 +246,32 @@ def _fetch_design_row(design_id: str) -> dict:
 
 
 def _classify_raw(raw_json: dict) -> dict:
-    """normalize -> classify; returns classify_design()'s {"widgets", "parts", "skeleton"}."""
+    """normalize -> classify (calls Jev); returns classify_design()'s {"widgets", "parts", "skeleton"}."""
     if not os.getenv("JEV_API_KEY"):
         raise HTTPException(status_code=500, detail="JEV_API_KEY is not set")
     normalized = normalize_figma_document(raw_json, max_depth=8)
     return split_and_classify(normalized, raw_document=raw_json)
+
+
+def _classify_cached(design_id: str, raw_json: dict, reclassify: bool = False):
+    """Use a stored classifier result when its design id, design-JSON hash and CLASSIFIER_VERSION
+    match; otherwise call Jev.  Returns (result, status, token): status is "cached", "fresh" or
+    "fresh (cache outdated)"; token is what _remember() needs to store a fresh result (None if cached)."""
+    raw_hash = classify_cache.design_hash(raw_json)
+    status = "fresh"
+    if not reclassify:
+        result, found = classify_cache.load(design_id, raw_hash, CLASSIFIER_VERSION)
+        if result is not None:
+            return result, "cached", None
+        if found == "outdated":
+            status = "fresh (cache outdated)"
+    return _classify_raw(raw_json), status, (design_id, raw_hash)
+
+
+def _remember(token, result: dict) -> None:
+    """Store a fresh classifier result.  Called only for results that are worth keeping."""
+    if token is not None:
+        classify_cache.store(token[0], token[1], CLASSIFIER_VERSION, result)
 
 
 # -------------------------
@@ -257,14 +279,17 @@ def _classify_raw(raw_json: dict) -> dict:
 # -------------------------
 
 @app.post("/designs/{design_id}/classify")
-def classify_design(design_id: str):
+def classify_design(design_id: str, reclassify: bool = False):
     try:
         raw_json = _fetch_design_row(design_id)["design_json"]
-        result = _classify_raw(raw_json)
+        result, status, token = _classify_cached(design_id, raw_json, reclassify)
+        if result["widgets"]:                  # an empty classification is never cached
+            _remember(token, result)
 
         return {
             "success":           True,
             "design_id":         design_id,
+            "classifier":        status,
             "classifications":   result["widgets"],
             "parts":             result["parts"],
             "skeleton":          result["skeleton"],
@@ -282,15 +307,29 @@ def classify_design(design_id: str):
 # -------------------------
 
 @app.post("/designs/{design_id}/generate")
-def generate_design(design_id: str):
-    """Returns {page, report, layout, source}: the page.json, the generator's review report, one
-    layout entry per tile (flow-order cell position, widget type, title, source node ids, flag)
-    and the classified boxes with the frame size."""
+def generate_design(design_id: str, reclassify: bool = False):
+    """Returns {page, report, layout, source, flags, unplaced, classifier}: the page.json, the
+    generator's review report, one layout entry per tile (flow-order cell position, widget type, title,
+    source node ids, flag), the classified boxes with the frame size, the flags split into "attention"
+    and "info", the parts that were not placed, and where the classifier result came from ("cached",
+    "fresh" or "fresh (cache outdated)").  ?reclassify=true forces a fresh classifier call.
+    422 when there is nothing to generate; such results are not cached."""
     try:
         row = _fetch_design_row(design_id)
         raw_json = row["design_json"]
-        result = _classify_raw(raw_json)
-        return generate_page(raw_json, result, design_id=design_id, name=row.get("name"))
+        result, status, token = _classify_cached(design_id, raw_json, reclassify)
+        if not result["widgets"]:
+            raise HTTPException(status_code=422, detail=(
+                "The classifier returned no components for this design (a flat or ungrouped frame?), "
+                "so there is nothing to generate. Not cached."))
+        out = generate_page(raw_json, result, design_id=design_id, name=row.get("name"))
+        if not out["page"]["widgets"]:
+            raise HTTPException(status_code=422, detail=(
+                f"The generator produced 0 widgets from {len(result['widgets'])} classified component(s) "
+                "(all were skipped as empty or could not be placed). Not cached."))
+        _remember(token, result)
+        out["classifier"] = status
+        return out
 
     except HTTPException:
         raise

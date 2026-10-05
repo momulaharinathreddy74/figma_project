@@ -12,6 +12,10 @@ from normalizer import build_jev_state, is_candidate, node_to_jev_state
 
 
 
+# Part of the classify-cache key (see classify_cache.py).  Bump it whenever the splitter, the
+# normalizer or the Jev prompt/model changes, so cached results are not reused for new behaviour.
+CLASSIFIER_VERSION = "1"
+
 CONFIDENCE_THRESHOLD = 0.7
 
 MAX_WORKERS = 4
