@@ -208,11 +208,24 @@
   <script>
     const API_BASE = window.location.origin;
 
-    function displayResponse(endpoint, method, status, data, timeMs) {
+    // JSON responses are pretty-printed, but only a capped preview goes into the DOM
+    // (a full Figma JSON froze the tab). Copy/Download use the full pretty-printed text.
+    const MAX_SHOW = 150000;
+    let lastRaw = "";
+
+    function displayResponse(endpoint, method, status, data, timeMs, raw) {
+      const out = document.getElementById("output");
+      let text = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+      lastRaw = text;
+      const kb = Math.round(text.length / 1024);
       document.getElementById("req-info").textContent =
-        `${method} ${endpoint} — ${status} (${timeMs}ms)`;
-      document.getElementById("output").textContent =
-        typeof data === "string" ? data : JSON.stringify(data, null, 2);
+        `${method} ${endpoint} — ${status} (${timeMs}ms, ${kb} KB)`;
+      if (text.length > MAX_SHOW) {
+        out.textContent = text.slice(0, MAX_SHOW) +
+          `\n\n// ... truncated for display (${kb} KB total). Use Copy or Download JSON for the full response.`;
+      } else {
+        out.textContent = text;
+      }
     }
 
     async function apiRequest(endpoint, options = {}) {
@@ -226,8 +239,10 @@
         });
         const elapsed = Math.round(performance.now() - t0);
         const ct = res.headers.get("content-type") || "";
-        const data = ct.includes("application/json") ? await res.json() : await res.text();
-        displayResponse(endpoint, method, `${res.status} ${res.statusText}`, data, elapsed);
+        const rawText = await res.text();
+        let data = rawText;
+        if (ct.includes("application/json")) { try { data = JSON.parse(rawText); } catch (_) {} }
+        displayResponse(endpoint, method, `${res.status} ${res.statusText}`, data, elapsed, rawText);
         return { ok: res.ok, status: res.status, data };
       } catch (err) {
         const elapsed = Math.round(performance.now() - t0);
@@ -364,17 +379,18 @@
 
     // Utilities
     function clearResponse() {
+      lastRaw = "";
       document.getElementById("output").textContent = "// Cleared";
       document.getElementById("req-info").textContent = "Idle";
       document.getElementById("classify-results").style.display = "none";
     }
     function copyResponse() {
-      navigator.clipboard.writeText(document.getElementById("output").textContent)
+      navigator.clipboard.writeText(lastRaw || document.getElementById("output").textContent)
         .then(() => alert("Copied!"))
         .catch(e => alert("Copy failed: " + e));
     }
     function downloadResponse() {
-      const text = document.getElementById("output").textContent;
+      const text = lastRaw || document.getElementById("output").textContent;
       if (!text || text.startsWith("// ")) { alert("Nothing to download yet."); return; }
       const info = document.getElementById("req-info").textContent;
       const m = info.match(/([A-Z]+)\s+(\/[^\s—]+)/);

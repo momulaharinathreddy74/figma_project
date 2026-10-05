@@ -151,15 +151,20 @@ def get_design(design_id: str):
 # -------------------------
 
 @app.get("/designs")
-def get_all_designs():
+def get_all_designs(limit: int = 100, offset: int = 0):
+    # List view: metadata only. The full design_json is large (Figma trees),
+    # fetch it per design via GET /designs/{id}.
+    limit = max(1, min(limit, 500))
+    offset = max(0, offset)
 
     try:
 
         response = (
             supabase
             .table("designs")
-            .select("*")
+            .select("id,name,figma_node_id,created_at")
             .order("created_at", desc=True)
+            .range(offset, offset + limit - 1)
             .execute()
         )
 
