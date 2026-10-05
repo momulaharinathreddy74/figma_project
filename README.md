@@ -161,12 +161,15 @@ Turns the classified components and the raw Figma tree into a Vista `page.json`:
 
 Known limits:
 
+- **No Vista runtime to confirm against.** The output follows the company guide and one sample page; nothing here has been rendered by Vista. The `table` and image templates, the label + bar pair, the chart `paletteColors`, annotation offsets (design pixels used 1:1) and the chip margins (page frame ÷ 12, 1 design px = 1 margin px) are all unverified.
+- **Chart values are read only where the design contains them:** numbers shown in the design (label + bar rows, donut legends such as `Name: 45.0%` or `Name (141)`), or bar sizes fitted through readable axis tick labels (relative to the tallest bar, max 100, when there are fewer than two ticks). Line and area charts only carry bounding boxes, so their values are deterministic placeholders. Charts with nothing readable stay at `0`. Each chart widget's value source is recorded in the report (`value_sources`).
+- **Chart colours come from the design only when clear:** the most common bar fill, the line's stroke (or an area's fill), legend markers or arc fills for donuts; white, near-white and background rectangles/frames are ignored, otherwise `paletteColors` stays unset (donuts fall back to the guide's default).
+- **The sidebar is left out by default** (`include_chrome=false`), so the content reflows to 12 columns; top bars and headers stay.
 - Flat or ungrouped frames (hundreds of loose rectangles and text nodes directly under the root) give 0 widgets: the classifier returns only parts, so `/generate` answers `422` ("no components") and the dashboard shows it as an error; nothing is cached.
 - Classifier output varies between fresh runs, so the same design can produce different widgets, labels and review flags. Results are cached per design (see above) so repeated generates are stable until the design or `CLASSIFIER_VERSION` changes or you re-classify. The generator trusts the labels except for the chart-geometry check.
-- Donut segments are generic placeholders unless the design has a proper legend (two or more distinct solid markers in a row or column), and several mini-charts inside one component become one widget.
-- Pixel margins for chips and banners are unverified against Vista's real row height (they assume page frame ÷ 12 and 1 design px = 1 margin px).
+- Donut segments are generic placeholders unless the design has readable segment text or a proper legend, and several mini-charts inside one component become one widget.
 - Text and feed panels (activity feeds, task lists, KPI cards, headers) are generated as annotation-only `column2d`, not as the `comment` widget, because the guide and sample show no body-text field for `comment`.
-- The `table` and image templates and the label + bar pair are unverified against the Vista runtime, and line/area chart values are placeholders, bar values depend on readable axis ticks, and charts with nothing readable stay at `0`.
+- Many numeric thresholds (grid tolerances, chip and chart-geometry limits, contrast levels) were chosen while reviewing a small set of dashboard designs and are not validated on a wide range of designs; `python -m generator.compare` shows what a change moves.
 
 ---
 
@@ -288,6 +291,19 @@ The first run per design calls the classifier once (needs `JEV_API_KEY`) and sav
 
 `python -m generator.compare` is a regression check: it regenerates every saved design that has a cached classification (no Jev calls) and compares per-design metrics (tile count, the ordered list of cols × rows × widget type, and the number of attention and info items) with a saved baseline in `backend/.cache/baseline.json` (git-ignored). It prints every difference and exits 1 if there are any; `--accept` rewrites the baseline after you have reviewed a change.
 
+### Packaging for the Vista static API
+
+`python -m generator.package` writes a page where the company's static API expects it, using a saved design and its cached classification (no Jev calls):
+
+```bash
+cd backend
+python -m generator.package 36 --slide-id EC001 --subject-area sales --topic ecommerce \
+    --slide-name revenue-summary --title "E-commerce Revenue Summary"
+# -> samples/out/vista-static-api/src/data/page/dashboard/sales/ecommerce/revenue-summary/page.json
+```
+
+`--slide-id` must be exactly 5 characters and becomes `contentId` and `slideId` (the `staticData` labels follow it); `--slide-name` must be kebab-case; `--subject-area` and `--topic` must be lowercase. `--out` changes the output folder (default `backend/samples/out/vista-static-api`, git-ignored) and `--include-chrome` keeps the sidebar. The same values work as query parameters on `POST /designs/{id}/generate` (`slide_id`, `title`, `subject_area`, `topic`, `slide_name`; invalid values answer `422`, and with all three path parts the response includes `target_path`); the dashboard has matching optional inputs that show the target path. The API does not write files.
+
 `python -m generator.sample_check` compares the generator with the company's sample page and needs the
 `handoff/company/` folder; without it the three sample tests are skipped.
 
@@ -302,8 +318,9 @@ python -m pytest
 
 - `test_generator.py` — generator rules (grid, widgets, charts, backgrounds, contrast, parts) on synthetic trees.
 - `test_api.py` — `POST /designs/{id}/generate` and the list/classify endpoints, using FastAPI's `TestClient`, a fake Supabase client, a stubbed classifier and `fixtures/`; no network.
+- `test_compare.py` — the `generator.compare` regression tool on the synthetic design.
 - Three generator tests read the company sample from `handoff/company/` and are skipped when it is absent.
-- `test_normalizer.py` has 6 tests that error because their fixtures (`fixtures/design_23_…`, `design_24_…`) are not in the repo.
+- `test_normalizer.py` — its two regression fixtures (`fixtures/synthetic_dashboard_samples.json`, `fixtures/synthetic_sales_funnel.json`) are synthetic stand-ins; no company data is committed.
 
 ---
 
