@@ -237,6 +237,11 @@ The first run per design calls the classifier once (needs `JEV_API_KEY`) and sav
 `backend/samples/classify/`; later runs reuse it. Pages, overlays and per-design reports are written to
 `backend/samples/out/`. All three folders are git-ignored.
 
+The dashboard at `/` can also run the generator on saved designs: **Generate** (next to the Design ID
+field and on each saved-design row) calls `POST /designs/{id}/generate` and shows the source boxes next to
+the generated 12 x 12 tiles, with review flags and the page.json; **Generate all** loops over the saved
+designs one at a time (each run calls the classifier) and fills a score table.
+
 `python -m generator.sample_check` compares the generator with the company's sample page and needs the
 `handoff/company/` folder; without it the three sample tests are skipped.
 

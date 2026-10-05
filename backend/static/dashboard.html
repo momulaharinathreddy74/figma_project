@@ -109,6 +109,46 @@
     .pill-chart { background: #fef9c3; color: #713f12; }
     .pill-table { background: #dcfce7; color: #166534; }
     .pill-other { background: #f1f5f9; color: #475569; }
+
+    /* Generator preview: plain skeleton, one muted accent (--flag) for flagged items only */
+    #gen-card, #genall-card { --flag: #a65d00; font-family: system-ui, sans-serif; color: #000; background: #fff;
+      border: 1px solid #000; border-radius: 0; box-shadow: none; }
+    #gen-card h2, #genall-card h2, #gen-card h3 { color: #000; font-size: 15px; margin: 14px 0 6px; }
+    .gbtn { background: #fff; color: #000; border: 1px solid #000; border-radius: 0; font-weight: 400; padding: 4px 10px; }
+    .gbtn:hover { background: #eee; }
+    .gen-summary { font-size: 13px; margin: 6px 0 10px; }
+    .gen-panels { display: flex; gap: 12px; align-items: flex-start; }
+    .gen-panel { flex: 1 1 0; min-width: 0; border: 1px solid #000; padding: 6px; }
+    .gen-panel > h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; }
+    .g-svg { display: block; width: 100%; height: auto; }
+    .g-svg text { font-family: ui-monospace, Consolas, monospace; fill: #333; pointer-events: none; }
+    .g-box rect { fill: transparent; stroke: #666; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: all; }
+    .g-box.flag rect { stroke: var(--flag); }
+    .g-box.loose rect { stroke-dasharray: 4 3; stroke: #aaa; }
+    .g-box.hl rect, .g-box.sel rect { fill: #ddd; stroke: #000; stroke-width: 2; }
+    .g-grid { display: grid; grid-template-columns: repeat(12, 1fr); grid-template-rows: repeat(12, 1fr); gap: 2px;
+      width: 100%; background: #ddd; }
+    .g-tile { position: relative; overflow: hidden; background: #fff; border: 1px solid #888; padding: 2px 4px;
+      font-size: 11px; line-height: 1.25; cursor: pointer; }
+    .g-tile.flag { outline: 2px solid var(--flag); outline-offset: -2px; }
+    .g-tile.hl, .g-tile.sel { border-color: #000; box-shadow: none; filter: invert(0.08); }
+    .g-tile.sel { border-width: 2px; }
+    .g-type { font-family: ui-monospace, Consolas, monospace; font-size: 10px; border: 1px solid currentColor; padding: 0 3px; }
+    .g-bang { position: absolute; top: 0; right: 3px; font-weight: 700; color: var(--flag); }
+    .g-title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+    .g-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .8; }
+    .gen-flags ul { margin: 2px 0 8px; padding-left: 18px; font-size: 12px; }
+    .gen-flags li.flag { color: var(--flag); }
+    #gen-card pre, #gen-card code, #genall-card code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+    #gen-card pre { background: #fff; color: #000; border: 1px solid #000; border-radius: 0; padding: 8px;
+      max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 4px 0; }
+    #genall-card table { font-size: 12px; margin-top: 8px; }
+    #genall-card th { background: #fff; color: #000; border-bottom: 1px solid #000; }
+    #genall-card tr.row { cursor: pointer; }
+    #genall-card tr.row:hover { background: #eee; }
+    #genall-card td.err { color: var(--flag); }
+    .gen-note { font-size: 12px; color: #444; margin: 4px 0 8px; }
+    @media (max-width: 760px) { .gen-panels { flex-direction: column; } .gen-panel { width: 100%; } }
   </style>
 </head>
 <body>
@@ -160,6 +200,7 @@
       <button class="orange" onclick="orchestrateDesign()">
         <span class="badge post">POST</span> /designs/{id}/orchestrate
       </button>
+      <button class="gbtn" onclick="generateDesign()">Generate</button>
     </div>
 
     <!-- Classify results card -->
@@ -167,6 +208,39 @@
       <h3 style="margin-top:0;">Classified Components</h3>
       <div id="components-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;"></div>
     </div>
+  </div>
+
+  <!-- Generator preview (filled by generateDesign) -->
+  <div class="card" id="gen-card" hidden>
+    <h2 style="margin-top:0;">Generated page <span id="gen-title" style="font-weight:400;"></span></h2>
+    <div class="gen-summary" id="gen-summary"></div>
+    <div>
+      <button class="gbtn" onclick="copyPage()">Copy page.json</button>
+      <button class="gbtn" onclick="downloadPage()">Download page.json</button>
+      <span id="gen-msg" style="font-size:12px;color:#444;"></span>
+    </div>
+    <div class="gen-panels">
+      <div class="gen-panel"><h3>Source</h3><div id="gen-source"></div></div>
+      <div class="gen-panel"><h3>Generated (12 x 12)</h3><div id="gen-grid"></div></div>
+    </div>
+    <div id="gen-details"></div>
+    <div class="gen-flags" id="gen-flags"></div>
+    <details id="gen-raw"><summary>Raw JSON (page + report)</summary><pre id="gen-raw-pre"></pre></details>
+  </div>
+
+  <!-- Generate all -->
+  <div class="card" id="genall-card">
+    <h2 style="margin-top:0;">Generate all saved designs</h2>
+    <div class="gen-note">Score only: results here are not used to change the generator.
+      Each design is generated one at a time and runs the classifier (a Jev call per design).</div>
+    <button class="gbtn" id="genall-start" onclick="generateAll()">Generate all</button>
+    <button class="gbtn" id="genall-stop" onclick="genAllStop = true" disabled>Stop</button>
+    <span id="genall-progress" style="font-size:12px;margin-left:8px;"></span>
+    <table id="genall-table" hidden>
+      <thead><tr><th>Design id</th><th>Name</th><th>Widgets</th><th>Tiles</th><th>Needs review</th>
+        <th>Unverified templates</th><th>Validation errors</th><th>ms</th></tr></thead>
+      <tbody id="genall-tbody"></tbody>
+    </table>
   </div>
 
   <!-- 3. Save design -->
@@ -254,8 +328,9 @@
     // 1. All designs
     async function fetchAllDesigns() {
       const res = await apiRequest("/designs");
-      if (res.ok && Array.isArray(res.data?.data)) renderDesignsTable(res.data.data);
+      if (res.ok && Array.isArray(res.data?.data)) { designsCache = res.data.data; renderDesignsTable(designsCache); }
     }
+    let designsCache = [];
 
     function renderDesignsTable(designs) {
       const container = document.getElementById("designs-table-container");
@@ -279,6 +354,7 @@
               <button class="secondary" onclick="quickGet('${esc(id)}')">View</button>
               <button class="accent"    onclick="quickNormalize('${esc(id)}')">Norm</button>
               <button class="purple"   onclick="quickClassify('${esc(id)}')">Classify</button>
+              <button class="gbtn"     onclick="generateDesign('${esc(id)}')">Generate</button>
             </div>
           </td>`;
         tbody.appendChild(tr);
@@ -376,6 +452,229 @@
 
     // 4. Health
     async function checkHealth() { await apiRequest("/health"); }
+
+    // ===== Generator preview =====================================================================
+    // The server decides placement (layout = one entry per tile with its col/row); this code only
+    // draws it.  Full JSON is never put in the DOM except in the collapsed raw view (capped).
+    const genResults = new Map();          // design id -> {id, name, ms, data | error}
+    let genCur = null;                     // result currently previewed
+    let genSel = null;                     // selected tile id
+    let genAllStop = false, genAllRunning = false;
+    const $ = id => document.getElementById(id);
+
+    async function runGenerate(id, name) {
+      const t0 = performance.now();
+      try {
+        const res = await fetch(`${API_BASE}/designs/${encodeURIComponent(id)}/generate`, { method: "POST" });
+        const ms = Math.round(performance.now() - t0);
+        let body = null;
+        try { body = JSON.parse(await res.text()); } catch (_) {}
+        if (!res.ok) return { id, name, ms, error: (body && body.detail) || `${res.status} ${res.statusText}` };
+        return { id, name, ms, data: body };
+      } catch (e) {
+        return { id, name, ms: Math.round(performance.now() - t0), error: e.message };
+      }
+    }
+
+    async function generateDesign(idArg) {
+      const id = idArg || getSelectedId(); if (!id) return;
+      selectDesign(id);
+      const name = (designsCache.find(d => String(d.id) === id) || {}).name || "";
+      $("req-info").textContent = `POST /designs/${id}/generate ... (runs the classifier)`;
+      const r = await runGenerate(id, name);
+      genResults.set(id, r);
+      $("req-info").textContent = `POST /designs/${id}/generate — ${r.error ? "ERROR" : "200"} (${r.ms}ms)`;
+      showGen(r);
+    }
+
+    function lumOf(hex) {
+      const m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return 1;
+      const n = parseInt(m[1], 16);
+      return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+    }
+
+    function showGen(r) {
+      genCur = r; genSel = null;
+      const card = $("gen-card"); card.hidden = false;
+      $("gen-title").textContent = `— ${r.name || ""} ${String(r.id).slice(0, 8)}`;
+      $("gen-msg").textContent = "";
+      if (r.error) {
+        $("gen-summary").innerHTML = `<span style="color:var(--flag)">Generate failed:</span> ${esc(r.error)} (${r.ms} ms)`;
+        for (const k of ["gen-source", "gen-grid", "gen-details", "gen-flags"]) $(k).innerHTML = "";
+        $("gen-raw-pre").textContent = "";
+        return;
+      }
+      const { page, report, layout, source } = r.data;
+      $("gen-summary").textContent =
+        `${page.widgets.length} widgets · ${page.tiles.length} tiles · ${report.needs_review.length} needs review · ` +
+        `${report.validation_errors.length} validation errors · ${r.ms} ms`;
+      renderSource(source);
+      renderGrid(layout, source.frame);
+      renderFlags(report, source, layout);
+      $("gen-details").innerHTML = '<div class="gen-note">Click a tile or box to see its widget JSON and review reasons.</div>';
+      const raw = $("gen-raw"); raw.open = false; $("gen-raw-pre").textContent = "";
+      card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function renderSource(source) {
+      const f = source.frame, fs = Math.max(11, Math.round(f.w / 48));
+      let s = `<svg class="g-svg" viewBox="0 0 ${f.w} ${f.h}" preserveAspectRatio="xMinYMin meet">` +
+              `<rect width="${f.w}" height="${f.h}" fill="#fff" stroke="#000" vector-effect="non-scaling-stroke"/>`;
+      for (const b of source.boxes) {
+        s += `<svg class="g-box${b.needs_review ? " flag" : ""}${b.tile_id ? "" : " loose"}" x="${b.x}" y="${b.y}" ` +
+             `width="${Math.max(b.w, 1)}" height="${Math.max(b.h, 1)}" data-node="${esc(b.node_id)}" ` +
+             `data-tile="${esc(b.tile_id || "")}" overflow="hidden"><rect width="100%" height="100%"/>` +
+             `<text x="4" y="${fs + 2}" font-size="${fs}">${esc(b.label || "")}</text></svg>`;
+      }
+      $("gen-source").innerHTML = s + "</svg>";
+    }
+
+    function renderGrid(layout, frame) {
+      let h = `<div class="g-grid" style="aspect-ratio:${frame.w} / ${frame.h}">`;
+      for (const t of layout) {
+        const fill = t.fill || "#ffffff", fg = lumOf(fill) < 0.5 ? "#fff" : "#000";
+        const lines = (t.lines || []).slice(0, 3).map(l => `<div class="g-line">${esc(l)}</div>`).join("");
+        h += `<div class="g-tile${t.flagged ? " flag" : ""}" data-tile="${esc(t.tile_id)}" ` +
+             `style="grid-column:${t.col + 1} / span ${t.cols};grid-row:${t.row + 1} / span ${t.rows};` +
+             `background:${esc(fill)};color:${fg}">` +
+             `<span class="g-type">${esc(t.widget_types.join("+") || "-")}</span>${t.flagged ? '<span class="g-bang">!</span>' : ""}` +
+             `<span class="g-title">${esc(t.title)}</span>${lines}</div>`;
+      }
+      $("gen-grid").innerHTML = h + "</div>";
+    }
+
+    function renderFlags(report, source, layout) {
+      const byNode = new Map(source.boxes.map(b => [b.node_id, b]));
+      const nameOf = id => { const b = byNode.get(id); return b ? `${b.name || id} (${b.label})` : id; };
+      const cap = (arr, n = 30) => arr.slice(0, n);
+      let h = "";
+      if (report.needs_review.length) {
+        h += "<h3>Needs review</h3><ul>" + report.needs_review.map(id => {
+          const reasons = report.review_reasons[id] || [];
+          const b = byNode.get(id);
+          if (!reasons.length && b && b.confidence != null) reasons.push(`label confidence ${b.confidence}`);
+          return `<li class="flag">${esc(nameOf(id))} <code>${esc(id)}</code>${reasons.length ? " — " + esc(reasons.join("; ")) : ""}</li>`;
+        }).join("") + "</ul>";
+      }
+      if (report.unverified_templates.length) {
+        h += "<h3>Unverified templates</h3><ul>" + report.unverified_templates.map(t => `<li>${esc(t)}</li>`).join("") + "</ul>";
+      }
+      const contrast = (obj, title, cls) => {
+        const items = Object.entries(obj).flatMap(([id, v]) => v.items.map(i => ({ id, name: v.name, ...i })));
+        if (!items.length) return "";
+        return `<h3>${title} (${items.length})</h3><ul>` + cap(items).map(i =>
+          `<li class="${cls}">“${esc(i.text.slice(0, 50))}” ${esc(i.color)} on ${esc(i.surface)} — ratio ${i.ratio} ` +
+          `<code>${esc(i.node_id)}</code> in ${esc(i.name)}</li>`).join("") +
+          (items.length > 30 ? `<li>… ${items.length - 30} more (see raw JSON)</li>` : "") + "</ul>";
+      };
+      h += contrast(report.light_text_without_dark_surface, "Likely invisible text", "flag");
+      h += contrast(report.low_contrast_text, "Low-contrast text", "");
+      if (report.validation_errors.length) {
+        h += "<h3>Validation errors</h3><ul>" + report.validation_errors.map(e => `<li class="flag">${esc(e)}</li>`).join("") + "</ul>";
+      }
+      $("gen-flags").innerHTML = h || '<div class="gen-note">No flags.</div>';
+    }
+
+    // Linking: hover/click a source box or a tile (event delegation, no per-element listeners)
+    function genTarget(ev) {
+      const box = ev.target.closest("[data-node]"), tile = ev.target.closest(".g-tile");
+      return { box, tile, id: (box && box.dataset.tile) || (tile && tile.dataset.tile) || "" };
+    }
+    function genMark(ev, on) {
+      const { box, tile, id } = genTarget(ev);
+      if (!id && !box) return;
+      const root = $("gen-card");
+      if (tile) root.querySelectorAll(`.g-box[data-tile="${CSS.escape(id)}"]`).forEach(e => e.classList.toggle("hl", on));
+      if (box) { box.classList.toggle("hl", on);
+        root.querySelectorAll(`.g-tile[data-tile="${CSS.escape(id)}"]`).forEach(e => e.classList.toggle("hl", on)); }
+      if (tile) tile.classList.toggle("hl", on);
+    }
+    document.addEventListener("mouseover", ev => { if (ev.target.closest("#gen-card")) genMark(ev, true); });
+    document.addEventListener("mouseout",  ev => { if (ev.target.closest("#gen-card")) genMark(ev, false); });
+    document.addEventListener("click", ev => {
+      if (!ev.target.closest("#gen-card") || !genCur || !genCur.data) return;
+      const { id } = genTarget(ev); if (!id) return;
+      selectTile(id);
+    });
+
+    function selectTile(id) {
+      genSel = id;
+      const root = $("gen-card");
+      root.querySelectorAll(".sel").forEach(e => e.classList.remove("sel"));
+      root.querySelectorAll(`[data-tile="${CSS.escape(id)}"]`).forEach(e => e.classList.add("sel"));
+      const { page, layout } = genCur.data;
+      const t = layout.find(x => x.tile_id === id); if (!t) return;
+      const widgets = page.widgets.filter(w => t.widget_ids.includes(w.widgetId));
+      let json = JSON.stringify(widgets.length === 1 ? widgets[0] : widgets, null, 2);
+      if (json.length > MAX_SHOW) json = json.slice(0, MAX_SHOW) + "\n// ... truncated for display";
+      $("gen-details").innerHTML =
+        `<h3>Tile ${t.cols}x${t.rows} at col ${t.col}, row ${t.row} — ${esc(t.widget_types.join(" + "))}` +
+        ` <span style="font-weight:400">from ${t.source_node_ids.map(n => `<code>${esc(n)}</code>`).join(", ")}</span></h3>` +
+        (t.reasons.length ? "<ul>" + t.reasons.map(r => `<li class="flag">${esc(r)}</li>`).join("") + "</ul>"
+                          : '<div class="gen-note">No review reasons.</div>') +
+        `<pre></pre>`;
+      $("gen-details").querySelector("pre").textContent = json;
+    }
+
+    // page.json copy / download (built on demand, never stored in the DOM)
+    function pageText() { return genCur && genCur.data ? JSON.stringify(genCur.data.page, null, 2) : null; }
+    function copyPage() {
+      const t = pageText(); if (!t) return;
+      navigator.clipboard.writeText(t).then(() => { $("gen-msg").textContent = "Copied."; })
+        .catch(e => { $("gen-msg").textContent = "Copy failed: " + e; });
+    }
+    function downloadPage() {
+      const t = pageText(); if (!t) return;
+      const a = Object.assign(document.createElement("a"), {
+        href: URL.createObjectURL(new Blob([t], { type: "application/json" })),
+        download: `page_${String(genCur.id).slice(0, 8)}.json` });
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    }
+    $("gen-raw").addEventListener("toggle", () => {
+      const pre = $("gen-raw-pre");
+      if (!$("gen-raw").open || pre.textContent || !genCur || !genCur.data) return;
+      const text = JSON.stringify({ page: genCur.data.page, report: genCur.data.report }, null, 2);
+      pre.textContent = text.length > MAX_SHOW
+        ? text.slice(0, MAX_SHOW) + `\n\n// ... truncated for display (${Math.round(text.length / 1024)} KB total). Use Copy or Download page.json.`
+        : text;
+    });
+
+    // ===== Generate all (client-side loop over the saved designs, one request at a time) ==========
+    async function generateAll() {
+      if (genAllRunning) return;
+      if (!designsCache.length) await fetchAllDesigns();
+      const list = designsCache.slice();
+      if (!list.length) { $("genall-progress").textContent = "No saved designs."; return; }
+      genAllRunning = true; genAllStop = false;
+      $("genall-start").disabled = true; $("genall-stop").disabled = false;
+      $("genall-table").hidden = false; $("genall-tbody").innerHTML = "";
+      let done = 0;
+      for (const d of list) {
+        if (genAllStop) break;
+        const id = String(d.id);
+        $("genall-progress").textContent = `${done + 1} / ${list.length}  (running ${id.slice(0, 8)}…)`;
+        const tr = document.createElement("tr");
+        tr.className = "row"; tr.dataset.id = id;
+        tr.onclick = () => { const r = genResults.get(id); if (r) showGen(r); };
+        $("genall-tbody").appendChild(tr);
+        tr.innerHTML = `<td><code>${esc(id.slice(0, 8))}</code></td><td>${esc(d.name || "Untitled")}</td><td colspan="6">running…</td>`;
+        const r = await runGenerate(id, d.name || "");
+        genResults.set(id, r);
+        done++;
+        if (r.error) {
+          tr.innerHTML = `<td><code>${esc(id.slice(0, 8))}</code></td><td>${esc(d.name || "Untitled")}</td>` +
+                         `<td colspan="5" class="err">ERROR: ${esc(r.error)}</td><td>${r.ms}</td>`;
+        } else {
+          const { page, report } = r.data, un = report.unverified_templates;
+          tr.innerHTML = `<td><code>${esc(id.slice(0, 8))}</code></td><td>${esc(d.name || "Untitled")}</td>` +
+            `<td>${page.widgets.length}</td><td>${page.tiles.length}</td><td>${report.needs_review.length}</td>` +
+            `<td title="${esc(un.join(", "))}">${un.length ? esc(un.join(", ").slice(0, 60)) : "-"}</td>` +
+            `<td${report.validation_errors.length ? ' class="err"' : ""}>${report.validation_errors.length}</td><td>${r.ms}</td>`;
+        }
+      }
+      $("genall-progress").textContent = genAllStop ? `Stopped after ${done} / ${list.length}` : `Done: ${done} / ${list.length}`;
+      genAllRunning = false; $("genall-start").disabled = false; $("genall-stop").disabled = true;
+    }
 
     // Utilities
     function clearResponse() {
