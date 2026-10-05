@@ -1,0 +1,78 @@
+{
+ "widgets": [
+  {
+   "id": "2:1",
+   "name": "Sidebar",
+   "label": "sidebar_nav",
+   "confidence": 0.97,
+   "needs_review": false,
+   "structure": "single_widget",
+   "role": "widget"
+  },
+  {
+   "id": "3:1",
+   "name": "Header",
+   "label": "header",
+   "confidence": 0.9,
+   "needs_review": false,
+   "structure": "single_widget",
+   "role": "widget"
+  },
+  {
+   "id": "4:0",
+   "name": "KPI 0",
+   "label": "kpi_card",
+   "confidence": 0.95,
+   "needs_review": false,
+   "structure": "single_widget",
+   "role": "widget"
+  },
+  {
+   "id": "4:1",
+   "name": "KPI 1",
+   "label": "kpi_card",
+   "confidence": 0.95,
+   "needs_review": false,
+   "structure": "single_widget",
+   "role": "widget"
+  },
+  {
+   "id": "4:2",
+   "name": "KPI 2",
+   "label": "kpi_card",
+   "confidence": 0.95,
+   "needs_review": false,
+   "structure": "single_widget",
+   "role": "widget"
+  },
+  {
+   "id": "5:1",
+   "name": "Orders chart",
+   "label": "line_chart",
+   "confidence": 0.93,
+   "needs_review": false,
+   "structure": "single_widget",
+   "role": "widget"
+  },
+  {
+   "id": "6:1",
+   "name": "Share chart",
+   "label": "donut_chart",
+   "confidence": 0.9,
+   "needs_review": false,
+   "structure": "single_widget",
+   "role": "widget"
+  },
+  {
+   "id": "7:1",
+   "name": "Team table",
+   "label": "table",
+   "confidence": 0.55,
+   "needs_review": true,
+   "structure": "single_widget",
+   "role": "widget"
+  }
+ ],
+ "parts": [],
+ "skeleton": []
+}

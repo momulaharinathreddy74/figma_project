@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from supabase import create_client, Client
 from normalizer import normalize_figma_document
 from classifier import classify_design as split_and_classify
+from generator.service import generate as generate_page
 
 load_dotenv()
 
@@ -226,34 +227,40 @@ def normalize_design(design_id: str):
             detail=str(e)
         )
 # -------------------------
+# Shared pipeline helpers (classify + generate use the same path)
+# -------------------------
+
+def _fetch_design_row(design_id: str) -> dict:
+    """The saved design row (with design_json); 404 when the id is unknown."""
+    response = (
+        supabase
+        .table("designs")
+        .select("*")
+        .eq("id", design_id)
+        .execute()
+    )
+    if not response.data:
+        raise HTTPException(status_code=404, detail="Design not found")
+    return response.data[0]
+
+
+def _classify_raw(raw_json: dict) -> dict:
+    """normalize -> classify; returns classify_design()'s {"widgets", "parts", "skeleton"}."""
+    if not os.getenv("JEV_API_KEY"):
+        raise HTTPException(status_code=500, detail="JEV_API_KEY is not set")
+    normalized = normalize_figma_document(raw_json, max_depth=8)
+    return split_and_classify(normalized, raw_document=raw_json)
+
+
+# -------------------------
 # Classify design
 # -------------------------
 
 @app.post("/designs/{design_id}/classify")
 def classify_design(design_id: str):
     try:
-        jev_key = os.getenv("JEV_API_KEY")
-        if not jev_key:
-            raise HTTPException(status_code=500, detail="JEV_API_KEY is not set")
-            
-        response = (
-            supabase
-            .table("designs")
-            .select("*")
-            .eq("id", design_id)
-            .execute()
-        )
-
-        if not response.data:
-            raise HTTPException(
-                status_code=404,
-                detail="Design not found"
-            )
-
-        raw_json = response.data[0]["design_json"]
-
-        normalized = normalize_figma_document(raw_json, max_depth=8)
-        result = split_and_classify(normalized, raw_document=raw_json)
+        raw_json = _fetch_design_row(design_id)["design_json"]
+        result = _classify_raw(raw_json)
 
         return {
             "success":           True,
@@ -270,3 +277,23 @@ def classify_design(design_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# -------------------------
+# Generate Vista page.json (normalize -> classify -> generator)
+# -------------------------
+
+@app.post("/designs/{design_id}/generate")
+def generate_design(design_id: str):
+    """Returns {page, report, layout, source}: the page.json, the generator's review report, one
+    layout entry per tile (flow-order cell position, widget type, title, source node ids, flag)
+    and the classified boxes with the frame size."""
+    try:
+        row = _fetch_design_row(design_id)
+        raw_json = row["design_json"]
+        result = _classify_raw(raw_json)
+        return generate_page(raw_json, result, design_id=design_id, name=row.get("name"))
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

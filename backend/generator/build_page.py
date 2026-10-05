@@ -133,6 +133,17 @@ def _share_roll_patterns(comps, raw_idx, parents, extras):
 
 def build_page(result, raw_document, slide_id="FG001", title=None, description=" ",
                id_factory=lambda: str(uuid.uuid4())):
+    """-> (page, report).  See build_page_traced() for the variant that also returns a trace."""
+    page, report, _ = build_page_traced(result, raw_document, slide_id, title, description, id_factory)
+    return page, report
+
+
+def build_page_traced(result, raw_document, slide_id="FG001", title=None, description=" ",
+                      id_factory=lambda: str(uuid.uuid4())):
+    """-> (page, report, trace).  Same pipeline as build_page; trace adds what the preview needs:
+    trace["components"]: every component the grid saw (id, name, label, confidence, needs_review,
+    box, parts that became components), trace["tile_sources"]: component ids per tile (parallel to
+    page["tiles"]), trace["absorbed"]: {parent id: [absorbed ids]}, trace["page_box"]."""
     root = raw_document.get("document", raw_document)
     parents = {}
     raw_idx = _index(root, {}, parents)
@@ -140,6 +151,7 @@ def build_page(result, raw_document, slide_id="FG001", title=None, description="
     comps, page_box, missing = components_from_result(result, raw_document)
     comps, unmapped = map_components(comps)
     comps, tiled_part_ids = _parts_to_components(result.get("parts", []), comps, raw_idx, page_box)
+    trace_components = [dict(c) for c in comps]
     # components mostly inside another belong to it (their text is kept on the parent)
     comps, absorbed = absorb_nested(comps)
     extras = {c["id"]: [raw_idx[i] for i in c["absorbed"] if i in raw_idx] for c in comps}
@@ -282,4 +294,6 @@ def build_page(result, raw_document, slide_id="FG001", title=None, description="
         "parts_placed": parts_placed,
         "parts_not_placed": parts_not_placed,
     }
-    return page, report
+    trace = {"components": trace_components, "tile_sources": [list(t["ids"]) for t in grid["tiles"]],
+             "absorbed": absorbed, "page_box": page_box}
+    return page, report, trace
