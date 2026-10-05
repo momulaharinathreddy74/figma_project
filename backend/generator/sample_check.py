@@ -122,7 +122,21 @@ def overlay(tiles_mine, tiles_sample, png, out):
     fig.savefig(out, dpi=110, bbox_inches="tight", facecolor="white")
 
 
+def require_company_files():
+    """Exit with a clear message (not a traceback) when the company sample is not available."""
+    missing = [f for f in ("sample_page.json", "sample_frame.png")
+               if not os.path.exists(os.path.join(COMPANY, f))]
+    if missing:
+        raise SystemExit(
+            "\n".join([
+                "sample_check needs the company sample, which is not part of the repo.",
+                f"Missing in {os.path.abspath(COMPANY)}: {', '.join(missing)}",
+                "Put the 'handoff/company/' folder (sample_page.json, sample_frame.png) next to the "
+                "repo root and run again."]))
+
+
 def main(argv):
+    require_company_files()
     out = argv[1] if len(argv) > 1 else os.path.join(COMPANY, "..", "prototypes", "sample_overlay.png")
     sample = json.load(open(os.path.join(COMPANY, "sample_page.json"), encoding="utf-8"))
     page, report = generate()

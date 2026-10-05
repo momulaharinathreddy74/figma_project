@@ -1,12 +1,17 @@
 import json
 import os
 
+import pytest
+
 from generator.grid import Box, build_tiles
 from generator.mapping import map_components, map_label
 from generator.validate_page import GRID, flow_positions, validate_page
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SAMPLE = os.path.join(HERE, "..", "handoff", "company", "sample_page.json")
+needs_company_sample = pytest.mark.skipif(
+    not os.path.exists(SAMPLE),
+    reason="handoff/company/sample_page.json not found: handoff/ (the company sample) is not part of the repo")
 
 # design 36 boxes (x, y, w, h, label) from handoff/prototypes/grid36.py
 D36 = [("sidebar_nav", 0, 0, 256, 1128), ("header", 256, 0, 1184, 65),
@@ -40,6 +45,7 @@ def test_design36_tiles_whole_grid_in_flow_order():
     assert len(rows) == 5          # header, kpis, charts, insights, actions bands
 
 
+@needs_company_sample
 def test_sample_round_trip():
     """Pixel boxes drawn from the company sample's own tiles must give the same tiles back."""
     page = json.load(open(SAMPLE, encoding="utf-8"))
@@ -75,6 +81,7 @@ def test_mapping_default_and_report():
     assert unmapped == ["weird"] and comps[0]["family"] == "image" and comps[1]["family"] == "table"
 
 
+@needs_company_sample
 def test_sample_is_valid():
     assert validate_page(json.load(open(SAMPLE, encoding="utf-8"))) == []
 
@@ -127,6 +134,7 @@ def test_build_page_end_to_end_is_valid():
     assert [x["node_id"] for x in report["parts_not_placed"]] == ["p1"]
 
 
+@needs_company_sample
 def test_sample_frame_regression():
     """Hand-measured boxes of the company sample frame (not real splitter output)."""
     from generator.sample_check import SAMPLE_PATH, diff, generate
