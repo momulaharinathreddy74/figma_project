@@ -13,7 +13,7 @@ from .grid import Box, absorb_nested, build_tiles, components_from_result, conte
 from .mapping import map_components
 from .validate_page import validate_page
 from .widgets import (UNVERIFIED_FAMILIES, fill_or_gradient, _hex as _hex_of, build_widgets, clean_text,
-                      component_texts, extract_shapes)
+                      component_texts, extract_shapes, roll_pattern)
 
 
 def _index(node, out, parents, parent=None):
@@ -111,6 +111,26 @@ def _parts_to_components(parts, comps, raw_idx, page_box):
     return comps + new, [c["id"] for c in new]
 
 
+def _share_roll_patterns(comps, raw_idx, parents, extras):
+    """Sibling cards (same raw parent) that show an animated/joined number use the longest digit
+    pattern among them, e.g. "0,000" next to "000"."""
+    groups = {}
+    for c in comps:
+        par = parents.get(c["id"])
+        groups.setdefault(par.get("id") if par else None, []).append(c)
+    for members in groups.values():
+        pats = {}
+        for c in members:
+            texts = component_texts(raw_idx.get(c["id"]) or {}, c["box"], extras[c["id"]], c.get("roll_override"))
+            pats[c["id"]] = roll_pattern(texts)
+        allp = [p for v in pats.values() for p in v]
+        if len(set(allp)) > 1:
+            best = max(allp, key=len)
+            for c in members:
+                if pats[c["id"]]:
+                    c["roll_override"] = best
+
+
 def build_page(result, raw_document, slide_id="FG001", title=None, description=" ",
                id_factory=lambda: str(uuid.uuid4())):
     root = raw_document.get("document", raw_document)
@@ -125,9 +145,10 @@ def build_page(result, raw_document, slide_id="FG001", title=None, description="
     extras = {c["id"]: [raw_idx[i] for i in c["absorbed"] if i in raw_idx] for c in comps}
     # a text-only panel with no text has nothing to show: not a widget
     skipped_empty = [c["id"] for c in comps if c["family"] == "annotation"
-                     and not component_texts(raw_idx.get(c["id"]) or {}, c["box"], extras[c["id"]])]
+                     and not component_texts(raw_idx.get(c["id"]) or {}, c["box"], extras[c["id"]], c.get("roll_override"))]
     comps = [c for c in comps if c["id"] not in skipped_empty]
     by_id = {c["id"]: c for c in comps}
+    _share_roll_patterns(comps, raw_idx, parents, extras)
 
     grid = build_tiles(comps, page_box)
     warnings = list(grid["warnings"])
@@ -184,7 +205,7 @@ def build_page(result, raw_document, slide_id="FG001", title=None, description="
             bg_items.append({"tile": t, "box": c["box"], "raw": raw, "cid": c["id"], "shapes": shapes,
                              "name": c["name"], "emitted": emitted_by_comp.get(c["id"], set()),
                              "extras": [{"raw": e} for e in extras[c["id"]]],
-                             "texts": component_texts(raw or {}, c["box"], extras[c["id"]]),
+                             "texts": component_texts(raw or {}, c["box"], extras[c["id"]], c.get("roll_override")),
                              "ancestors": _ancestors(c["id"], parents, root.get("id"))})
 
     page_fill = None
@@ -251,6 +272,11 @@ def build_page(result, raw_document, slide_id="FG001", title=None, description="
         "invalid_categories": invalid_categories,
         "tiles_without_surface": tiles_without_surface,
         "background_warnings": bg_extra["background_warnings"],
+        "margin_shapes": bg_extra["margin_shapes"],
+        "page_background": {"color": backdrop, "found_in_page_frame": page_fill is not None,
+                            "source": "page frame solid fill" if page_fill else "default white (page frame has no solid fill)"},
+        "tiles_skipped_fill_equals_page_background": [
+            x for x in bg_extra["tiles_without_surface"] if x["reason"].startswith("fill equals page background")],
         "parts_tiled": [pid for pid in tiled_part_ids if pid not in skipped_empty and pid in by_id],
         "parts_placed": parts_placed,
         "parts_not_placed": parts_not_placed,

@@ -757,3 +757,70 @@ def test_fill_only_parts_inside_a_tile_are_drawn_as_background_rectangles():
     assert any(p["color"] == "#E6E6F2" for p in page["backgroundPaths"])
     assert {x["node_id"]: x["reason"] for x in report["parts_not_placed"]} == {
         "p2": "no text and no visible fill", "p3": "outside the page frame"}
+
+
+def test_order_keeps_x_order_when_it_is_a_contiguous_wrapping_run():
+    def cats(names):
+        raw = _frame([_txt("t", "T", 10, 5, 16)] + [_txt(f"n{i}", n, 10 + i * 50, 250) for i, n in enumerate(names)])
+        return _cats(build_widget(_comp("line_chart"), raw, "TS001", 1, "id"))
+    jul_feb = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb"]
+    assert cats(jul_feb) == jul_feb                                      # design-38 source order kept
+    assert cats(["Sat", "Sun", "Mon", "Tue", "Wed"]) == ["Sat", "Sun", "Mon", "Tue", "Wed"]
+    assert cats(["Mon", "Wed", "Tue", "Thu", "Fri", "Sat", "Sun"]) == ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    assert cats(["Jan", "Mar", "Feb"]) == ["Jan", "Feb", "Mar"]          # not contiguous in x order: reordered
+
+
+def _roll_card(label, n_digits, with_comma=False):
+    nodes = [_txt("l", label, 24, 24, 24)]
+    x = 24
+    for i in range(n_digits):
+        nodes.append(_txt(f"r{i}", "0\n1\n2\n3\n4\n5", x, 16 - i * 40, 24))      # roll columns at odd offsets
+        x += 16
+        if with_comma and i == 0:
+            nodes.append(_txt("c", ",", x, 60, 24))
+            x += 8
+    return _frame(nodes)
+
+
+def test_joined_number_overlapping_a_label_goes_below_it_and_siblings_share_the_pattern():
+    raw = _roll_card("New Users", 3)
+    texts = extract_texts(raw, Box(0, 0, 400, 300))
+    num = next(t for t in texts if t["roll"])
+    assert num["text"] == "000" and num["y"] == round(24 + 24 * 1.3) and num["moved"]
+    w, notes = _notes_widget("kpi_card", raw)
+    assert _all_text(w) == ["New Users", "000"]
+    assert any("placed below that label" in v for k, v in notes if k == "review")
+    # sibling cards: the longer "0,000" pattern wins, flagged
+    ids = iter(range(100))
+    doc = {"id": "root", "name": "P", "type": "FRAME",
+           "absoluteBoundingBox": {"x": 0, "y": 0, "width": 800, "height": 300}, "children": []}
+    for k, (label, nd, comma) in enumerate((("New Users", 3, False), ("Active Users", 4, True))):
+        card = _roll_card(label, nd, comma)
+        card.update(id=f"c{k}", name=label, absoluteBoundingBox={"x": k * 400, "y": 0, "width": 400, "height": 300})
+        for ch in card["children"]:
+            ch["absoluteBoundingBox"]["x"] += k * 400
+        doc["children"].append(card)
+    result = {"widgets": [{"id": f"c{k}", "name": "x", "label": "kpi_card", "confidence": .9, "needs_review": False}
+                          for k in range(2)], "parts": [], "skeleton": []}
+    page, report = build_page(result, doc, slide_id="TS008")
+    shown = [[i["text"] for g in w["annotations"]["groups"] for i in g["items"]] for w in page["widgets"]]
+    assert shown[0][-1] == shown[1][-1] == "0,000"
+    assert any("consistent with sibling cards" in r for r in report["review_reasons"]["c0"])
+
+
+def test_report_lists_margin_shapes_with_the_row_height_assumption_and_page_background():
+    chip = {**_shape("chip", "pill", "RECTANGLE", 230, 14, 40, 20, _fill(0.1, 0.1, 0.5)), "cornerRadius": 10}
+    card = _card([chip, _light("t", "NEW", 238, 18)])
+    box, tile = Box(0, 0, 300, 200), {"col": 2, "row": 1, "cols": 3, "rows": 2}
+    _, _, extra = build_background([_bg_item(card, box, tile, extract_texts(card, box))])
+    ms = extra["margin_shapes"][0]
+    assert ms["kind"] == "chip/pill/badge" and ms["row_height_px"] == 100.0 and ms["col_width_px"] == 100.0
+    assert ms["margins_px"]["marginLeft"] == 30 and "component height / tile rows" in ms["assumption"]
+    raw = _raw_doc([("header", 0, 0, 400, 100)])
+    raw["absoluteBoundingBox"].update(width=400, height=100)
+    raw["fills"] = _fill(1, 1, 1)
+    result = {"widgets": [{"id": "0", "name": "h", "label": "header", "confidence": .9, "needs_review": False}],
+              "parts": [], "skeleton": []}
+    _, report = build_page(result, raw, slide_id="TS009")
+    assert report["page_background"] == {"color": "#FFFFFF", "found_in_page_frame": True, "source": "page frame solid fill"}
+    assert [x["node_id"] for x in report["tiles_skipped_fill_equals_page_background"]] == ["0"]

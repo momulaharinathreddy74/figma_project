@@ -143,6 +143,16 @@ def _extra_surface(extra, box):
             "radius": radius, "name": raw.get("name") or ""}
 
 
+def _margin_record(it, tile, box, kind, name, path):
+    """Report-only description of a margin-positioned path and the unit its margins assume."""
+    return {"tile_node_id": it.get("cid"), "tile": f"{tile['cols']}x{tile['rows']} @ row {tile['row']}, col {tile['col']}",
+            "kind": kind, "name": name, "cells": {k: path[k] for k in ("colOffset", "colSpan", "rowOffset", "rowSpan")},
+            "margins_px": {k: path[k] for k in ("marginTop", "marginRight", "marginBottom", "marginLeft") if k in path},
+            "row_height_px": round(box.h / tile["rows"], 1), "col_width_px": round(box.w / tile["cols"], 1),
+            "assumption": "1 design px = 1 margin px; a grid row = component height / tile rows, "
+                          "a column = component width / tile cols"}
+
+
 def build_background(items, backdrop="#FFFFFF"):
     """items: [{"tile","box","raw","ancestors","texts","shapes","extras","emitted","cid","name"}]
     for single-widget tiles.
@@ -151,7 +161,7 @@ def build_background(items, backdrop="#FFFFFF"):
     (component-relative px) and extra = {"tiles_without_surface": [...], "background_warnings": [...]}.
     """
     paths = [dict(PAGE_OUTLINE)]
-    drawn, no_surface, warnings = [], [], []
+    drawn, no_surface, warnings, margin_shapes = [], [], [], []
     for it in items:
         tile, box, raw = it["tile"], it["box"], it["raw"]
         info = {"surface": None, "chips": []}
@@ -188,12 +198,15 @@ def build_background(items, backdrop="#FFFFFF"):
                 if p:
                     paths.append(p)
                     info["chips"].append(r)
+                    margin_shapes.append(_margin_record(it, tile, box, "banner/absorbed surface", r["name"], p))
         for chip in light_chips(it["texts"], it["shapes"], box, it.get("emitted")):
             p = _rect_path(tile, box, chip, warnings, f"{label} chip")
             if p:
                 paths.append(p)
                 info["chips"].append(chip)
-    return paths, drawn, {"tiles_without_surface": no_surface, "background_warnings": warnings}
+                margin_shapes.append(_margin_record(it, tile, box, "chip/pill/badge", chip["name"], p))
+    return paths, drawn, {"tiles_without_surface": no_surface, "background_warnings": warnings,
+                          "margin_shapes": margin_shapes}
 
 
 def _why(t, box, shapes, info, backdrop):

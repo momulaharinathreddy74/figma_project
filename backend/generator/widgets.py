@@ -165,6 +165,24 @@ def _collapse_digit_nodes(out):
     return [t for t in out if id(t) not in drop]
 
 
+def _place_rolls_below_labels(out):
+    """A joined/animated number whose line falls inside another text's line (digit strips sit at
+    arbitrary offsets) is moved below that label: label y + label font size * 1.3.  Marked moved=True."""
+    for t in out:
+        if not t["roll"]:
+            continue
+        h = t["size"] * 1.3
+        for o in out:
+            if o is t or o["roll"]:
+                continue
+            oh = o["size"] * 1.3
+            if t["y"] < o["y"] + oh and o["y"] < t["y"] + h and t["x"] < o["x"] + max(o["w"], 1) \
+                    and o["x"] < t["x"] + max(t["w"], t["size"] * len(t["text"]) * 0.6):
+                t["y"] = round(o["y"] + o["size"] * 1.3)
+                t["moved"] = True
+                break
+
+
 def extract_texts(raw, box):
     """TEXT nodes under `raw` -> [{id, text, x, y, w, h, size, font, bold, color, groups, roll}].
 
@@ -191,12 +209,13 @@ def extract_texts(raw, box):
                 out.append({"id": n.get("id"), "text": text, "x": max(0, round(x - box.x)),
                             "y": max(0, round(y - box.y)), "w": round(w), "h": round(h), "size": size or 12,
                             "font": fam or DEFAULT_FONT, "bold": bold, "color": solid_fill(n) or DEFAULT_COLOR,
-                            "groups": groups, "roll": roll})
+                            "groups": groups, "roll": roll, "moved": False})
         for c in n.get("children") or []:
             walk(c, groups)
 
     walk(raw, ())
     out = _collapse_digit_nodes(out)
+    _place_rolls_below_labels(out)
     out.sort(key=lambda t: (t["y"] // 4, t["x"]))
     return out
 
@@ -320,16 +339,27 @@ def validate_legend(entries):
     return ok, ""
 
 
+def _contiguous(idx, n):
+    """True if consecutive entries step by one position around a cycle of length n (wrapping allowed)."""
+    return all((b - a) % n == 1 for a, b in zip(idx, idx[1:]))
+
+
 def _order_labels(items):
-    """Weekday / month names follow their canonical sequence; anything else is sorted by x centre."""
-    keys = [t["text"].strip().lower()[:3] for t in items]
-    if all(k in MONTHS for k in keys) and len(set(keys)) == len(keys):
-        return sorted(items, key=lambda t: MONTHS.index(t["text"].strip().lower()[:3]))
-    if all(k in WEEKDAYS for k in keys) and len(set(keys)) == len(keys):
-        first = min(items, key=lambda t: t["x"])["text"].strip().lower()[:3]
-        start = 6 if first == "sun" else 0                       # Sun..Sat if the source starts on Sunday
-        return sorted(items, key=lambda t: (WEEKDAYS.index(t["text"].strip().lower()[:3]) - start) % 7)
-    return sorted(items, key=lambda t: t["x"] + t["w"] / 2)
+    """Labels in x order.  Weekday / month names are reordered to their calendar sequence only when the
+    x order is NOT already a contiguous run of that cycle (Jul..Dec, Jan, Feb and Sat..Wed stay as
+    drawn; Mon, Wed, Tue becomes Mon, Tue, Wed)."""
+    by_x = sorted(items, key=lambda t: t["x"] + t["w"] / 2)
+    keys = [t["text"].strip().lower()[:3] for t in by_x]
+    if len(set(keys)) != len(keys):
+        return by_x
+    for cycle in (MONTHS, WEEKDAYS):
+        if all(k in cycle for k in keys):
+            idx = [cycle.index(k) for k in keys]
+            if _contiguous(idx, len(cycle)):
+                return by_x
+            start = 6 if cycle is WEEKDAYS and keys[0] == "sun" else 0     # Sun..Sat if the source starts Sunday
+            return sorted(by_x, key=lambda t: (cycle.index(t["text"].strip().lower()[:3]) - start) % len(cycle))
+    return by_x
 
 
 def axis_categories(texts, box, exclude):
@@ -416,12 +446,26 @@ def table_grid(texts, box):
     return title, [t["text"] for t in header], grid
 
 
-def component_texts(raw, box, extra_raw=()):
-    """Texts of a component plus those of components absorbed into it, in reading order."""
+def roll_pattern(texts):
+    """The digit string of an animated/joined number (digits, comma, dot only), if the text has one."""
+    return [t["text"] for t in texts if t["roll"] and re.fullmatch(r"[\d,.]+", t["text"])]
+
+
+def component_texts(raw, box, extra_raw=(), roll_override=None):
+    """Texts of a component plus those of components absorbed into it, in reading order.
+
+    roll_override: the longest digit pattern among sibling cards ("0,000"); a shorter joined number
+    in this component is replaced by it so sibling cards read alike (marked moved/overridden)."""
     texts = extract_texts(raw, box)
     for e in extra_raw:
         texts += extract_texts(e, box)
-    if extra_raw:
+    if roll_override:
+        for t in texts:
+            if t["roll"] and re.fullmatch(r"[\d,.]+", t["text"]) and t["text"] != roll_override \
+                    and len(t["text"]) < len(roll_override):
+                t["text"] = roll_override
+                t["overridden"] = True
+    if extra_raw or roll_override:
         texts.sort(key=lambda t: (t["y"] // 4, t["x"]))
     return texts
 
@@ -520,13 +564,17 @@ def build_widgets(comp, raw, slide_id, n, new_id, extra_raw=(), notes=None):
     """
     notes = notes if notes is not None else []
     fam, box = comp["family"], comp["box"]
-    texts = component_texts(raw, box, extra_raw)
+    texts = component_texts(raw, box, extra_raw, comp.get("roll_override"))
     shapes = extract_shapes(raw, box)
     for e in extra_raw:
         shapes += extract_shapes(e, box)
     prefix = _slug(comp.get("name")) + f"-{n}"
     if any(t["roll"] for t in texts):
         notes.append(("review", "digit-roll/animation text (split or animated digits) was joined or reduced"))
+    if any(t.get("moved") for t in texts):
+        notes.append(("review", "joined number overlapped another text line; placed below that label"))
+    if any(t.get("overridden") for t in texts):
+        notes.append(("review", "digit string made consistent with sibling cards (longest pattern used)"))
     wid = new_id()
 
     if fam == "bar":
