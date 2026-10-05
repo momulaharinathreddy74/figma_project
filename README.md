@@ -1,6 +1,6 @@
 # Figma Report Generator
 
-A full-stack pipeline that extracts Figma design data, classifies dashboard components, and generates a structured dashboard configuration — all without requiring Figma's REST API or a paid integration.
+A full-stack pipeline that extracts Figma design data, classifies dashboard components, and generates a Vista `page.json` (a 12 × 12 grid of tiles holding chart/text widgets) — all without requiring Figma's REST API or a paid integration.
 
 ---
 
@@ -19,7 +19,8 @@ Supabase  (Postgres — raw design_json stored)
 FastAPI Backend  (Python)
      │
      ├── normalizer.py    → clean, flat node tree with bubbled-up texts
-     └── classifier.py    → Jev classification using TypeSafe AI → KPI / CHART / TABLE / ...
+     ├── classifier.py    → Jev classification (TypeSafe AI): top-down split into labelled components
+     └── generator/       → components + raw Figma tree → validated Vista page.json + review report
 ```
 
 ---
@@ -32,9 +33,21 @@ figma/
 │   ├── main.py               FastAPI app — all HTTP endpoints
 │   ├── normalizer.py         Raw Figma JSON → normalized node tree
 │   ├── classifier.py         Jev API integration → component classification
+│   ├── generator/            Components → Vista page.json (see "Step 4")
+│   │   ├── build_page.py       orchestrates the generator, produces page + report
+│   │   ├── grid.py             pixel boxes → 12×12 tiles
+│   │   ├── widgets.py          widget templates (text panels, charts, tables, bar pairs)
+│   │   ├── chart_geometry.py   bars vs line check against the classifier label
+│   │   ├── background.py       card/chip surfaces and text-contrast check
+│   │   ├── mapping.py          classifier label → widget family
+│   │   ├── validate_page.py    Vista guide rules + flow-order tile placement
+│   │   ├── service.py          page + layout + source boxes for the API/UI
+│   │   └── run_samples.py      batch run over saved designs (offline report)
+│   ├── fixtures/             small synthetic designs used by the tests
+│   ├── test_*.py             pytest suites (normalizer, classifier, generator, API)
 │   ├── static/
 │   │   └── dashboard.html    Backend Manager UI (served at GET /)
-│   └── .env                  SUPABASE_URL, SUPABASE_KEY, JEV_API_KEY
+│   └── .env                  SUPABASE_URL, SUPABASE_KEY, JEV_API_KEY (git-ignored)
 │
 └── figma-plugin/
     └── figma report generator/
@@ -55,7 +68,7 @@ figma/
 | Design tool | Figma |
 | Plugin language | TypeScript (compiled with esbuild) |
 | Database | Supabase (PostgreSQL) |
-| Backend | Python 3.9 · FastAPI · Uvicorn |
+| Backend | Python 3.11 · FastAPI · Uvicorn |
 | Classification API | TypeSafe AI (Jev model) |
 | Backend UI | Vanilla HTML/JS served at `GET /` |
 
@@ -107,7 +120,7 @@ normalized["texts"] = ["Total Orders", "75", "4% (30 days)"]
 Uses the **Jev model via TypeSafe AI** to semantically classify components.
 The system maps normalizer metrics (like component shape count, dimensions, text content) directly to Jev's required parameters and sends requests asynchronously for fast classification.
 
-Supports types: `kpi_card`, `kpi_strip`, `line_chart`, `bar_chart`, `table`, `ranked_list`, `sidebar_nav`, `other`.
+Supports 18 labels: `kpi_card`, `kpi_strip`, `line_chart`, `bar_chart`, `table`, `ranked_list`, `sidebar_nav`, `donut_chart`, `header`, `progress_widget`, `activity_feed`, `task_list`, `calendar`, `map`, `profile_card`, `quick_actions`, `promo_card`, `other` (plus a second question per node: single widget, layout container or widget part).
 
 **Top-down traversal.** Classification walks the tree from the root: each node is classified, then its children are looked at to decide whether to commit the node as one component or descend into it. Key rules:
 
@@ -134,17 +147,33 @@ Each component result includes:
 
 ---
 
+### Step 4 — Generate (`backend/generator/`)
+
+Turns the classified components and the raw Figma tree into a Vista `page.json`:
+
+1. **Components.** Parts that sit inside the page frame but outside the grid (a header strip, say) and carry text or a fill become components; components mostly inside another are absorbed into it (their text is kept); text-only panels with no text are dropped.
+2. **Grid.** The page is cut along whitespace gaps (bands first, then columns). Each region's 12 columns/rows are split by pixel size with largest-remainder rounding; near-equal siblings get equal widths. Boxes are clipped to the frame and the bounds are the union of what is tiled. Tiles are emitted in flow order (Vista tiles have no x/y).
+3. **Widgets.** One template per label family: text panels (`column2d` with annotations), `line` / `column2d` / `bar2d` charts, `doughnut2d`, tables, label + bar pairs (`bar2d` 30 % + `msBar2d` 70 %) and image placeholders. Text, fonts and colours come from the raw tree; chart values are placeholders (`0`). Axis labels and legends only fill the chart's categories; a legend needs two or more distinct solid markers in a row or column.
+4. **Chart geometry.** For `line_chart` / `bar_chart` labels, the chart's own shapes are checked: regularly spaced, equal-width shapes sharing a baseline and varying in height are bars; a wide continuous vector with no such shapes is a line. A clear disagreement uses the geometry's type and adds a review reason; ambiguous geometry keeps the label.
+5. **Backgrounds.** `backgroundPaths` get a rectangle per card (own fill, background child, or ancestor fill; gradients use their average colour), plus rounded rectangles for chips and absorbed banners, positioned with pixel margins in one page-wide unit (frame ÷ 12).
+6. **Checks and report.** The page is validated against the guide's rules. The report lists `needs_review` (with reasons), unverified templates, text with a WCAG contrast ratio below 1.5 (likely invisible) or 1.5–3 (low contrast), invalid categories, parts that were not placed, and more. `page.json` itself carries only Vista keys.
+
+Known limits: the `table` and image templates and the bar pair are unverified against the Vista runtime; chart data is placeholder; and the generator trusts the classifier's labels except for the chart-geometry check.
+
+---
+
 ## API Endpoints
 
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/` | Backend Manager UI |
 | `GET` | `/health` | Health check |
-| `GET` | `/designs` | List all saved designs |
+| `GET` | `/designs?limit=&offset=` | List saved designs (metadata only, paginated, `limit` ≤ 500) |
 | `POST` | `/designs` | Save a new design |
 | `GET` | `/designs/{id}` | Get raw design JSON |
 | `POST` | `/designs/{id}/normalize` | Normalize node tree |
 | `POST` | `/designs/{id}/classify` | Classify components |
+| `POST` | `/designs/{id}/generate` | Normalize → classify → generate. Returns `{page, report, layout, source}`: the `page.json`, the review report, one layout entry per tile (cell position, widget type, title, source node ids, flagged) and the classified boxes with the frame size. Calls the classifier (Jev) on every request. |
 
 ---
 
@@ -218,10 +247,15 @@ CREATE POLICY "allow anon select" ON public.designs FOR SELECT TO anon USING (tr
 
 ---
 
-## Generating a Vista `page.json` from sample designs
+## Running the generator
 
-The generator (`backend/generator/`) turns classifier output plus the raw Figma tree into a validated
-Vista `page.json`. The sample designs are not in the repo (they are company data):
+### From the dashboard
+
+Open `http://127.0.0.1:8001`. **Generate** (next to the Design ID field and on each saved-design row) calls `POST /designs/{id}/generate` and shows the source boxes beside the generated 12 × 12 tiles. Hovering or clicking a box or tile highlights its counterpart; clicking a tile shows its widget JSON and review reasons. Below are the review flags, Copy / Download `page.json`, and a collapsed raw JSON view. **Generate all** loops over the saved designs one at a time (each run calls the classifier) and fills a score table; it is for scoring only, not for tuning the generator.
+
+### From the command line (offline report)
+
+The sample designs are not in the repo (they are company data):
 
 1. Open the Backend Manager UI (`http://127.0.0.1:8001`), load a design with `GET /designs/{id}` and use
    **Download JSON**. Save the file into `backend/samples/` (the name `designs_{id}_<timestamp>.json` is
@@ -237,13 +271,22 @@ The first run per design calls the classifier once (needs `JEV_API_KEY`) and sav
 `backend/samples/classify/`; later runs reuse it. Pages, overlays and per-design reports are written to
 `backend/samples/out/`. All three folders are git-ignored.
 
-The dashboard at `/` can also run the generator on saved designs: **Generate** (next to the Design ID
-field and on each saved-design row) calls `POST /designs/{id}/generate` and shows the source boxes next to
-the generated 12 x 12 tiles, with review flags and the page.json; **Generate all** loops over the saved
-designs one at a time (each run calls the classifier) and fills a score table.
-
 `python -m generator.sample_check` compares the generator with the company's sample page and needs the
 `handoff/company/` folder; without it the three sample tests are skipped.
+
+---
+
+## Tests
+
+```bash
+cd backend
+python -m pytest
+```
+
+- `test_generator.py` — generator rules (grid, widgets, charts, backgrounds, contrast, parts) on synthetic trees.
+- `test_api.py` — `POST /designs/{id}/generate` and the list/classify endpoints, using FastAPI's `TestClient`, a fake Supabase client, a stubbed classifier and `fixtures/`; no network.
+- Three generator tests read the company sample from `handoff/company/` and are skipped when it is absent.
+- `test_normalizer.py` has 6 tests that error because their fixtures (`fixtures/design_23_…`, `design_24_…`) are not in the repo.
 
 ---
 
