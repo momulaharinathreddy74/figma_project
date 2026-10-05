@@ -13,3 +13,13 @@ __pycache__/
 
 # Figma Plugin
 figma-plugin/
+
+# Handoff notes from the Claude chat (not part of the repo)
+handoff/
+
+# pytest
+.pytest_cache/
+
+# Generated sample outputs and raw design inputs (company data)
+backend/samples/out/
+backend/samples/designs_*.json
