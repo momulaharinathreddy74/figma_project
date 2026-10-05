@@ -967,11 +967,18 @@ def test_flags_list_includes_report_level_items_and_text_contrast_rows():
     result = {"widgets": [{"id": "0", "name": "k", "label": "kpi_card", "confidence": 0.9, "needs_review": False},
                           {"id": "1", "name": "m", "label": "map", "confidence": 0.9, "needs_review": False}],
               "parts": [], "skeleton": []}
-    flags = service_generate(raw, result, design_id="1")["flags"]["attention"]
+    out = service_generate(raw, result, design_id="1")
+    flags = out["flags"]["attention"]
     kinds = [f["kind"] for f in flags]
-    assert "invisible_text" in kinds and "low_contrast" in kinds and "unverified_template" in kinds
+    assert "invisible_text" in kinds and "unverified_template" in kinds
+    assert "low_contrast" not in kinds                                       # ratio 1.5-3 is info, not attention
     inv = next(f for f in flags if f["kind"] == "invisible_text")
     assert inv["ratio"] < 1.5 and inv["color"] == "#FFFFFF" and inv["node_ids"]
+    low = [f for f in out["flags"]["info"] if f["kind"] == "low_contrast"]
+    assert len(low) == 1 and 1.5 <= low[0]["ratio"] < 3 and low[0]["color"] == "#A3A3A3"
+    t = out["layout"][0]
+    assert any("low-contrast" in i for i in t["info"]) and not any("low-contrast" in a for a in t["attention"])
+    assert out["report"]["low_contrast_text"]                                # the report field is untouched
 
 
 def test_unplaced_parts_have_name_size_and_position_relative_to_the_frame():
@@ -985,3 +992,53 @@ def test_unplaced_parts_have_name_size_and_position_relative_to_the_frame():
     un = service_generate(raw, result, design_id="1")["unplaced"]
     assert un == [{"node_id": "p1", "name": "empty frame", "label": "header", "x": 20, "y": 30, "w": 50, "h": 20,
                    "reason": "no text and no visible fill"}]
+
+
+# ---------------------------------------------------------------------------
+# Odd tables and the per-widget fallback
+# ---------------------------------------------------------------------------
+
+def test_single_column_table_gives_a_sensible_table_widget():
+    raw = _frame([_txt("a", "Name", 10, 10), _txt("b", "Ann", 10, 50), _txt("c", "Bo", 10, 90), _txt("d", "Cy", 10, 130)])
+    w = build_widget(_comp("table"), raw, "TS001", 1, "id")
+    assert w["type"] == "table"
+    assert w["table"] == {"title": "", "columns": ["Name"], "rows": [["Ann"], ["Bo"], ["Cy"]]}
+    assert _cats(w) == ["Ann", "Bo", "Cy"]
+
+
+def test_empty_table_and_one_row_table_do_not_raise():
+    w = build_widget(_comp("table"), _frame([]), "TS001", 1, "id")
+    assert w["type"] == "table" and w["table"] == {"title": "", "columns": [], "rows": []}
+    assert _cats(w) == ["Row 1"]
+    one = _frame([_txt("a", "Name", 10, 10), _txt("b", "Role", 150, 10), _txt("c", "Status", 300, 10)])
+    w = build_widget(_comp("table"), one, "TS001", 1, "id")
+    assert w["table"] == {"title": "", "columns": ["Name", "Role", "Status"], "rows": []}
+    single = _frame([_txt("a", "Only", 10, 10)])
+    assert build_widget(_comp("table"), single, "TS001", 1, "id")["table"]["columns"] == ["Only"]
+
+
+def test_a_widget_that_raises_falls_back_to_a_text_widget_with_an_attention_reason(monkeypatch):
+    import generator.widgets as widgets_mod
+    real = widgets_mod._single_widget
+
+    def flaky(comp, texts, shapes, slide_id, n, widget_id, prefix, notes):
+        if comp["family"] == "table":
+            raise ValueError("boom")
+        return real(comp, texts, shapes, slide_id, n, widget_id, prefix, notes)
+    monkeypatch.setattr(widgets_mod, "_single_widget", flaky)
+    raw = _frame([_txt("a", "Name", 10, 10), _txt("b", "Role", 150, 10)])
+    notes = []
+    w = build_widget(_comp("table", "Team table"), raw, "TS001", 1, "id", notes=notes)
+    assert w["type"] == "column2d" and _all_text(w) == ["Name", "Role"]            # text widget with the text kept
+    reasons = [v for k, v in notes if k == "review"]
+    assert len(reasons) == 1 and "'Team table'" in reasons[0] and "ValueError: boom" in reasons[0]
+    # the whole page survives, and the service shows the reason as needs-attention
+    doc = _raw_doc([("kpi_card", 0, 0, 400, 100), ("table", 0, 100, 400, 100)])
+    doc["absoluteBoundingBox"].update(width=400, height=200)
+    result = {"widgets": [{"id": "0", "name": "k", "label": "kpi_card", "confidence": .9, "needs_review": False},
+                          {"id": "1", "name": "Team table", "label": "table", "confidence": .9, "needs_review": False}],
+              "parts": [], "skeleton": []}
+    out = service_generate(doc, result, design_id="1")
+    assert out["report"]["validation_errors"] == [] and len(out["page"]["widgets"]) == 2
+    t = next(t for t in out["layout"] if t["source_node_ids"] == ["1"])
+    assert t["flagged"] and any("fell back to a text widget" in a for a in t["attention"])

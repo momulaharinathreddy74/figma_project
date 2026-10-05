@@ -559,12 +559,13 @@
       h += group("Rejected legends / bad categories", kinds(["legend_rejected", "categories"]), "flag");
       h += group("Label / geometry overrides and low label confidence", kinds(["geometry_override", "low_confidence", "review"]), "flag");
       h += group("Likely invisible text", kinds(["invisible_text"]), "flag");
-      h += group("Low-contrast text", kinds(["low_contrast"]), "");
       h += group("Validation errors", kinds(["validation_error"]), "flag");
       h += group("Unverified templates", kinds(["unverified_template"]), "");
       if (!flags.attention.length) h += '<div class="gen-note">Nothing needs attention.</div>';
+      const infoKinds = k => flags.info.filter(f => k.includes(f.kind));
       h += "<h2>Info</h2>" + (flags.info.length
-        ? group("Normalisations (digit-roll numbers joined or moved)", flags.info, "")
+        ? group("Low-contrast text (ratio 1.5-3)", infoKinds(["low_contrast"]), "") +
+          group("Normalisations (digit-roll numbers joined or moved)", infoKinds(["digit_roll"]), "")
         : '<div class="gen-note">No info notes.</div>');
       h += "<h2>Unplaced parts</h2>" + (unplaced.length
         ? "<ul>" + cap(unplaced).map(u => `<li>${esc(u.name || u.node_id)} <code>${esc(u.node_id)}</code> — ` +

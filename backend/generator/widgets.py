@@ -415,7 +415,8 @@ def table_grid(texts, box):
     if not rows:
         return "", [], []
     widest = max(len(r) for r in rows)
-    hi = next(i for i, r in enumerate(rows) if len(r) >= max(2, 0.75 * widest))
+    # no row with two or more cells (single-column or one-row tables): the first row is the header
+    hi = next((i for i, r in enumerate(rows) if len(r) >= max(2, 0.75 * widest)), 0)
     title = " ".join(t["text"] for r in rows[:hi] for t in r)
     header, body = rows[hi], rows[hi + 1:]
     starts = [t["x"] for t in header]
@@ -583,6 +584,36 @@ def apply_chart_geometry(comp, shapes, box, notes):
 
 def build_widgets(comp, raw, slide_id, n, new_id, extra_raw=(), notes=None):
     """-> list of widgets for one component (2 for a horizontal-bar pair, else 1).
+
+    An unexpected exception while building the component's widget never fails the page: the tile falls
+    back to a text widget and a review note names the tile and the error.  See _build_widgets for notes.
+    """
+    notes = notes if notes is not None else []
+    local = []
+    try:
+        widgets = _build_widgets(comp, raw, slide_id, n, new_id, extra_raw, local)
+    except Exception as e:                    # noqa: BLE001 - deliberate: one bad tile must not lose the page
+        notes.append(("review", f"widget build failed for tile {comp.get('name')!r} ({comp.get('id')}): "
+                                f"{type(e).__name__}: {e}; fell back to a text widget"))
+        return [_text_fallback(comp, raw, slide_id, n, new_id, extra_raw, notes)]
+    notes.extend(local)
+    return widgets
+
+
+def _text_fallback(comp, raw, slide_id, n, new_id, extra_raw, notes):
+    """A text-only widget for a tile whose normal widget could not be built (an empty one as a last resort)."""
+    wid = new_id()
+    try:
+        texts = component_texts(raw, comp["box"], extra_raw)
+        plain = {**comp, "family": "annotation", "vista_type": "column2d"}
+        return _single_widget(plain, texts, [], slide_id, n, wid, _slug(comp.get("name")) + f"-{n}", notes)
+    except Exception:                         # noqa: BLE001
+        return {"widgetId": wid, "type": "column2d", "chart": {**CHART_OFF, "theme": "fusion,cigna-light"},
+                "annotations": {"groups": []}, "dataRequest": _static(wid, slide_id, n, [{"label": "header", "value": 1}])}
+
+
+def _build_widgets(comp, raw, slide_id, n, new_id, extra_raw=(), notes=None):
+    """The normal widget build (see build_widgets for the fallback around it).
 
     notes: optional list collecting side information for the report:
       ("review", reason) / ("unverified", template) / ("invalid_categories", {values, node_ids}) /

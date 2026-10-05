@@ -111,7 +111,7 @@ def build_layout(page, report, trace):
                 items.append({"level": "attention", "kind": "invisible_text",
                               "text": f"{inv} text item(s) likely invisible against the drawn surface"})
             if low:
-                items.append({"level": "attention", "kind": "low_contrast",
+                items.append({"level": "info", "kind": "low_contrast",
                               "text": f"{low} low-contrast text item(s) (ratio 1.5-3)"})
         attention = [i["text"] for i in items if i["level"] == "attention"]
         info = [i["text"] for i in items if i["level"] == "info"]
@@ -129,9 +129,9 @@ def build_layout(page, report, trace):
 def build_flags(report, layout, source):
     """The flags split into "attention" (needs a look) and "info" (normalisations), plus counts.
 
-    attention: rejected legends, repeated/missing categories, validation errors, invisible and low-contrast
-    text, label/geometry overrides, low label confidence, unverified templates.  info: digit-roll numbers
-    joined or moved.  Counts: attention_tiles = tiles with an attention item."""
+    attention: rejected legends, repeated/missing categories, validation errors, invisible text (contrast
+    ratio below 1.5), label/geometry overrides, low label confidence, unverified templates.  info: digit-roll
+    numbers joined or moved, and low-contrast text (ratio 1.5-3).  Counts: attention_tiles = tiles with an attention item."""
     names = {b["node_id"]: f"{b.get('name') or b['node_id']} ({b.get('label')})" for b in source["boxes"]}
     attention, info = [], []
     for t in layout:
@@ -144,8 +144,9 @@ def build_flags(report, layout, source):
     for kind, key in (("invisible_text", "light_text_without_dark_surface"), ("low_contrast", "low_contrast_text")):
         for cid, v in report[key].items():
             for i in v["items"]:
-                attention.append({"kind": kind, "node_ids": [i["node_id"]], "where": f"{v['name']} ({cid})",
-                                  "text": i["text"], "color": i["color"], "surface": i["surface"], "ratio": i["ratio"]})
+                row = {"kind": kind, "node_ids": [i["node_id"]], "where": f"{v['name']} ({cid})",
+                       "text": i["text"], "color": i["color"], "surface": i["surface"], "ratio": i["ratio"]}
+                (attention if kind == "invisible_text" else info).append(row)      # ratio 1.5-3 is info only
     for e in report["validation_errors"]:
         attention.append({"kind": "validation_error", "text": e})
     for t in report["unverified_templates"]:
