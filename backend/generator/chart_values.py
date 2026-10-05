@@ -199,7 +199,8 @@ def axis_range(ticks):
 # Colours from the chart's own shapes
 # ---------------------------------------------------------------------------
 NEAR_WHITE = 0.9            # relative luminance at/above this is white or near-white: never a data colour
-BACKGROUND_SHARE = 0.4      # a shape covering this much of the chart is the card or plot background
+ARC_MAX_AREA = 0.4          # a vector covering more of the chart than this is not one donut arc
+BACKGROUND_SPAN = 0.9       # a background rectangle/frame spans at least this share of the chart's width and height
 
 
 def _lum(hex_color):
@@ -209,9 +210,10 @@ def _lum(hex_color):
 
 
 def background_colours(shapes, box):
-    """Fills of the big shapes (card, plot area): not data colours."""
-    area = (box.w * box.h) or 1.0
-    return {s["solid"] for s in shapes if s["solid"] and s["w"] * s["h"] / area >= BACKGROUND_SHARE}
+    """Fills of background shapes: by role, a rectangle or frame (never a vector) spanning at least 90 % of the
+    chart's width and height (the card or plot area).  Vector shapes always count as data marks."""
+    return {s["solid"] for s in shapes if s["solid"] and s["type"] in ("RECTANGLE", "FRAME")
+            and s["w"] >= BACKGROUND_SPAN * box.w and s["h"] >= BACKGROUND_SPAN * box.h}
 
 
 def _usable(colour, bg):
@@ -245,5 +247,5 @@ def arc_colours(shapes, box, bg, n):
     """The donut arcs' fills in order, if there are exactly n distinct usable ones; else None."""
     area = (box.w * box.h) or 1.0
     cols = [s["solid"] for s in shapes if s["type"] in ("VECTOR", "BOOLEAN_OPERATION") and s["w"] >= 20
-            and s["h"] >= 20 and s["w"] * s["h"] / area < BACKGROUND_SHARE and _usable(s["solid"], bg)]
+            and s["h"] >= 20 and s["w"] * s["h"] / area < ARC_MAX_AREA and _usable(s["solid"], bg)]
     return cols if len(cols) == n and len(set(cols)) == n else None

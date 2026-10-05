@@ -47,6 +47,7 @@ def test_accept_then_compare_is_clean(samples, tmp_path):
     base = json.load(open(tmp_path / ".cache" / "baseline.json"))["designs"]["7"]
     assert base["tile_count"] == 7 and base["tiles"][0][:2] == [12, 1]      # sidebar left out, header spans 12
     assert base["value_sources"] == {"placeholder": 1, "none": 1}           # line chart and donut of the fixture
+    assert base["palettes"] == ["none", "#E63333,#3366E6,#33B24C"]            # line (no clear colour), donut legend markers
     assert base["attention_items"] >= 1                                   # the low-confidence table
     code, lines = _run(samples, tmp_path)
     assert code == 0 and lines == ["1 designs compared, 0 difference(s)"]
@@ -93,3 +94,13 @@ def test_empty_classification_is_skipped(samples, tmp_path):
     p.write_text(json.dumps({"design_id": "7", "classifications": [], "parts": [], "skeleton": []}))
     code, lines = _run(samples, tmp_path, "--accept")
     assert code == 0 and "skipped" in lines[0] and "0 designs" in lines[-1]
+
+
+def test_palette_changes_are_printed(samples, tmp_path):
+    _run(samples, tmp_path, "--accept")
+    path = tmp_path / ".cache" / "baseline.json"
+    data = json.loads(path.read_text())
+    data["designs"]["7"]["palettes"][0] = "#123456"
+    path.write_text(json.dumps(data))
+    code, lines = _run(samples, tmp_path)
+    assert code == 1 and "design 7: chart 0 palette #123456 -> none" in lines
