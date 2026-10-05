@@ -301,3 +301,352 @@ def test_build_page_absorbs_keeps_text_and_skips_empty_panels():
     assert len(page["widgets"]) == 2
     side = _all_text(page["widgets"][0])
     assert "promo_card title" in side and "sidebar_nav title" in side     # absorbed text kept
+
+
+# ---------------------------------------------------------------------------
+# Content-quality rules (1-9)
+# ---------------------------------------------------------------------------
+from generator.background import build_background, find_surface as _find_surface
+from generator.widgets import _is_digit_roll, clean_text, extract_texts, extract_shapes, build_widgets
+
+
+def _notes_widget(label, raw, comp_name="X"):
+    notes = []
+    w = build_widget(_comp(label, comp_name), raw, "TS001", 1, "id", notes=notes)
+    return w, [n for n in notes if n[0] != "emitted"]
+
+
+def _cats(w):
+    return [d["label"] for d in w["dataRequest"]["staticData"][0]["data"]]
+
+
+def test_rule1_text_is_cleaned_and_never_truncated():
+    assert clean_text("​Platform:‌  ﻿20.0%\n ") == "Platform: 20.0%"
+    long = "Android Application Downloads Q3"
+    raw = _frame([_txt("t", "Share", 10, 5, 18), _txt("l", long, 28, 118)])
+    texts = extract_texts(raw, Box(0, 0, 400, 300))
+    assert long in [t["text"] for t in texts]
+
+
+def test_rule1_legend_from_named_group_or_marker_with_full_text():
+    marks = [_shape("m1", "dot", "ELLIPSE", 10, 200, 10, 10, _fill(1, 0, 0)), _txt("a", "Android Application", 26, 198),
+             _shape("m2", "dot", "ELLIPSE", 10, 220, 10, 10, _fill(0, 0, 1)), _txt("b", "iOS", 26, 218),
+             _shape("m3", "dot", "ELLIPSE", 10, 240, 10, 10, _fill(0, 1, 0)), _txt("c", "Web traffic share", 26, 238)]
+    w, notes = _notes_widget("donut_chart", _frame([_txt("t", "Platforms", 10, 5, 16)] + marks))
+    assert _cats(w) == ["Android Application", "iOS", "Web traffic share"]
+    assert w["chart"]["paletteColors"] == "#FF0000,#0000FF,#00FF00" and notes == []
+
+
+def test_rule1_axis_row_only_drops_chips_and_punctuation_and_falls_back():
+    chip = _shape("chip", "tab", "RECTANGLE", 200, 250, 70, 24, _fill(0.9, 0.9, 0.95))
+    raw = _frame([_txt("t", "Orders", 10, 5, 18), chip, _txt("c", "Weekly", 210, 255),
+                  _txt("p", "|", 120, 250), _txt("1", "Mon", 10, 250), _txt("2", "Tue", 60, 250),
+                  _txt("3", "Wed", 110, 250), _txt("y", "50", 10, 120)])
+    w, notes = _notes_widget("line_chart", raw)
+    assert _cats(w) == ["Mon", "Tue", "Wed"] and notes == []
+    # fewer than two valid categories -> generic fallback + review note
+    w2, notes2 = _notes_widget("line_chart", _frame([_txt("t", "Orders", 10, 5, 18), _txt("1", "Mon", 10, 250)]))
+    assert _cats(w2) == ["Category 1", "Category 2", "Category 3"]
+    assert ("review", "fewer than 2 valid axis categories found; generic categories used") in notes2
+
+
+def test_rule2_donut_ticks_and_legend_never_become_annotations():
+    raw = _frame([_txt("t", "Share", 10, 5, 18), _txt("s", "by platform", 10, 30, 12),
+                  _txt("n", "45%", 150, 120),
+                  _shape("m", "dot", "ELLIPSE", 10, 250, 10, 10, _fill(1, 0, 0)), _txt("a", "iOS", 26, 248),
+                  _shape("m2", "dot", "ELLIPSE", 10, 270, 10, 10, _fill(0, 0, 1)), _txt("b", "Web", 26, 268)])
+    w, _ = _notes_widget("donut_chart", raw)
+    assert _all_text(w) == ["Share", "by platform"]               # title + subtitle only
+    assert w["chart"]["paletteColors"] == "#FF0000,#0000FF"       # legend marker colours reused
+
+
+def test_rule3_horizontal_rows_become_a_bar_pair_and_vertical_a_column_chart():
+    rows = _frame([_txt("t", "Revenue by category", 10, 5, 16),
+                   _txt("l1", "Electronics", 20, 60), _txt("v1", "30.0%", 330, 60),
+                   _txt("l2", "Fashion", 20, 120), _txt("v2", "18.0%", 250, 120),
+                   _txt("l3", "Home", 20, 180), _txt("v3", "12.0%", 200, 180)])
+    comp = _comp("bar_chart")
+    comp["vista_type"] = "bar2d"
+    notes, ids = [], iter(f"w{i}" for i in range(9))
+    ws = build_widgets(comp, rows, "TS001", 1, lambda: next(ids), notes=notes)
+    assert [(w["type"], w["width"]) for w in ws] == [("bar2d", "30%"), ("msBar2d", "70%")]
+    assert [d["label"] for d in ws[0]["dataRequest"]["staticData"][0]["data"]] == ["Electronics", "Fashion", "Home"]
+    assert ws[1]["chart"]["numberSuffix"] == "%" and ("unverified", "bar2d+msBar2d pair") in notes
+    vertical = _frame([_txt("t", "Sales", 10, 5, 16), _txt("a", "Q1", 10, 250), _txt("b", "Q2", 80, 250),
+                       _txt("c", "Q3", 150, 250)])
+    w, _ = _notes_widget("bar_chart", vertical)
+    assert w["type"] == "column2d" and _cats(w) == ["Q1", "Q2", "Q3"]
+
+
+def test_rule5_light_chip_gets_a_rounded_path_with_margins_and_counts_as_drawn():
+    chip = _shape("chip", "badge", "RECTANGLE", 230, 14, 40, 20, _fill(0.85, 0.1, 0.1))
+    chip["cornerRadius"] = 10
+    white = {**_txt("t", "NEW", 238, 18), "fills": _fill(1, 1, 1)}
+    card = _card([chip, white])
+    box = Box(0, 0, 300, 200)
+    tile = {"col": 2, "row": 1, "cols": 3, "rows": 2}
+    texts = extract_texts(card, box)
+    paths, drawn, _ = build_background([{"tile": tile, "box": box, "raw": card, "texts": texts,
+                                         "shapes": extract_shapes(card, box)}])
+    chip_path = paths[-1]
+    assert chip_path["type"] == "rectangle" and chip_path["borderRadius"] == 10
+    assert chip_path["colOffset"] == 4 and chip_path["colSpan"] == 1          # cell width 100px -> cell 2
+    assert chip_path["marginLeft"] == 30 and chip_path["marginTop"] == 14
+    assert contrast_issues(texts, drawn[0]) == []                              # drawn dark-enough chip
+
+
+def test_rule5_surface_falls_back_to_nearest_ancestor_fill():
+    card = _card([])
+    parent = {"id": "p", "fills": _fill(0.2, 0.2, 0.2), "children": [card]}
+    assert _find_surface(card, [parent])[1] == "#333333"
+    assert _find_surface(card, []) == (None, None)
+
+
+def test_rule6_digit_roll_is_replaced_by_first_line_and_flagged():
+    assert _is_digit_roll("0\n1\n2\n3\n4\n5\n6\n7\n8\n9") and _is_digit_roll("123123123123")
+    assert not _is_digit_roll("2024") and not _is_digit_roll("1\n2")
+    raw = _frame([_txt("t", "Visitors", 10, 5, 14), _txt("r", "0\n1\n2\n3\n4\n5\n6\n7\n8\n9", 10, 40, 24)])
+    w, notes = _notes_widget("kpi_card", raw)
+    assert _all_text(w) == ["Visitors", "0"]
+    assert ("review", "digit-roll/animation text (split or animated digits) was joined or reduced") in notes
+
+
+def test_rule7_equal_width_cards_get_equal_columns():
+    cards = [("kpi_card", i * 300, 0, 280, 100) for i in range(4)]
+    cols = [t["cols"] for t in build_tiles(_comps(cards), Box(0, 0, 1200, 100))["tiles"]]
+    assert cols == [3, 3, 3, 3]
+    mixed = [("a", 0, 0, 800, 100), ("b", 800, 0, 400, 100)]       # unequal: keep pixel proportions
+    assert [t["cols"] for t in build_tiles(_comps(mixed), Box(0, 0, 1200, 100))["tiles"]] == [8, 4]
+    near = [("a", 0, 0, 380, 100), ("b", 400, 0, 400, 100), ("c", 820, 0, 380, 100)]   # within 15%
+    assert [t["cols"] for t in build_tiles(_comps(near), Box(0, 0, 1200, 100))["tiles"]] == [4, 4, 4]
+
+
+def test_rule8_report_has_review_and_unverified_and_page_has_only_vista_keys():
+    raw = _raw_doc(D36)
+    result = {"widgets": [{"id": str(i), "name": r[0], "label": r[0], "confidence": 0.5,
+                           "needs_review": True} for i, r in enumerate(D36)], "parts": [], "skeleton": []}
+    page, report = build_page(result, raw, slide_id="TS003")
+    assert report["needs_review"] and "unverified_templates" in report
+    assert set(page) == {"contentId", "slideId", "pageId", "title", "description", "widgets", "tiles",
+                         "footnotes", "widgetGroups", "backgroundPaths"}
+
+
+def test_rule9_overflowing_card_keeps_its_width_when_equal_siblings_fit():
+    frame = Box(0, 0, 900, 100)
+    comps = _comps([("a", 0, 0, 300, 100), ("b", 300, 0, 300, 100), ("c", 600, 0, 400, 100)])
+    # c is 100px outside the frame but is similar in width to the fitting siblings -> not squeezed
+    cols = [t["cols"] for t in build_tiles(comps, frame)["tiles"]]
+    assert cols == [4, 4, 4]
+    clipped_alone = [t["cols"] for t in build_tiles(_comps([("a", 0, 0, 300, 100), ("c", 600, 0, 400, 100)]),
+                                                     Box(0, 0, 900, 100))["tiles"]]
+    assert sum(clipped_alone) == 12
+
+
+def test_rule9_parts_with_text_inside_bounds_join_the_nearest_tile():
+    rows = [("sidebar_nav", 0, 0, 200, 600), ("header", 200, 0, 800, 100)]
+    raw = _raw_doc(rows)
+    raw["absoluteBoundingBox"].update(width=1000, height=600)
+    raw["children"].append({"id": "p1", "type": "GROUP", "name": "title row",
+                            "absoluteBoundingBox": {"x": 220, "y": 30, "width": 100, "height": 20},
+                            "children": [_txt("p1t", "Extra title", 220, 30)]})
+    raw["children"].append({"id": "p2", "type": "RECTANGLE", "name": "bar",
+                            "absoluteBoundingBox": {"x": 220, "y": 300, "width": 100, "height": 20}})
+    result = {"widgets": [{"id": str(i), "name": r[0], "label": r[0], "confidence": 0.9, "needs_review": False}
+                          for i, r in enumerate(rows)],
+              "parts": [{"id": "p1", "label": "header"}, {"id": "p2", "label": "other"}], "skeleton": []}
+    page, report = build_page(result, raw, slide_id="TS004")
+    assert report["parts_placed"] == [{"node_id": "p1", "label": "header", "bbox": [220, 30, 100, 20], "into": "1"}]
+    assert [(x["node_id"], x["bbox"], x["reason"]) for x in report["parts_not_placed"]] == \
+        [("p2", [220, 300, 100, 20], "no text to place")]
+    assert "Extra title" in _all_text(page["widgets"][1])
+
+
+def test_rule4_table_title_separate_header_anchored_columns_and_wrapped_lines_merged():
+    raw = _frame([_txt("a", "Employees", 10, 5, 16), _txt("b", "See All", 330, 6),
+                  _txt("h1", "Employee", 10, 40), _txt("h2", "Role", 160, 40), _txt("h3", "Action", 300, 40),
+                  _txt("n1", "Roger C", 50, 80), _txt("i1", "#31645", 50, 96),          # avatar-indented, wraps
+                  _txt("r1", "Developer", 160, 80), _txt("d1", "Engineering", 160, 96),
+                  _txt("v1", "View Profile", 300, 88),                                   # button, vertically centred
+                  _txt("n2", "Ann B", 50, 150), _txt("i2", "#00012", 50, 166),
+                  _txt("r2", "Designer", 160, 150), _txt("d2", "Design", 160, 166),
+                  _txt("v2", "View Profile", 300, 158)])
+    w = build_widget(_comp("table"), raw, "TS001", 1, "id")
+    t = w["table"]
+    assert t["title"] == "Employees See All" and t["columns"] == ["Employee", "Role", "Action"]
+    assert t["rows"] == [["Roger C #31645", "Developer Engineering", "View Profile"],
+                         ["Ann B #00012", "Designer Design", "View Profile"]]
+
+
+# ---------------------------------------------------------------------------
+# Follow-up round: chip surfaces, legend validation, category sanity, items A-H
+# ---------------------------------------------------------------------------
+from generator.widgets import fill_or_gradient, legend_entries, validate_legend, _collapse_digit_nodes
+
+
+def _grad(stops):
+    return [{"type": "GRADIENT_LINEAR", "gradientStops": [{"color": {"r": r, "g": g, "b": b}, "position": i}
+                                                          for i, (r, g, b) in enumerate(stops)]}]
+
+
+def _light(i, text, x, y):
+    return {**_txt(i, text, x, y), "fills": _fill(1, 1, 1)}
+
+
+def _bg_item(card, box, tile, texts, emitted=None, extras=()):
+    return {"tile": tile, "box": box, "raw": card, "texts": texts, "shapes": extract_shapes(card, box),
+            "extras": list(extras), "emitted": emitted, "cid": "c", "name": "card"}
+
+
+def test_followup1_gradient_surface_uses_average_of_stops():
+    node = {"fills": _grad([(1, 0, 0), (0, 0, 1)])}
+    assert fill_or_gradient(node) == ("#800080", "gradient")
+    card = _card([_shape("g", "background", "RECTANGLE", 0, 0, 300, 200, _grad([(0, 0, 0.2), (0, 0, 0.4)]))])
+    assert _find_surface(card)[1] == "#00004C"
+    # a gradient chip behind white text is drawn, so the white text is no longer unbacked
+    chip = _shape("chip", "pill", "RECTANGLE", 10, 10, 60, 24, _grad([(0, 0, 0.3), (0, 0, 0.5)]))
+    chip["cornerRadius"] = 12
+    card2 = _card([chip, _light("t", "Hot", 16, 14)])
+    box, tile = Box(0, 0, 300, 200), {"col": 0, "row": 0, "cols": 3, "rows": 2}
+    texts = extract_texts(card2, box)
+    paths, drawn, _ = build_background([_bg_item(card2, box, tile, texts)])
+    assert paths[-1]["borderRadius"] == 12 and contrast_issues(texts, drawn[0], "#FFFFFF", box, extract_shapes(card2, box)) == []
+
+
+def test_followup1_unbacked_light_text_reports_node_id_and_reason():
+    box, tile = Box(0, 0, 300, 200), {"col": 0, "row": 0, "cols": 3, "rows": 2}
+    img = _shape("im", "photo", "RECTANGLE", 0, 0, 120, 80, [{"type": "IMAGE"}])
+    card = _card([img, _light("t1", "On photo", 10, 10), _light("t2", "Plain", 200, 150)])
+    texts = extract_texts(card, box)
+    paths, drawn, _ = build_background([_bg_item(card, box, tile, texts)])
+    shapes = extract_shapes(card, box)
+    issues = {i["node_id"]: i["reason"] for i in contrast_issues(texts, drawn[0], "#FFFFFF", box, shapes)}
+    assert "image fill" in issues["t1"] and "no fill found" in issues["t2"]
+    far = [{**texts[0], "x": 400, "id": "t3"}]
+    assert "outside its tile" in contrast_issues(far, drawn[0], "#FFFFFF", box, shapes)[0]["reason"]
+
+
+def _legend_tree(colours, controls=False, xs=None, texts=("Alpha", "Beta", "Gamma"), ys=None):
+    kids = []
+    for i, (c, name) in enumerate(zip(colours, texts)):
+        x = (xs or [10] * 9)[i]
+        y = (ys or [200 + i * 22 for i in range(9)])[i] if (xs is None or ys) else 200
+        kids += [_shape(f"m{i}", "toggle" if controls else "dot", "ELLIPSE", x, y, 10, 10, _fill(*c)),
+                 _txt(f"l{i}", name, x + 16, y - 2)]
+    return _frame([_txt("t", "Share", 10, 5, 16)] + kids)
+
+
+def test_followup2_legend_needs_two_distinct_aligned_solid_markers():
+    ok = _legend_tree([(1, 0, 0), (0, 1, 0), (0, 0, 1)])
+    assert _cats(_notes_widget("donut_chart", ok)[0]) == ["Alpha", "Beta", "Gamma"]
+    for bad, why in ((_legend_tree([(1, 0, 0)] * 3), "one colour"),
+                     (_legend_tree([(1, 0, 0), (0, 1, 0), (0, 0, 1)], controls=True), "controls"),
+                     (_legend_tree([(1, 0, 0), (0, 1, 0), (0, 0, 1)], texts=("Show Value", "Chart", "Table")), "names"),
+                     (_legend_tree([(1, 0, 0), (0, 1, 0), (0, 0, 1)], xs=[10, 80, 30], ys=[200, 230, 280]), "not aligned"),
+                     (_legend_tree([(1, 0, 0)], texts=("Only",)), "single")):
+        w, notes = _notes_widget("donut_chart", bad)
+        assert _cats(w) == ["Segment 1", "Segment 2"], why
+        assert any(k == "review" and "legend rejected" in v for k, v in notes), why
+
+
+def test_followup2_validate_legend_reasons():
+    raw = _legend_tree([(1, 0, 0), (1, 0, 0), (1, 0, 0)])
+    texts = extract_texts(raw, Box(0, 0, 400, 300))
+    valid, why = validate_legend(legend_entries(texts, extract_shapes(raw, Box(0, 0, 400, 300))))
+    assert valid == [] and "one colour" in why
+
+
+def test_followup3_repeated_or_identical_categories_are_invalid_and_listed():
+    raw = _frame([_txt("t", "Customers", 10, 5, 16)] + [_txt(f"d{i}", "Sun", 10 + i * 50, 250) for i in range(5)])
+    notes = []
+    w = build_widget(_comp("line_chart"), raw, "TS001", 1, "id", notes=notes)
+    assert _cats(w) == ["Category 1", "Category 2", "Category 3"]
+    inv = [v for k, v in notes if k == "invalid_categories"][0]
+    assert inv["values"] == ["Sun"] * 5 and inv["node_ids"] == [f"d{i}" for i in range(5)]
+    assert any(k == "review" and "repeat the same value" in v for k, v in notes)
+    mixed = _frame([_txt("t", "T", 10, 5, 16), _txt("a", "Q1", 10, 250), _txt("b", "Q2", 60, 250), _txt("c", "Q1", 110, 250)])
+    assert _cats(build_widget(_comp("line_chart"), mixed, "TS001", 1, "id"))[0] == "Category 1"
+
+
+def test_itemA_weekdays_and_months_follow_calendar_order():
+    def cats(names, xs):
+        raw = _frame([_txt("t", "T", 10, 5, 16)] + [_txt(f"n{i}", n, x, 250) for i, (n, x) in enumerate(zip(names, xs))])
+        return _cats(build_widget(_comp("line_chart"), raw, "TS001", 1, "id"))
+    assert cats(["Mon", "Wed", "Tue", "Thu"], [10, 60, 110, 160]) == ["Mon", "Tue", "Wed", "Thu"]
+    assert cats(["Sun", "Tue", "Mon"], [10, 60, 110]) == ["Sun", "Mon", "Tue"]       # source starts on Sunday
+    assert cats(["Mar", "Jan", "Feb"], [10, 60, 110]) == ["Jan", "Feb", "Mar"]
+    assert cats(["Beta", "Alpha", "Gamma"], [60, 10, 110]) == ["Alpha", "Beta", "Gamma"]   # x order otherwise
+
+
+def test_itemB_title_found_inside_nested_header_frame():
+    header = {"id": "h", "name": "Chart Header", "type": "FRAME", "strokes": [{"type": "SOLID", "color": {"r": 0, "g": 0, "b": 0}}],
+              "absoluteBoundingBox": {"x": 25, "y": 25, "width": 340, "height": 28},
+              "children": [_txt("tt", "User Growth", 25, 26, 18)]}
+    raw = _frame([header, _txt("a", "Jan", 10, 250), _txt("b", "Feb", 60, 250)])
+    w = build_widget(_comp("line_chart"), raw, "TS001", 1, "id")
+    assert _all_text(w) == ["User Growth"]
+
+
+def test_itemC_split_digit_nodes_collapse_into_one_item_and_roll_columns_too():
+    nodes = [_txt(f"d{i}", ch, 24 + i * 12, 40, 24) for i, ch in enumerate("1,250")]
+    w, notes = _notes_widget("kpi_card", _frame([_txt("l", "Orders", 10, 5, 14)] + nodes))
+    assert _all_text(w) == ["Orders", "1,250"]
+    assert any(k == "review" for k, _ in notes)
+    # roll columns at arbitrary vertical offsets + a plain comma
+    rolls = [_txt("r1", "0\n1\n2\n3\n4\n5", 24, -20, 24), _txt("c", ",", 40, 52, 24),
+             _txt("r2", "0\n1\n2\n3\n4\n5", 48, -56, 24), _txt("r3", "0\n1\n2\n3\n4\n5", 64, 16, 24)]
+    texts = extract_texts(_frame(rolls), Box(0, 0, 400, 300))
+    assert [t["text"] for t in texts] == ["0,0" + "0"] and texts[0]["y"] == 52 and texts[0]["roll"]
+
+
+def test_itemD_absorbed_component_draws_its_own_surface_and_is_checked():
+    dark = _shape("bg", "bg", "RECTANGLE", 0, 0, 100, 60, _fill(0.1, 0.1, 0.3))
+    dark["cornerRadius"] = 8
+    banner = {"id": "b", "name": "banner", "type": "GROUP",
+              "absoluteBoundingBox": {"x": 20, "y": 120, "width": 100, "height": 60}, "children": [
+                  {**dark, "absoluteBoundingBox": {"x": 20, "y": 120, "width": 100, "height": 60}},
+                  _light("bt", "Add menus", 30, 130)]}
+    side = _card([banner])
+    box, tile = Box(0, 0, 300, 200), {"col": 0, "row": 0, "cols": 3, "rows": 2}
+    texts = extract_texts(side, box)
+    paths, drawn, _ = build_background([_bg_item(side, box, tile, texts, extras=[{"raw": banner}])])
+    assert any(p.get("borderRadius") == 8 and p["color"] == "#1A1A4C" for p in paths)
+    assert contrast_issues(texts, drawn[0], "#FFFFFF", box, extract_shapes(side, box)) == []
+
+
+def test_itemE_only_emitted_texts_are_checked():
+    box, tile = Box(0, 0, 300, 200), {"col": 0, "row": 0, "cols": 3, "rows": 2}
+    card = _card([_light("shown", "Visible", 10, 10), _light("hidden", "Tooltip", 10, 60)])
+    texts = extract_texts(card, box)
+    _, drawn, _ = build_background([_bg_item(card, box, tile, texts)])
+    got = contrast_issues(texts, drawn[0], "#FFFFFF", box, [], emitted={"shown"})
+    assert [i["node_id"] for i in got] == ["shown"]
+    card["children"][1]["opacity"] = 0                 # an invisible tooltip is not even extracted
+    assert [t["id"] for t in extract_texts(card, box)] == ["shown"]
+
+
+def test_itemF_tiles_without_surface_are_listed_with_reasons():
+    box, tile = Box(0, 0, 300, 200), {"col": 0, "row": 0, "cols": 3, "rows": 2}
+    plain = _card([])
+    same = {**_card([]), "fills": _fill(1, 1, 1)}
+    items = [{**_bg_item(plain, box, tile, []), "cid": "a"}, {**_bg_item(same, box, tile, []), "cid": "b"}]
+    _, _, extra = build_background(items, backdrop="#FFFFFF")
+    reasons = {x["node_id"]: x["reason"] for x in extra["tiles_without_surface"]}
+    assert "no fill found" in reasons["a"] and "equals page background" in reasons["b"]
+
+
+def test_itemG_chip_margins_that_leave_no_size_are_skipped_with_a_warning():
+    box, tile = Box(0, 0, 300, 200), {"col": 0, "row": 0, "cols": 3, "rows": 2}
+    ok = _shape("c1", "pill", "RECTANGLE", 10, 10, 60, 24, _fill(0, 0, 0.3))
+    ok["cornerRadius"] = 12
+    card = _card([ok, _light("t1", "A", 16, 14)])
+    paths, _, extra = build_background([_bg_item(card, box, tile, extract_texts(card, box))])
+    assert len(paths) == 2 and extra["background_warnings"] == []
+    from generator.background import _rect_path
+    warnings = []
+    bad = {"x": 290, "y": 190, "w": 0, "h": 0, "fill": "#000000", "stroke": None, "radius": 0}
+    assert _rect_path(tile, box, bad, warnings, "tile x") is None and "non-positive size" in warnings[0]
+
+
+def test_collapse_digit_nodes_needs_three_pieces():
+    pair = extract_texts(_frame([_txt("a", "5", 10, 40, 24), _txt("b", "%", 22, 40, 24)]), Box(0, 0, 400, 300))
+    assert [t["text"] for t in pair] == ["5", "%"]
