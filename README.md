@@ -28,7 +28,7 @@ FastAPI Backend  (Python)
 ## Repository Structure
 
 ```
-figma/
+figma2code/
 ├── backend/
 │   ├── main.py               FastAPI app — all HTTP endpoints
 │   ├── normalizer.py         Raw Figma JSON → normalized node tree
@@ -158,7 +158,14 @@ Turns the classified components and the raw Figma tree into a Vista `page.json`:
 5. **Backgrounds.** `backgroundPaths` get a rectangle per card (own fill, background child, or ancestor fill; gradients use their average colour), plus rounded rectangles for chips and absorbed banners, positioned with pixel margins in one page-wide unit (frame ÷ 12).
 6. **Checks and report.** The page is validated against the guide's rules. The report lists `needs_review` (with reasons), unverified templates, text with a WCAG contrast ratio below 1.5 (likely invisible) or 1.5–3 (low contrast), invalid categories, parts that were not placed, and more. `page.json` itself carries only Vista keys.
 
-Known limits: the `table` and image templates and the bar pair are unverified against the Vista runtime; chart data is placeholder; and the generator trusts the classifier's labels except for the chart-geometry check.
+Known limits:
+
+- Flat or ungrouped frames (hundreds of loose rectangles and text nodes directly under the root) give 0 widgets: the classifier returns only parts, so there is nothing to tile and the page fails validation.
+- Classifier output varies between runs, so the same design can produce different widgets, labels and review flags. The generator trusts the labels except for the chart-geometry check.
+- Donut segments are generic placeholders unless the design has a proper legend (two or more distinct solid markers in a row or column), and several mini-charts inside one component become one widget.
+- Pixel margins for chips and banners are unverified against Vista's real row height (they assume page frame ÷ 12 and 1 design px = 1 margin px).
+- Text and feed panels (activity feeds, task lists, KPI cards, headers) are generated as annotation-only `column2d`, not as the `comment` widget, because the guide and sample show no body-text field for `comment`.
+- The `table` and image templates and the label + bar pair are unverified against the Vista runtime, and chart values are placeholders (`0`).
 
 ---
 
@@ -173,7 +180,7 @@ Known limits: the `table` and image templates and the bar pair are unverified ag
 | `GET` | `/designs/{id}` | Get raw design JSON |
 | `POST` | `/designs/{id}/normalize` | Normalize node tree |
 | `POST` | `/designs/{id}/classify` | Classify components |
-| `POST` | `/designs/{id}/generate` | Normalize → classify → generate. Returns `{page, report, layout, source}`: the `page.json`, the review report, one layout entry per tile (cell position, widget type, title, source node ids, flagged) and the classified boxes with the frame size. Calls the classifier (Jev) on every request. |
+| `POST` | `/designs/{id}/generate` | Normalize → classify → generate. Returns `{page, report, layout, source}`: the `page.json`, the review report, one layout entry per tile (cell position, widget type, title, source node ids, flagged) and the classified boxes with the frame size. Not cached: every request fetches the design and runs the classifier (a Jev call) again, so results can differ between requests; the dashboard only keeps the last results in the browser's memory. |
 
 ---
 
@@ -191,17 +198,20 @@ source .venv/bin/activate
 # Install dependencies
 pip install fastapi uvicorn supabase python-dotenv typesafe-sdk
 
+# For the tests (httpx is also needed by FastAPI's TestClient)
+pip install pytest httpx
+
 # Create .env
 echo "SUPABASE_URL=https://your-project.supabase.co" >> .env
 echo "SUPABASE_KEY=your-anon-key" >> .env
 echo "JEV_API_KEY=your-jev-api-key" >> .env
 
 # Run
-uvicorn main:app --reload --port 8001
+uvicorn main:app --reload        # serves on http://127.0.0.1:8000
 ```
 
-Open `http://127.0.0.1:8001` for the Backend Manager UI.  
-Open `http://127.0.0.1:8001/docs` for Swagger.
+Open `http://127.0.0.1:8000` for the Backend Manager UI.  
+Open `http://127.0.0.1:8000/docs` for Swagger.
 
 ---
 
@@ -240,10 +250,12 @@ CREATE TABLE IF NOT EXISTS designs (
   design_json    jsonb
 );
 
--- Allow anon reads and writes
+-- Allow anon reads and writes (POC only: these open policies are not safe for production)
 CREATE POLICY "allow anon insert" ON public.designs FOR INSERT TO anon WITH CHECK (true);
 CREATE POLICY "allow anon select" ON public.designs FOR SELECT TO anon USING (true);
 ```
+
+The anon insert/select policies above are for the proof of concept only; restrict them (auth, row-level rules, a server-side key) before using real data.
 
 ---
 
@@ -251,13 +263,13 @@ CREATE POLICY "allow anon select" ON public.designs FOR SELECT TO anon USING (tr
 
 ### From the dashboard
 
-Open `http://127.0.0.1:8001`. **Generate** (next to the Design ID field and on each saved-design row) calls `POST /designs/{id}/generate` and shows the source boxes beside the generated 12 × 12 tiles. Hovering or clicking a box or tile highlights its counterpart; clicking a tile shows its widget JSON and review reasons. Below are the review flags, Copy / Download `page.json`, and a collapsed raw JSON view. **Generate all** loops over the saved designs one at a time (each run calls the classifier) and fills a score table; it is for scoring only, not for tuning the generator.
+Open `http://127.0.0.1:8000`. **Generate** (next to the Design ID field and on each saved-design row) calls `POST /designs/{id}/generate` and shows the source boxes beside the generated 12 × 12 tiles. Hovering or clicking a box or tile highlights its counterpart; clicking a tile shows its widget JSON and review reasons. Below are the review flags, Copy / Download `page.json`, and a collapsed raw JSON view. **Generate all** loops over the saved designs one at a time (each run calls the classifier) and fills a score table; it is for scoring only, not for tuning the generator.
 
 ### From the command line (offline report)
 
 The sample designs are not in the repo (they are company data):
 
-1. Open the Backend Manager UI (`http://127.0.0.1:8001`), load a design with `GET /designs/{id}` and use
+1. Open the Backend Manager UI (`http://127.0.0.1:8000`), load a design with `GET /designs/{id}` and use
    **Download JSON**. Save the file into `backend/samples/` (the name `designs_{id}_<timestamp>.json` is
    what the script looks for).
 2. From `backend/`, run:
