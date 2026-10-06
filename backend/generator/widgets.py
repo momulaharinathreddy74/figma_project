@@ -13,7 +13,7 @@ or sample, so they are reported as "unverified".
 """
 import re
 
-from .chart_geometry import classify_chart_shapes, detect_bars
+from .chart_geometry import classify_chart_shapes, detect_bars, has_chart_evidence
 from .chart_values import (arc_colours, axis_range, background_colours, bar_colour, bar_values, line_colour,
                             donut_segments, find_ticks, parse_number, placeholder_values,
                             tick_label_ids, value_labels, values_for_categories)
@@ -690,6 +690,21 @@ def _bar_pair(labels, values, slide_id, n, ids, prefix):
 
 CHART_LABELS = {"line_chart", "bar_chart"}
 
+# The classifier labels that select a chart template (apply_chart_geometry only reviews the first two).
+CHART_TYPE_LABELS = {"ranked_list", "line_chart", "bar_chart", "donut_chart"}
+
+# A chart-type label below this confidence does not build a chart by itself: unless the component's shapes show
+# bars or a line (has_chart_evidence), it becomes a text panel that keeps its text.
+# uncalibrated; chosen from an audit of 69 chart components across 25 designs; 8 of 9 below this were wrong.
+WEAK_LABEL_CONFIDENCE = 0.5
+
+
+def weak_chart_label(comp):
+    """True for a chart-type label whose classifier confidence is below WEAK_LABEL_CONFIDENCE.
+    A component without a confidence (none recorded) is not weak."""
+    conf = comp.get("confidence")
+    return comp.get("label") in CHART_TYPE_LABELS and conf is not None and conf < WEAK_LABEL_CONFIDENCE
+
 
 def apply_chart_geometry(comp, shapes, box, notes):
     """If the chart's own shapes clearly disagree with the classifier's label, use the geometry's type
@@ -808,6 +823,13 @@ def _build_widgets(comp, raw, slide_id, n, new_id, extra_raw=(), notes=None):
     if any(t.get("overridden") for t in texts):
         notes.append(("review", "digit string made consistent with sibling cards (longest pattern used)"))
     wid = new_id()
+
+    if weak_chart_label(comp) and not has_chart_evidence(shapes, box):
+        # a weak chart label with no bars and no wide vector drawn: not a chart, so a text panel with every line
+        notes.append(("review", f"Label {comp['label']} has low confidence ({comp['confidence']:.2f}); "
+                                f"kept as text instead of a chart."))
+        plain = {**comp, "family": "annotation", "vista_type": "column2d"}
+        return [_single_widget(plain, texts, [], slide_id, n, wid, prefix, notes)]
 
     if fam == "bar":
         cand = {id(t) for t, _ in legend_entries(texts, shapes)}

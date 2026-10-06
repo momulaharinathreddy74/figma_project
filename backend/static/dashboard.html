@@ -594,6 +594,7 @@
       h += "<h2>Info</h2>" + (flags.info.length
         ? group("Low-contrast text (ratio 1.5-3)", infoKinds(["low_contrast"]), "") +
           group("Normalisations (digit-roll numbers joined or moved)", infoKinds(["digit_roll"]), "") +
+          group("Chart label too weak: kept as text instead of a chart", infoKinds(["weak_label"]), "") +
           group("Page chrome left out", infoKinds(["chrome_excluded"]), "") +
           group("Components outside the page frame (left out of the grid)", infoKinds(["outside_frame"]), "") +
           group("Page background not in the export (contrast not checked)", infoKinds(["unknown_backdrop"]), "") +

@@ -110,3 +110,9 @@ def classify_chart_shapes(shapes, box):
         if s["type"] in ("VECTOR", "BOOLEAN_OPERATION", "LINE") and s["w"] >= LINE_MIN_WIDTH * box.w                 and s["h"] >= LINE_MIN_HEIGHT * box.h:
             return "line"
     return "unknown"
+
+
+def has_chart_evidence(shapes, box):
+    """True when the shapes themselves look like a chart: >=3 aligned bars or a wide vector (any verdict but
+    "unknown").  Used to tell a chart-labelled component that really draws a chart from one that does not."""
+    return classify_chart_shapes(shapes, box) != "unknown"

@@ -68,11 +68,15 @@ VALUE_SOURCE_TEXT = {
 }
 
 INFO_PATTERN = re.compile(r"digit-roll|joined number|digit string", re.I)
+WEAK_LABEL_PATTERN = re.compile(r"kept as text instead of a chart", re.I)       # widgets.weak_chart_label
 
 
 def reason_kind(text):
     """-> (level, kind) for one review reason.  "info" = normalisations that need no action (digit-roll
-    numbers joined or moved); everything else "attention".  Presentation only: report fields are untouched."""
+    numbers joined or moved) and a chart label too weak to build a chart (kept as text); everything else
+    "attention".  Presentation only: report fields are untouched."""
+    if WEAK_LABEL_PATTERN.search(text):          # before the "low confidence" rule below
+        return "info", "weak_label"
     if INFO_PATTERN.search(text):
         return "info", "digit_roll"
     if "legend rejected" in text:
@@ -148,7 +152,8 @@ def build_flags(report, layout, source):
 
     attention: rejected legends, repeated/missing categories, validation errors, invisible text (contrast
     ratio below 1.5), label/geometry overrides, low label confidence, unverified templates.  info: digit-roll
-    numbers joined or moved, and low-contrast text (ratio 1.5-3).  Counts: attention_tiles = tiles with an attention item."""
+    numbers joined or moved, low-contrast text (ratio 1.5-3), and chart labels too weak to build a chart (kept
+    as text).  Counts: attention_tiles = tiles with an attention item."""
     names = {b["node_id"]: f"{b.get('name') or b['node_id']} ({b.get('label')})" for b in source["boxes"]}
     attention, info = [], []
     for t in layout:

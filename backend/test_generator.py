@@ -931,6 +931,106 @@ def test_correct_charts_are_unchanged():
 
 
 # ---------------------------------------------------------------------------
+# Weak chart labels: below WEAK_LABEL_CONFIDENCE, no chart unless the shapes show one (synthetic fixtures)
+# ---------------------------------------------------------------------------
+from generator.widgets import CHART_TYPE_LABELS, WEAK_LABEL_CONFIDENCE, weak_chart_label
+
+WEAK_NOTE = "Label {} has low confidence ({}); kept as text instead of a chart."
+
+
+def _weak_raw(with_bars):
+    """A 500x300 component: a title, a headline number and a day row; with_bars adds 5 aligned bars."""
+    kids = [_txt("t", "Sales overview", 10, 10, 18), _txt("n", "1,250", 10, 40, 24)]
+    kids += [_txt(f"d{i}", d, 60 + i * 80, 262) for i, d in enumerate(("Mon", "Tue", "Wed", "Thu", "Fri"))]
+    if with_bars:
+        for i, h in enumerate((40, 120, 80, 160, 100)):               # same width, regular gaps, shared bottom edge
+            kids.append(_shape(f"b{i}", "bar", "RECTANGLE", 60 + i * 80, 250 - h, 40, h, _fill(0, 0.2, 1)))
+    return {"id": "w", "name": "W", "type": "FRAME", "fills": [], "children": kids,
+            "absoluteBoundingBox": {"x": 0, "y": 0, "width": 500, "height": 300}}
+
+
+def _weak_build(raw, label, conf):
+    comp = {"id": "w", "name": "W", "label": label, "confidence": conf, "box": Box(0, 0, 500, 300),
+            **{k: v for k, v in map_label(label).items() if k in ("family", "vista_type")}}
+    notes, n = [], iter(range(99))
+    ws = _build_widgets(comp, raw, "TS001", 1, lambda: f"id{next(n)}", notes=notes)
+    return ws[0], [v for k, v in notes if k == "review"]
+
+
+def _is_text_panel(w):
+    return (w["type"] == "column2d" and w["chart"].get("showValues") == "0"
+            and w["dataRequest"]["staticData"][0]["data"] == [{"label": "header", "value": 1}])
+
+
+ALL_WEAK_TEXT = {"Sales overview", "1,250", "Mon", "Tue", "Wed", "Thu", "Fri"}
+
+
+def test_weak_chart_label_without_shapes_becomes_a_text_panel_that_keeps_all_its_text():
+    assert WEAK_LABEL_CONFIDENCE == 0.5 and CHART_TYPE_LABELS == {"ranked_list", "line_chart", "bar_chart", "donut_chart"}
+    for label in sorted(CHART_TYPE_LABELS):
+        w, reasons = _weak_build(_weak_raw(False), label, 0.31)
+        assert _is_text_panel(w), label
+        assert set(_all_text(w)) == ALL_WEAK_TEXT and len(_all_text(w)) == len(ALL_WEAK_TEXT), label
+        assert reasons == [WEAK_NOTE.format(label, "0.31")], label
+
+
+def test_weak_chart_label_with_aligned_bars_is_still_built_from_the_geometry():
+    raw = _weak_raw(True)
+    w, reasons = _weak_build(raw, "ranked_list", 0.31)                  # label says bars-ish: the template stays
+    assert w["type"] == "column2d" and w["chart"]["showValues"] == "1" and not _is_text_panel(w)
+    assert [d["label"] for d in w["dataRequest"]["staticData"][0]["data"]] == ["Mon", "Tue", "Wed", "Thu", "Fri"]
+    assert reasons == []
+    w, reasons = _weak_build(raw, "line_chart", 0.2)                    # a weak wrong label never beats clear bars
+    assert w["type"] == "column2d" and w["chart"]["showValues"] == "1"
+    assert reasons == ["label says line_chart; geometry shows bars, used column2d"]
+    w, reasons = _weak_build(raw, "bar_chart", 0.1)
+    assert w["type"] == "column2d" and reasons == []
+
+
+def test_weak_chart_label_with_a_wide_vector_is_still_a_line():
+    w, reasons = _weak_build(_chart_case("line"), "line_chart", 0.3)
+    assert w["type"] == "line" and reasons == []
+    w, reasons = _weak_build(_chart_case("line"), "bar_chart", 0.3)     # the geometry override still applies
+    assert w["type"] == "line" and reasons == ["label says bar_chart; geometry shows a line, used line"]
+
+
+def test_weak_label_threshold_is_below_0_5_exactly():
+    for label in ("ranked_list", "line_chart", "bar_chart", "donut_chart"):
+        at, at_reasons = _weak_build(_weak_raw(False), label, 0.5)
+        assert not _is_text_panel(at) and WEAK_NOTE.format(label, "0.50") not in at_reasons, label
+        below, below_reasons = _weak_build(_weak_raw(False), label, 0.49)
+        assert _is_text_panel(below) and below_reasons == [WEAK_NOTE.format(label, "0.49")], label
+    assert not weak_chart_label({"label": "line_chart", "confidence": None})        # no confidence recorded: not weak
+    assert not weak_chart_label({"label": "line_chart"})
+
+
+def test_non_chart_labels_are_not_affected_by_a_low_confidence():
+    for label in ("kpi_card", "activity_feed", "header", "task_list", "map", "calendar", "table"):
+        low, low_reasons = _weak_build(_weak_raw(False), label, 0.05)
+        high, _ = _weak_build(_weak_raw(False), label, 0.95)
+        assert low == high, label                                       # identical widgets whatever the confidence
+        assert not any("kept as text" in r for r in low_reasons), label
+
+
+def test_weak_chart_label_note_is_an_info_flag_not_an_attention_flag():
+    assert reason_kind(WEAK_NOTE.format("ranked_list", "0.40")) == ("info", "weak_label")
+    raw = _raw_doc([("ranked_list", 0, 0, 400, 100), ("line_chart", 0, 100, 400, 100)])
+    raw["absoluteBoundingBox"].update(width=400, height=200)
+    result = {"widgets": [{"id": "0", "name": "a", "label": "ranked_list", "confidence": 0.4, "needs_review": True},
+                          {"id": "1", "name": "b", "label": "line_chart", "confidence": 0.9, "needs_review": False}],
+              "parts": [], "skeleton": []}
+    from generator.service import generate as _generate
+    out = _generate(raw, result, design_id="1")
+    text = WEAK_NOTE.format("ranked_list", "0.40")
+    weak = [f for f in out["flags"]["info"] if f["kind"] == "weak_label"]
+    assert [f["text"] for f in weak] == [text] and weak[0]["node_ids"] == ["0"]
+    assert text not in [f["text"] for f in out["flags"]["attention"]]
+    t0, t1 = out["layout"]
+    assert t0["widget_types"] == ["column2d"] and text in t0["info"]
+    assert not any("kept as text" in x for x in t1["info"] + t1["attention"])       # the 0.9 label is untouched
+
+
+# ---------------------------------------------------------------------------
 # Flag split (attention / info) and unplaced parts in the service output
 # ---------------------------------------------------------------------------
 from generator.service import generate as service_generate, reason_kind
