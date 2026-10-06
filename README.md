@@ -51,6 +51,10 @@ figma2code/
 │   │   └── dashboard.html    Backend Manager UI (served at GET /)
 │   └── .env                  SUPABASE_URL, SUPABASE_KEY, JEV_API_KEY (git-ignored)
 │
+├── frontend/                 New front end (React + TypeScript + Vite), served at /app once built (see "4. Front end")
+│   ├── src/                  App, components, API calls, review-report grouping
+│   └── dist/                 Build output (git-ignored); node_modules/ is git-ignored too
+│
 └── figma-plugin/
     └── figma report generator/
         ├── code.ts           Plugin sandbox logic (TypeScript)
@@ -186,7 +190,8 @@ Known limits:
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/` | Backend Manager UI |
+| `GET` | `/` | Backend Manager UI (the old dashboard, unchanged) |
+| `GET` | `/app/` | The new front end, served from `frontend/dist` when that folder exists (see "4. Front end") |
 | `GET` | `/health?deep=` | Health check. Plain: `{status: "ok", message}`. `?deep=true`: `{status, supabase, jev_key, classifier_version}`: `supabase` is `"ok"` or `"error"` (a one-row read of the designs table, given up after 3 seconds; `status` is `"ok"` only when it is `"ok"`), `jev_key` is `true`/`false` (whether `JEV_API_KEY` is set; the key itself is never returned), `classifier_version` is `CLASSIFIER_VERSION`. The classifier is not called, no failure reason is returned, and the answer is always HTTP 200 while the app runs. |
 | `GET` | `/designs?limit=&offset=` | List saved designs (metadata only, paginated, `limit` ≤ 500, newest first). Returns `{success, data, total}`: `data` is the requested page, `total` is the exact number of saved designs (Supabase `count="exact"`), the same on every page. |
 | `POST` | `/designs` | Save a new design |
@@ -276,6 +281,23 @@ The anon insert/select policies above are for the proof of concept only; restric
 
 ---
 
+### 4. Front end (`frontend/`)
+
+A React + TypeScript app built with Vite, replacing the Backend Manager page step by step. Phase 1 has the app shell (tabs and the connection dot from `GET /health`), the **Designs** tab (list with total, search, pagination, per-row Open / Normalize / Classify / Generate / View JSON) and the design workspace (source panel and the 12 × 12 generated panel from the real `generate` response, review report, raw JSON, saved JSON drawer). **Add design** and **Score all** are marked placeholders; bulk actions, the zip download and package details are not built yet. Everything is bundled: the fonts (Poppins, Geist Mono) come from `@fontsource` packages and nothing is loaded from a CDN at runtime. Design tokens (colours, spacing, type sizes) are CSS variables in `frontend/src/tokens.css`.
+
+```bash
+cd frontend
+npm install
+npm run dev      # http://localhost:5173/app/ ; API calls are forwarded to http://127.0.0.1:8000 (see vite.config.ts)
+npm run build    # type-checks, then builds to frontend/dist
+```
+
+Start the backend (`uvicorn main:app --reload` in `backend/`) for the dev server to have something to talk to. After `npm run build`, FastAPI serves the built files at `http://127.0.0.1:8000/app/` (the folder is looked for when the backend starts, so restart uvicorn if you built after starting it); the old dashboard stays at `http://127.0.0.1:8000/`. If `npm run build` in Git Bash on Windows reports that `"node"` is not recognized, run it from PowerShell or cmd instead.
+
+The list asks for up to 500 designs (`GET /designs?limit=500`) and shows the `total`; search and pagination run in the browser over those. Tile placement is never computed in the front end: every tile sits where `layout[]` says. The front end has no automated tests yet; the backend suite covers the `/app` mount.
+
+---
+
 ## Running the generator
 
 ### From the dashboard
@@ -348,6 +370,7 @@ python -m pytest
 
 - `test_generator.py` — generator rules (grid, widgets, charts, backgrounds, contrast, parts) on synthetic trees.
 - `test_api.py` — `POST /designs/{id}/generate`, the list/classify endpoints (including the list `total`), `GET /health?deep=true` (no classifier call, no key leaked, a hanging Supabase cut off) and `POST /package/plan` / `/package/zip` (layout, summary, failures that carry on, refused clashes), using FastAPI's `TestClient`, a fake Supabase client, a stubbed classifier and `fixtures/`; no network.
+- `test_api.py` also covers serving `frontend/dist` at `/app` (only when the folder exists) and the old dashboard still answering at `/`.
 - `test_package.py` — packaging several designs: kebab-case defaults, path building (own value over shared value over the design name), unique default slide ids, duplicate path / slide id detection, shared-value validation, `summary.json` rows and the zip contents.
 - `test_compare.py` — the `generator.compare` regression tool on the synthetic design.
 - `test_regroup.py` — the flat-frame regroup on synthetic frames: nested cards, a well-grouped frame that stays byte-identical, the gate numbers, the report entry and flag, and the cache key.

@@ -29,3 +29,7 @@ backend/samples/classify/
 
 # Classifier result cache (per design)
 backend/.cache/
+
+# Front end: dependencies and build output (frontend/)
+frontend/node_modules/
+frontend/dist/

@@ -1,0 +1,137 @@
+// Shapes of the backend responses this app reads (see README, "API Endpoints").
+
+export interface DesignRow {
+  id: string;
+  name: string | null;
+  figma_node_id: string | null;
+  created_at: string;
+}
+
+export interface DesignList {
+  success: boolean;
+  data: DesignRow[];
+  total: number | null; // every saved design, not just this page
+}
+
+export interface SavedDesign {
+  success: boolean;
+  data: DesignRow & { design_json: unknown };
+}
+
+export interface Health {
+  status: string;
+  message: string;
+}
+
+export interface NormalizeResponse {
+  success: boolean;
+  design_id: string;
+  normalized_design: unknown;
+}
+
+export interface ClassifyResponse {
+  success: boolean;
+  design_id: string;
+  classifier: string; // "cached" | "fresh" | "fresh (cache outdated)"
+  classifications: unknown[];
+  parts: unknown[];
+  skeleton: unknown[];
+}
+
+export interface Widget {
+  widgetId: string;
+  type: string;
+  [key: string]: unknown;
+}
+
+export interface Page {
+  title: string;
+  widgets: Widget[];
+  tiles: unknown[];
+  [key: string]: unknown;
+}
+
+export interface ReviewItem {
+  level: "attention" | "info";
+  kind: string;
+  text: string;
+}
+
+export interface LayoutEntry {
+  tile_id: string;
+  col: number; // 0-based
+  row: number; // 0-based
+  cols: number;
+  rows: number;
+  widget_types: string[];
+  widget_ids: string[];
+  title: string;
+  lines: string[];
+  source_node_ids: string[];
+  flagged: boolean;
+  value_source: string | null;
+  items: ReviewItem[];
+  attention: string[];
+  info: string[];
+  reasons: string[];
+  fill: string | null;
+}
+
+export interface SourceBox {
+  node_id: string;
+  label: string | null; // classifier label, e.g. kpi_card
+  name: string | null; // node name in the design
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  confidence: number | null;
+  needs_review: boolean;
+  tile_id: string | null;
+}
+
+export interface FlagRow {
+  kind: string;
+  tile_id?: string;
+  node_ids?: string[];
+  where?: string;
+  text: string;
+  color?: string;
+  surface?: string;
+  ratio?: number;
+}
+
+export interface Flags {
+  attention: FlagRow[];
+  info: FlagRow[];
+  counts: { attention_tiles: number; attention_items: number; info_items: number };
+}
+
+export interface UnplacedPart {
+  node_id: string;
+  name: string | null;
+  label: string | null;
+  x: number | null;
+  y: number | null;
+  w: number | null;
+  h: number | null;
+  reason: string | null;
+}
+
+export interface GenerateResponse {
+  page: Page;
+  report: { validation_errors: string[]; unverified_templates: string[]; [key: string]: unknown };
+  layout: LayoutEntry[];
+  source: { frame: { w: number; h: number }; boxes: SourceBox[] };
+  flags: Flags;
+  unplaced: UnplacedPart[];
+  classifier: string;
+  target_path?: string;
+}
+
+// A generate result as the app keeps it: the response plus how it was asked for and how long it took.
+export interface GenResult {
+  data: GenerateResponse;
+  ms: number;
+  includeChrome: boolean;
+}

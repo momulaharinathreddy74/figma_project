@@ -514,3 +514,29 @@ def test_deep_health_stops_waiting_for_a_hanging_supabase(client, monkeypatch):
     release.set()
     assert r.json()["supabase"] == "error" and r.json()["status"] == "error"
     assert elapsed < 3
+
+
+# ---------------------------------------------------------------------------
+# Front end at /app, old dashboard at /
+# ---------------------------------------------------------------------------
+
+def test_built_front_end_is_served_at_app_only_when_the_folder_exists(tmp_path):
+    from fastapi import FastAPI
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<title>Vista POC</title>", encoding="utf-8")
+    (dist / "assets" / "a.js").write_text("console.log(1)", encoding="utf-8")
+    other = FastAPI()
+    assert main.mount_frontend(other, str(tmp_path / "missing")) is False
+    assert TestClient(other).get("/app/").status_code == 404                   # nothing mounted without a build
+    assert main.mount_frontend(other, str(dist)) is True
+    c = TestClient(other)
+    r = c.get("/app/")
+    assert r.status_code == 200 and "Vista POC" in r.text
+    assert c.get("/app/assets/a.js").text == "console.log(1)"
+    assert c.get("/app", follow_redirects=False).status_code in (307, 308)     # /app goes to /app/
+
+
+def test_old_dashboard_is_still_served_at_the_root(client):
+    r = client.get("/")
+    assert r.status_code == 200 and "Backend Manager" in r.text

@@ -64,6 +64,22 @@ app.mount(
 )
 
 
+# The built front end (frontend/, `npm run build`) is served at /app when frontend/dist exists.
+# The old dashboard stays at GET / (below) until it is removed.
+FRONTEND_DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "frontend", "dist")
+
+
+def mount_frontend(application, directory: str = FRONTEND_DIST) -> bool:
+    """Serve the built front end at /app; returns False (and mounts nothing) when the folder is missing."""
+    if not os.path.isdir(directory):
+        return False
+    application.mount("/app", StaticFiles(directory=directory, html=True), name="app")
+    return True
+
+
+mount_frontend(app)
+
+
 # -------------------------
 # Dashboard UI  (GET /)
 # -------------------------
