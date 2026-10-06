@@ -586,6 +586,7 @@
       h += group("Rejected legends / bad categories", kinds(["legend_rejected", "categories"]), "flag");
       h += group("Label / geometry overrides and low label confidence", kinds(["geometry_override", "low_confidence", "review"]), "flag");
       h += group("Likely invisible text", kinds(["invisible_text"]), "flag");
+      h += group("Frame is mostly flat", kinds(["flat_frame"]), "flag");
       h += group("Validation errors", kinds(["validation_error"]), "flag");
       h += group("Unverified templates", kinds(["unverified_template"]), "");
       if (!flags.attention.length) h += '<div class="gen-note">Nothing needs attention.</div>';

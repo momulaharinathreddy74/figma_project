@@ -32,6 +32,7 @@ figma2code/
 ├── backend/
 │   ├── main.py               FastAPI app — all HTTP endpoints
 │   ├── normalizer.py         Raw Figma JSON → normalized node tree
+│   ├── regroup.py            Flat-frame regroup (runs before the classifier and the generator)
 │   ├── classifier.py         Jev API integration → component classification
 │   ├── generator/            Components → Vista page.json (see "Step 4")
 │   │   ├── build_page.py       orchestrates the generator, produces page + report
@@ -165,7 +166,7 @@ Known limits:
 - **Chart values are read only where the design contains them:** numbers shown in the design (label + bar rows, donut legends such as `Name: 45.0%` or `Name (141)`), or bar sizes fitted through readable axis tick labels (relative to the tallest bar, max 100, when there are fewer than two ticks). Line and area charts only carry bounding boxes, so their values are deterministic placeholders. Charts with nothing readable stay at `0`. Each chart widget's value source is recorded in the report (`value_sources`).
 - **Chart colours come from the design only when clear:** the most common bar fill, the line's stroke (or an area's fill), legend markers or arc fills for donuts; white, near-white and background rectangles/frames are ignored, otherwise `paletteColors` stays unset (donuts fall back to the guide's default).
 - **The sidebar is left out by default** (`include_chrome=false`), so the content reflows to 12 columns; top bars and headers stay.
-- Flat or ungrouped frames (hundreds of loose rectangles and text nodes directly under the root) give 0 widgets: the classifier returns only parts, so `/generate` answers `422` ("no components") and the dashboard shows it as an error; nothing is cached.
+- **Flat frames are handled only approximately.** When a frame is mostly flat (its first node with 2+ children has at least 8 children and at least 30% of them are bare leaves) `regroup.py` wraps each large filled rectangle and the siblings lying inside its box into one synthetic frame (`"synthetic": true`, id `regroup:<rectangle id>`), nested by containment, before the classifier and the generator run; the report says how many were created and a "Frame is mostly flat" attention flag is always raised. The gate numbers and the rectangle rules (longest side over 64 px, under 95% of its parent, siblings at least 80% inside) are uncalibrated: they were written down after looking at two flat designs and were not tested on others. Grouping is by position only, so decorative shapes, loose text outside every card (a page title) and charts drawn as bare vectors can still come out wrong. The classifier cache key gets a `|flat-regroup-1` marker only for designs where the step fires. A flat frame with no card rectangles gets the flag and is otherwise unchanged; if the classifier still returns no components, `/generate` answers `422` ("no components") and nothing is cached.
 - Classifier output varies between fresh runs, so the same design can produce different widgets, labels and review flags. Results are cached per design (see above) so repeated generates are stable until the design or `CLASSIFIER_VERSION` changes or you re-classify. The generator trusts the labels except for the chart-geometry check.
 - Donut segments are generic placeholders unless the design has readable segment text or a proper legend, and several mini-charts inside one component become one widget.
 - Text and feed panels (activity feeds, task lists, KPI cards, headers) are generated as annotation-only `column2d`, not as the `comment` widget, because the guide and sample show no body-text field for `comment`.
@@ -319,6 +320,7 @@ python -m pytest
 - `test_generator.py` — generator rules (grid, widgets, charts, backgrounds, contrast, parts) on synthetic trees.
 - `test_api.py` — `POST /designs/{id}/generate` and the list/classify endpoints, using FastAPI's `TestClient`, a fake Supabase client, a stubbed classifier and `fixtures/`; no network.
 - `test_compare.py` — the `generator.compare` regression tool on the synthetic design.
+- `test_regroup.py` — the flat-frame regroup on synthetic frames: nested cards, a well-grouped frame that stays byte-identical, the gate numbers, the report entry and flag, and the cache key.
 - Three generator tests read the company sample from `handoff/company/` and are skipped when it is absent.
 - `test_normalizer.py` — its two regression fixtures (`fixtures/synthetic_dashboard_samples.json`, `fixtures/synthetic_sales_funnel.json`) are synthetic stand-ins; no company data is committed.
 

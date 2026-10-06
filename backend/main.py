@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from supabase import create_client, Client
 from normalizer import normalize_figma_document
+import regroup
 import classify_cache
 from generator.package import relative_target, validate_target
 from classifier import CLASSIFIER_VERSION, classify_design as split_and_classify
@@ -212,7 +213,7 @@ def normalize_design(design_id: str):
 
         # normalize_figma_document runs prune_internal_metadata + the
         # _assert_no_internal_keys guard — never call normalize_node directly.
-        normalized_json = normalize_figma_document(raw_json)
+        normalized_json = normalize_figma_document(regroup.prepare(raw_json)[0])
 
         return {
             "success": True,
@@ -259,7 +260,10 @@ def _classify_cached(design_id: str, raw_json: dict, reclassify: bool = False):
     """Use a stored classifier result when its design id, design-JSON hash and CLASSIFIER_VERSION
     match; otherwise call Jev.  Returns (result, status, token): status is "cached", "fresh" or
     "fresh (cache outdated)"; token is what _remember() needs to store a fresh result (None if cached)."""
-    raw_hash = classify_cache.design_hash(raw_json)
+    # the flat-frame regroup (regroup.py) changes the tree Jev sees; its marker is part of the cache key
+    # only when it fires, so cached results of every other design stay valid
+    prepared, info = regroup.prepare(raw_json)
+    raw_hash = classify_cache.design_hash(raw_json) + regroup.cache_suffix(info)
     status = "fresh"
     if not reclassify:
         result, found = classify_cache.load(design_id, raw_hash, CLASSIFIER_VERSION)
@@ -267,7 +271,7 @@ def _classify_cached(design_id: str, raw_json: dict, reclassify: bool = False):
             return result, "cached", None
         if found == "outdated":
             status = "fresh (cache outdated)"
-    return _classify_raw(raw_json), status, (design_id, raw_hash)
+    return _classify_raw(prepared), status, (design_id, raw_hash)
 
 
 def _remember(token, result: dict) -> None:

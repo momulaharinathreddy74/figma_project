@@ -6,6 +6,7 @@ validator uses), so a front end never has to place tiles itself.
 """
 import re
 
+import regroup
 from .build_page import build_page_traced
 from .validate_page import flow_positions
 
@@ -166,6 +167,13 @@ def build_flags(report, layout, source):
     for e in report["chrome_excluded"]:
         info.append({"kind": "chrome_excluded", "node_ids": [e["node_id"]],
                      "where": f"{e.get('name') or e['node_id']} ({e.get('label')})", "text": e["reason"]})
+    rg = report.get("regroup") or {}
+    if rg.get("flat_frame"):
+        what = ("Components were regrouped by position" if rg.get("regrouped")
+                else "No card rectangles were found to regroup")
+        attention.append({"kind": "flat_frame", "text": (
+            f"Frame is mostly flat ({rg['bare_leaves']} of {rg['children']} children are ungrouped shapes). "
+            f"{what} and results may be unreliable.")})
     for e in report.get("outside_frame", []):
         info.append({"kind": "outside_frame", "node_ids": [e["node_id"]],
                      "where": f"{e.get('name') or e['node_id']} ({e['node_id']})", "text": e["reason"]})
@@ -222,17 +230,32 @@ def build_unplaced(report, trace, raw_document):
     return out
 
 
+def regroup_report(rg, classify_result):
+    """The report entry for the flat-frame regroup: whether the frame was flat, how many synthetic frames
+    were created and how many of them the classifier made components."""
+    if not rg.get("fired") and not rg.get("flat"):
+        return {"flat_frame": False, "regrouped": False}
+    ids = set(rg.get("synthetic_ids") or [])
+    comps = [w["id"] for w in classify_result.get("widgets", []) if w.get("id") in ids]
+    return {"flat_frame": True, "regrouped": bool(rg.get("fired")), "children": rg.get("children"),
+            "bare_leaves": rg.get("bare_leaves"), "synthetic_frames": rg.get("synthetic_frames", 0),
+            "synthetic_components": len(comps), "synthetic_ids": sorted(ids)}
+
+
 def generate(raw_document, classify_result, design_id=None, name=None, include_chrome=False, slide_id=None, title=None):
     """-> {"page", "report", "layout", "source", "flags", "unplaced"} for one design.
 
-    classify_result is classify_design()'s dict ({"widgets", "parts", "skeleton"}).
+    classify_result is classify_design()'s dict ({"widgets", "parts", "skeleton"}).  A flat frame is regrouped
+    first (regroup.prepare, the same step the classifier saw), so synthetic component ids resolve.
     """
+    raw_document, rg = regroup.prepare(raw_document)
     # an explicit slide id (exactly 5 characters) becomes contentId/slideId and the staticData labels follow it
     slide_id = slide_id or "G" + re.sub(r"[^0-9A-Za-z]", "", str(design_id or "")).upper()[-4:].rjust(4, "0")
     page, report, trace = build_page_traced(classify_result, raw_document, slide_id=slide_id, title=name,
                                             include_chrome=include_chrome)
     if title:
         page["title"] = title                       # an explicit title always wins over the name / header text
+    report["regroup"] = regroup_report(rg, classify_result)
     layout = build_layout(page, report, trace)
     source = build_source(trace, layout)
     return {"page": page, "report": report, "layout": layout, "source": source,
