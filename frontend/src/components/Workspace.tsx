@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { PackageParams } from "../api";
 import { capped, copyText, kb, plural, pretty, saveFile, slug } from "../format";
+import { usePlan } from "../hooks/usePlan";
+import type { Shared } from "../package";
 import { failText, OP_ING, OP_VERB, runOp, type OpName } from "../ops";
 import { kindTitle, resolveTarget, buildReport, type Target } from "../review";
 import type { DesignRow, GenResult, ReviewItem } from "../types";
 import { GeneratedPanel } from "./GeneratedPanel";
+import { anyTyped, emptyPkg, PackageDetails, type PkgFields } from "./PackageDetails";
 import { ReviewReport } from "./ReviewReport";
 import { isLeftOut, SourcePanel } from "./SourcePanel";
 import { Spinner } from "./Spinner";
 
 interface Props {
   design: DesignRow;
+  shared: Shared; // the subject area and topic of the Designs tab: the defaults shown for this design's path
   result: GenResult | undefined;
   onResult: (id: string, r: GenResult) => void;
   onBack: () => void;
@@ -27,7 +32,7 @@ interface Detail {
   notes: { level: "attention" | "info"; title: string; text: string; detail: string }[];
 }
 
-export function Workspace({ design, result, onResult, onBack, onViewJson }: Props) {
+export function Workspace({ design, shared, result, onResult, onBack, onViewJson }: Props) {
   const id = design.id;
   const [reclassify, setReclassify] = useState(false);
   const [chrome, setChrome] = useState(false);
@@ -35,6 +40,8 @@ export function Workspace({ design, result, onResult, onBack, onViewJson }: Prop
   const [msg, setMsg] = useState<Msg>(null);
   const [selected, setSelected] = useState<Target | null>(null);
   const [rawOpen, setRawOpen] = useState(false);
+  const [pkgOpen, setPkgOpen] = useState(false);
+  const [pkg, setPkg] = useState<PkgFields>(emptyPkg());
   const [copied, setCopied] = useState<string | null>(null);
   const panelsRef = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
@@ -42,11 +49,32 @@ export function Workspace({ design, result, onResult, onBack, onViewJson }: Prop
 
   const res = result?.data ?? null;
 
+  // The backend's answer for the typed package values: defaults, the path, and what is wrong with them.
+  const { plan, flush } = usePlan([id], { [id]: design.name },
+    { [id]: { slide_name: pkg.slideName, slide_id: pkg.slideId, subject_area: pkg.subject, topic: pkg.topic, edit: false } },
+    shared, pkgOpen || anyTyped(pkg));
+
+  // Typed values go out as generate query parameters. The path parts are valid only together, so when any of them is
+  // typed the other ones are filled in with what the backend resolved for them.
+  const packageParams = async (): Promise<PackageParams | undefined> => {
+    if (!anyTyped(pkg)) return undefined;
+    const p: PackageParams = {};
+    if (pkg.slideId.trim()) p.slide_id = pkg.slideId.trim();
+    if (pkg.title.trim()) p.title = pkg.title.trim();
+    if ([pkg.subject, pkg.topic, pkg.slideName].some(v => v.trim())) {
+      const e = (await flush()).entries[id];
+      p.subject_area = e?.subject_area ?? pkg.subject.trim();
+      p.topic = e?.topic ?? pkg.topic.trim();
+      p.slide_name = e?.slide_name ?? pkg.slideName.trim();
+    }
+    return p;
+  };
+
   const run = async (op: OpName) => {
     setBusy(op);
     setMsg(null);
     try {
-      const out = await runOp(id, op, { reclassify, includeChrome: chrome });
+      const out = await runOp(id, op, { reclassify, includeChrome: chrome, pkg: op === "generate" ? await packageParams() : undefined });
       if (!alive.current) return;
       if (out.result) { onResult(id, out.result); setSelected(null); }
       setMsg({ kind: "ok", text: out.ws });
@@ -148,8 +176,11 @@ export function Workspace({ design, result, onResult, onBack, onViewJson }: Prop
           <span>Re-classify (ignore the cached classifier result)</span></label>
         <label><input type="checkbox" checked={chrome} disabled={busy !== null} onChange={e => setChrome(e.target.checked)} />
           <span>Include page chrome (sidebar)</span></label>
-        <span className="later">Package details: later phase</span>
+        <button className="btn btn-sm btn-ghost later" aria-expanded={pkgOpen} aria-controls="pkg-fields" onClick={() => setPkgOpen(o => !o)}>
+          <span className="caret" aria-hidden="true">{pkgOpen ? "−" : "+"}</span>Package details (optional)
+        </button>
       </div>
+      {pkgOpen && <PackageDetails value={pkg} entry={plan.entries[id]} locked={busy !== null} onChange={patch => setPkg(p => ({ ...p, ...patch }))} />}
 
       <div role="status" aria-live="polite">
         {message && (
@@ -175,6 +206,8 @@ export function Workspace({ design, result, onResult, onBack, onViewJson }: Prop
           <button className="btn btn-sm" disabled={!res} onClick={() => saveFile(pretty(res!.page), `${slug(design.name ?? "page")}.page.json`)}>Download page.json</button>
         </div>
       </div>
+      {res?.target_path && <p className="target-path">Target path <code>{res.target_path}</code></p>}
+
       <div className="panels" ref={panelsRef}>
         <SourcePanel res={res} selected={selected} onSelect={t => select(t)} />
         <GeneratedPanel res={res} busy={busy === "generate"} selected={selected} onSelect={t => select(t)} />

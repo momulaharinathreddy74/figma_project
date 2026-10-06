@@ -46,7 +46,11 @@ export function pageItems(current: number, pages: number): PageItem[] {
 }
 
 export function saveFile(text: string, filename: string, type = "application/json") {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+  saveBlob(new Blob([text], { type }), filename);
+}
+
+export function saveBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
@@ -69,3 +73,8 @@ export async function copyText(text: string): Promise<void> {
 }
 
 export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "page";
+
+// "A, B, C and 2 more" for messages that name designs.
+export function nameList(names: string[], shown = 3): string {
+  return names.slice(0, shown).join(", ") + (names.length > shown ? ` and ${names.length - shown} more` : "");
+}

@@ -540,3 +540,25 @@ def test_built_front_end_is_served_at_app_only_when_the_folder_exists(tmp_path):
 def test_old_dashboard_is_still_served_at_the_root(client):
     r = client.get("/")
     assert r.status_code == 200 and "Backend Manager" in r.text
+
+
+# ---------------------------------------------------------------------------
+# The front end's "Insert sample JSON" design
+# ---------------------------------------------------------------------------
+
+def test_front_end_sample_design_is_shaped_like_the_plugin_export_and_normalizes(client):
+    path = os.path.join(HERE, "..", "frontend", "src", "sampleDesign.json")
+    with open(path, encoding="utf-8") as f:
+        sample = json.load(f)
+    for key in ("id", "name", "type", "absoluteBoundingBox", "fills", "children"):
+        assert key in sample, key                                         # what the real export carries
+    client.db.rows.append({**client.row, "id": "sample-design", "name": "Sample dashboard", "design_json": sample})
+    r = client.post("/designs/sample-design/normalize")
+    assert r.status_code == 200, r.text
+    tree = r.json()["normalized_design"]
+
+    def count(node):
+        return 1 + sum(count(c) for c in node.get("children", []))
+    assert count(tree) >= 8 and tree["children"]                          # the frame and the cards under it survive
+    cards = [c for c in tree["children"] if c.get("name", "").startswith("KPI")]
+    assert len(cards) == 3

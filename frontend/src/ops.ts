@@ -1,6 +1,6 @@
 // Normalize, Classify and Generate against the real endpoints, with the words each screen shows (all numbers are
 // read from the responses; timings are measured here).
-import { api } from "./api";
+import { api, type PackageParams } from "./api";
 import { classifierWords, countNodes, plural } from "./format";
 import type { GenResult } from "./types";
 
@@ -16,7 +16,9 @@ export interface OpOutcome {
   result?: GenResult; // generate only
 }
 
-export async function runOp(id: string, op: OpName, o: { reclassify: boolean; includeChrome: boolean }): Promise<OpOutcome> {
+export async function runOp(
+  id: string, op: OpName, o: { reclassify: boolean; includeChrome: boolean; pkg?: PackageParams },
+): Promise<OpOutcome> {
   if (op === "normalize") {
     const { data, ms } = await api.normalize(id);
     const nodes = plural(countNodes(data.normalized_design), "node", "nodes");

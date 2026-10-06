@@ -23,6 +23,37 @@ export interface Health {
   message: string;
 }
 
+// GET /health?deep=true
+export interface DeepHealth {
+  status: "ok" | "error";
+  supabase: "ok" | "error";
+  jev_key: boolean;
+  classifier_version: string;
+}
+
+export interface SaveResponse {
+  success: boolean;
+  data: DesignRow[]; // the stored row(s), as Supabase returns them
+}
+
+// POST /package/plan: where one design of a batch would go.
+export interface PlanEntry {
+  design_id: string;
+  name: string | null;
+  slide_id: string;
+  subject_area: string;
+  topic: string;
+  slide_name: string;
+  path: string;
+  errors: string[];
+  duplicates: string[];
+}
+
+export interface PlanResponse {
+  entries: PlanEntry[];
+  shared_errors: string[];
+}
+
 export interface NormalizeResponse {
   success: boolean;
   design_id: string;

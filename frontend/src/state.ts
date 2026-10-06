@@ -14,11 +14,12 @@ export interface ViewState {
   page: number; // 0-based
   pageSize: number;
   selected: Set<string>;
+  anchor: string | null; // where a shift-click range starts
 }
 
 export interface RowOp {
   op: OpName;
-  status: "running" | "success" | "attn" | "error";
+  status: "queued" | "running" | "success" | "attn" | "error";
   text: string;
 }
 

@@ -1,5 +1,5 @@
 import type {
-  ClassifyResponse, DesignList, GenerateResponse, Health, NormalizeResponse, SavedDesign,
+  ClassifyResponse, DeepHealth, DesignList, GenerateResponse, NormalizeResponse, PlanResponse, SaveResponse, SavedDesign,
 } from "./types";
 
 export class ApiError extends Error {
@@ -8,6 +8,15 @@ export class ApiError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+// What a generate request can carry to package the page for the Vista static API.
+export interface PackageParams {
+  slide_id?: string;
+  title?: string;
+  subject_area?: string;
+  topic?: string;
+  slide_name?: string;
 }
 
 // FastAPI answers {detail: "text"} for our errors and {detail: [{msg, ...}]} for body validation.
@@ -43,16 +52,59 @@ async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 0): Pro
 }
 
 const enc = encodeURIComponent;
+const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+// What POST /package/plan and /package/zip are sent: one entry per design (see README, "Several designs at once").
+export interface PackageEntryBody {
+  design_id: string;
+  name?: string | null;
+  slide_id?: string;
+  subject_area?: string;
+  topic?: string;
+  slide_name?: string;
+  error?: string | null; // zip only: this design failed to generate, so it is only listed in summary.json
+}
+export interface PackageBody {
+  entries: PackageEntryBody[];
+  shared: { subject_area: string; topic: string };
+  include_chrome?: boolean;
+}
 
 export const api = {
-  health: () => call<Health>("/health", {}, 5000),
+  health: () => call<{ status: string; message: string }>("/health", {}, 5000),
+  healthDeep: () => call<DeepHealth>("/health?deep=true", {}, 8000),
   listDesigns: () => call<DesignList>("/designs?limit=500&offset=0"),
   getDesign: (id: string) => call<SavedDesign>(`/designs/${enc(id)}`),
+  saveDesign: (body: { name: string; figma_node_id: string; design_json: unknown }) => call<SaveResponse>("/designs", json(body)),
   normalize: (id: string) => call<NormalizeResponse>(`/designs/${enc(id)}/normalize`, { method: "POST" }),
   classify: (id: string, reclassify: boolean) =>
     call<ClassifyResponse>(`/designs/${enc(id)}/classify${reclassify ? "?reclassify=true" : ""}`, { method: "POST" }),
-  generate: (id: string, o: { reclassify: boolean; includeChrome: boolean }) => {
-    const q = [o.reclassify && "reclassify=true", o.includeChrome && "include_chrome=true"].filter(Boolean).join("&");
-    return call<GenerateResponse>(`/designs/${enc(id)}/generate${q ? "?" + q : ""}`, { method: "POST" });
+  generate: (id: string, o: { reclassify: boolean; includeChrome: boolean; pkg?: PackageParams }) => {
+    const q = new URLSearchParams();
+    if (o.reclassify) q.set("reclassify", "true");
+    if (o.includeChrome) q.set("include_chrome", "true");
+    for (const [k, v] of Object.entries(o.pkg ?? {})) if (v) q.set(k, v);
+    const query = q.toString();
+    return call<GenerateResponse>(`/designs/${enc(id)}/generate${query ? "?" + query : ""}`, { method: "POST" });
+  },
+  packagePlan: (body: PackageBody) => call<PlanResponse>("/package/plan", json(body)),
+
+  // The zip is built by the backend (company layout + summary.json); this only downloads it.
+  async packageZip(body: PackageBody): Promise<{ blob: Blob; filename: string; ms: number }> {
+    const t0 = performance.now();
+    let res: Response;
+    try {
+      res = await fetch("/package/zip", json(body));
+    } catch {
+      throw new ApiError("Couldn't reach the server. Check that the backend is running.", 0);
+    }
+    if (!res.ok) {
+      let parsed: unknown = null;
+      try { parsed = await res.json(); } catch { /* not JSON */ }
+      throw new ApiError(detailText(parsed, `${res.status} ${res.statusText}`), res.status);
+    }
+    const name = /filename="?([^";]+)"?/.exec(res.headers.get("content-disposition") ?? "")?.[1];
+    return { blob: await res.blob(), filename: name ?? "vista-pages.zip", ms: Math.round(performance.now() - t0) };
   },
 };
+

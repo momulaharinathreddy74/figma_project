@@ -283,18 +283,25 @@ The anon insert/select policies above are for the proof of concept only; restric
 
 ### 4. Front end (`frontend/`)
 
-A React + TypeScript app built with Vite, replacing the Backend Manager page step by step. Phase 1 has the app shell (tabs and the connection dot from `GET /health`), the **Designs** tab (list with total, search, pagination, per-row Open / Normalize / Classify / Generate / View JSON) and the design workspace (source panel and the 12 × 12 generated panel from the real `generate` response, review report, raw JSON, saved JSON drawer). **Add design** and **Score all** are marked placeholders; bulk actions, the zip download and package details are not built yet. Everything is bundled: the fonts (Poppins, Geist Mono) come from `@fontsource` packages and nothing is loaded from a CDN at runtime. Design tokens (colours, spacing, type sizes) are CSS variables in `frontend/src/tokens.css`.
+A React + TypeScript app built with Vite, replacing the Backend Manager page step by step. Everything is bundled: the fonts (Poppins, Geist Mono) come from `@fontsource` packages and nothing is loaded from a CDN at runtime. Design tokens (colours, spacing, type sizes) are CSS variables in `frontend/src/tokens.css`. Tabs:
+
+- **Designs:** the list with the `total`, search, pagination and per-row Open / Normalize / Classify / Generate / View JSON. Tick rows (click, shift-click for a range, Ctrl+A for the page) and a **bulk bar** appears: Normalize, Classify, Generate and Download zip run on the ticked designs one at a time, with progress (`3 of 5 done · 1 failed`), Stop, Clear and a per-row Retry; a failure marks that design and the run carries on. Above the list are the shared **Subject area** and **Topic** (remembered in `localStorage`); each ticked row shows its slide name and slide id, an "edit path" link for an own subject area and topic, and the resulting path. These come from `POST /package/plan` (debounced), which also gives the duplicate-path and duplicate-slide-id warnings. **Download zip** generates what is not generated yet, then downloads the zip built by `POST /package/zip` (company layout plus `summary.json`; the browser builds nothing). A refused zip (422, for a clash or an invalid value) is shown in the bar; designs that failed are listed in `summary.json`.
+- **Design workspace** (Open): the source panel and the 12 × 12 generated panel from the real `generate` response, review report, raw JSON, the saved JSON drawer, and **Package details** (slide id, title, subject area, topic, slide name), which go out as the generate query parameters; the `target_path` of the response is shown.
+- **Add design:** paste a plugin export and save it with `POST /designs`. The checks run in the browser first (name, node id such as `1234:5678`, `1234-5678` or an instance id like `I1:2;3:4`, JSON syntax and a `children` list); **Insert sample JSON** fills the form with `frontend/src/sampleDesign.json`, a small synthetic design shaped like the plugin export (a backend test checks that it normalizes).
+- **Score all:** generates every design of the list one at a time (score only: the same `generate` call, nothing changes in the generator) and fills a table of widgets, tiles, items needing attention, info items, validation errors and time, with a Total row and the elapsed time. Stop ends it; a failure stops it and offers "Retry from this design".
+- **Status:** `GET /health?deep=true` (the service answers, Supabase, whether the classifier key is set, the classifier version) with a link to `/docs`; the dot in the top bar uses the same check.
 
 ```bash
 cd frontend
 npm install
 npm run dev      # http://localhost:5173/app/ ; API calls are forwarded to http://127.0.0.1:8000 (see vite.config.ts)
 npm run build    # type-checks, then builds to frontend/dist
+npm test         # unit tests (Vitest) for the pure logic, no browser
 ```
 
 Start the backend (`uvicorn main:app --reload` in `backend/`) for the dev server to have something to talk to. After `npm run build`, FastAPI serves the built files at `http://127.0.0.1:8000/app/` (the folder is looked for when the backend starts, so restart uvicorn if you built after starting it); the old dashboard stays at `http://127.0.0.1:8000/`. If `npm run build` in Git Bash on Windows reports that `"node"` is not recognized, run it from PowerShell or cmd instead.
 
-The list asks for up to 500 designs (`GET /designs?limit=500`) and shows the `total`; search and pagination run in the browser over those. Tile placement is never computed in the front end: every tile sits where `layout[]` says. The front end has no automated tests yet; the backend suite covers the `/app` mount.
+The list asks for up to 500 designs (`GET /designs?limit=500`) and shows the `total`; search and pagination run in the browser over those. Tile placement is never computed in the front end: every tile sits where `layout[]` says. The unit tests (`npm test`, Vitest, in `frontend/src/*.test.ts`) cover the pure logic only: search filtering and pagination, the selection rules (click, shift-click range, select the page), the node-id and JSON checks of Add design, and the report grouping, including kinds the report does not know. There are no component or browser tests in the repo; the screens were checked by hand and with throw-away Playwright scripts against a fake backend. The backend suite covers the `/app` mount and the sample design.
 
 ---
 
@@ -370,7 +377,7 @@ python -m pytest
 
 - `test_generator.py` — generator rules (grid, widgets, charts, backgrounds, contrast, parts) on synthetic trees.
 - `test_api.py` — `POST /designs/{id}/generate`, the list/classify endpoints (including the list `total`), `GET /health?deep=true` (no classifier call, no key leaked, a hanging Supabase cut off) and `POST /package/plan` / `/package/zip` (layout, summary, failures that carry on, refused clashes), using FastAPI's `TestClient`, a fake Supabase client, a stubbed classifier and `fixtures/`; no network.
-- `test_api.py` also covers serving `frontend/dist` at `/app` (only when the folder exists) and the old dashboard still answering at `/`.
+- `test_api.py` also covers serving `frontend/dist` at `/app` (only when the folder exists) the old dashboard still answering at `/`, and that the front end's sample design (`frontend/src/sampleDesign.json`) is shaped like the plugin export and normalizes.
 - `test_package.py` — packaging several designs: kebab-case defaults, path building (own value over shared value over the design name), unique default slide ids, duplicate path / slide id detection, shared-value validation, `summary.json` rows and the zip contents.
 - `test_compare.py` — the `generator.compare` regression tool on the synthetic design.
 - `test_regroup.py` — the flat-frame regroup on synthetic frames: nested cards, a well-grouped frame that stays byte-identical, the gate numbers, the report entry and flag, and the cache key.
