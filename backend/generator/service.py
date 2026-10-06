@@ -249,6 +249,11 @@ def regroup_report(rg, classify_result):
             "synthetic_components": len(comps), "synthetic_ids": sorted(ids)}
 
 
+def default_slide_id(design_id):
+    """The slide id used when none is given: G + the last 4 letters/digits of the design id."""
+    return "G" + re.sub(r"[^0-9A-Za-z]", "", str(design_id or "")).upper()[-4:].rjust(4, "0")
+
+
 def generate(raw_document, classify_result, design_id=None, name=None, include_chrome=False, slide_id=None, title=None):
     """-> {"page", "report", "layout", "source", "flags", "unplaced"} for one design.
 
@@ -257,7 +262,7 @@ def generate(raw_document, classify_result, design_id=None, name=None, include_c
     """
     raw_document, rg = regroup.prepare(raw_document)
     # an explicit slide id (exactly 5 characters) becomes contentId/slideId and the staticData labels follow it
-    slide_id = slide_id or "G" + re.sub(r"[^0-9A-Za-z]", "", str(design_id or "")).upper()[-4:].rjust(4, "0")
+    slide_id = slide_id or default_slide_id(design_id)
     page, report, trace = build_page_traced(classify_result, raw_document, slide_id=slide_id, title=name,
                                             include_chrome=include_chrome)
     if title:

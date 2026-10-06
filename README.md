@@ -43,6 +43,7 @@ figma2code/
 │   │   ├── mapping.py          classifier label → widget family
 │   │   ├── validate_page.py    Vista guide rules + flow-order tile placement
 │   │   ├── service.py          page + layout + source boxes for the API/UI
+│   │   ├── package.py          page.json at the Vista path; target defaults, duplicate check and zip for several designs
 │   │   └── run_samples.py      batch run over saved designs (offline report)
 │   ├── fixtures/             small synthetic designs used by the tests
 │   ├── test_*.py             pytest suites (normalizer, classifier, generator, API)
@@ -193,6 +194,8 @@ Known limits:
 | `POST` | `/designs/{id}/normalize` | Normalize node tree |
 | `POST` | `/designs/{id}/classify?reclassify=` | Classify components. Uses the cached classifier result when valid (see below); `reclassify=true` forces a fresh Jev call and overwrites the cache. |
 | `POST` | `/designs/{id}/generate?reclassify=&include_chrome=` | Normalize → classify → generate. Returns `{page, report, layout, source, flags, unplaced, classifier}`: the `page.json`, the review report, one layout entry per tile (cell position, widget type, title, source node ids, flagged), the classified boxes with the frame size, the flags split into `attention` and `info`, the parts that were not placed, and where the classifier result came from (`cached`, `fresh` or `fresh (cache outdated)`). By default components labelled `sidebar_nav` (and anything nested in them) are left out of the tiles so the grid reflows to the content, and listed as info ("page chrome excluded: sidebar_nav"); `include_chrome=true` keeps them. Responds `422` with a message when the classifier returns no components or the generator produces 0 widgets; such results are not cached. |
+| `POST` | `/package/plan` | Body `{entries: [{design_id, name, slide_id?, subject_area?, topic?, slide_name?}]}`. Resolves where each design of a batch goes (see "Several designs at once"): typed values are kept, missing ones are filled in. Returns each entry's `path`, `errors` (invalid values) and `duplicates` (same path or slide id as another design). No database, no classifier. |
+| `POST` | `/package/zip` | Body `{entries: [{design_id, slide_id, subject_area, topic, slide_name, error?}], include_chrome?}`. Returns one zip (`vista-pages.zip`): `src/data/page/dashboard/{subject_area}/{topic}/{slide_name}/page.json` per design and `summary.json` next to `src/`. See "Several designs at once". |
 
 **Classifier cache.** Classifier results are stored per design in `backend/.cache/classify/{id}.json` (git-ignored). An entry is used only if the design id, a hash of the design JSON and `CLASSIFIER_VERSION` (a constant in `classifier.py`; bump it whenever the splitter, normalizer or Jev prompt/model changes) all match; otherwise Jev is called again. Delete the folder, or pass `?reclassify=true` (the dashboard's Re-classify checkbox), to refresh. A cached result needs no `JEV_API_KEY`.
 
@@ -277,7 +280,7 @@ The anon insert/select policies above are for the proof of concept only; restric
 
 ### From the dashboard
 
-Open `http://127.0.0.1:8000`. **Generate** (next to the Design ID field and on each saved-design row; tick **Re-classify** to bypass the classifier cache, **Include page chrome** to keep the sidebar) calls `POST /designs/{id}/generate` and shows the source boxes beside the generated 12 × 12 tiles. Hovering or clicking a box or tile highlights its counterpart; clicking a tile shows its widget JSON and review reasons. The summary line shows the classifier source (cached / fresh). Flags are split into **Needs attention** (rejected legends, bad categories, validation errors, invisible text (contrast ratio below 1.5), label/geometry overrides, low label confidence, unverified templates, a widget that fell back to a text widget) and **Info** (low-contrast text with a ratio of 1.5 to 3, digit-roll numbers joined or moved); only attention items count in the "!" marker, the summary and the table. Unplaced parts are listed with name, size and position. There are also Copy / Download `page.json` and a collapsed raw JSON view. **Generate all** loops over the saved designs one at a time, using the classifier cache, and fills a score table; it is for scoring only, not for tuning the generator.
+Open `http://127.0.0.1:8000`. **Generate** (next to the Design ID field and on each saved-design row; tick **Re-classify** to bypass the classifier cache, **Include page chrome** to keep the sidebar) calls `POST /designs/{id}/generate` and shows the source boxes beside the generated 12 × 12 tiles. Hovering or clicking a box or tile highlights its counterpart; clicking a tile shows its widget JSON and review reasons. The summary line shows the classifier source (cached / fresh). Flags are split into **Needs attention** (rejected legends, bad categories, validation errors, invisible text (contrast ratio below 1.5), label/geometry overrides, low label confidence, unverified templates, a widget that fell back to a text widget) and **Info** (low-contrast text with a ratio of 1.5 to 3, digit-roll numbers joined or moved); only attention items count in the "!" marker, the summary and the table. Unplaced parts are listed with name, size and position. There are also Copy / Download `page.json` and a collapsed raw JSON view. In the design list each design has a checkbox, with **Select all**, **Clear selection**, **Generate selected** and **Download zip** above the list (see "Several designs at once"); the result line of a design shows its widgets, tiles, attention and info items, validation errors and time, and clicking it previews that page. The results are for scoring only, not for tuning the generator.
 
 ### From the command line (offline report)
 
@@ -310,7 +313,25 @@ python -m generator.package 36 --slide-id EC001 --subject-area sales --topic eco
 # -> samples/out/vista-static-api/src/data/page/dashboard/sales/ecommerce/revenue-summary/page.json
 ```
 
-`--slide-id` must be exactly 5 characters and becomes `contentId` and `slideId` (the `staticData` labels follow it); `--slide-name` must be kebab-case; `--subject-area` and `--topic` must be lowercase. `--out` changes the output folder (default `backend/samples/out/vista-static-api`, git-ignored) and `--include-chrome` keeps the sidebar. The same values work as query parameters on `POST /designs/{id}/generate` (`slide_id`, `title`, `subject_area`, `topic`, `slide_name`; invalid values answer `422`, and with all three path parts the response includes `target_path`); the dashboard has matching optional inputs that show the target path. The API does not write files.
+`--slide-id` must be exactly 5 characters and becomes `contentId` and `slideId` (the `staticData` labels follow it); `--slide-name` must be kebab-case; `--subject-area` and `--topic` must be lowercase. `--out` changes the output folder (default `backend/samples/out/vista-static-api`, git-ignored) and `--include-chrome` keeps the sidebar. The same values work as query parameters on `POST /designs/{id}/generate` (`slide_id`, `title`, `subject_area`, `topic`, `slide_name`; invalid values answer `422`, and with all three path parts the response includes `target_path`); the dashboard has matching optional inputs that show the target path. The API does not write files. The single-design **Download page.json** button is unchanged.
+
+#### Several designs at once (dashboard)
+
+Tick designs in the list (or **Select all**). Each ticked design shows four inputs (slide id, subject area, topic, slide name), its target path and, after generating, its result line. An empty input uses the default:
+
+- **Slide id:** `G` + the last four letters/digits of the design id, as for a single generate. If two designs would get the same id the later one is changed just enough to differ (`G1111`, `G1112`, ...), so the zip never repeats a slide id by default; this depends on the order in the list, so it can change when the selection changes. A typed id is never changed.
+- **Subject area, topic and slide name:** the design name, kebab-cased (accents dropped; `design-<start of the id>` when the name has no letters or digits). All three get the same default, so you will normally type at least the subject area and the topic.
+
+The same validation as the command line applies (5-character slide id, kebab-case slide name, lowercase subject area and topic). Two designs that would end up at the same path, or with the same slide id (case-insensitive), are flagged beside both designs as you type; the zip is refused (`422`, nothing built) until that is fixed, because the second file would overwrite the first.
+
+**Generate selected** runs the ticked designs one at a time with their values (cached classifier result when valid, otherwise Jev; the Re-classify checkbox is ignored here; Include page chrome is used) and shows `3 of 5 done`. A design that fails, for example with `422` for an empty classification, gets its error beside it and the others carry on; **Stop** ends the run after the current design. **Download zip** sends the ticked designs that have been generated (failures with their error text) to `POST /package/zip`. The server regenerates each page from the cached classifier result with the values shown, so the zip matches the list and no page data goes back and forth; designs not generated yet are left out. The zip holds one `src/data/page/dashboard/{subject_area}/{topic}/{slide_name}/page.json` per design that generated and a top-level `summary.json` outside `src/`:
+
+```json
+{"designs": [{"design_id": "...", "title": "...", "path": "src/data/page/dashboard/.../page.json",
+              "widgets": 7, "attention_items": 2, "info_items": 1, "error": null}]}
+```
+
+There is one row per design, in list order; a failed design has `path`, `title` and the counts as `null` and its `error`. `attention_items` and `info_items` are the counts of the Needs attention and Info lists (not tiles). Nothing else from the design goes into the summary.
 
 `python -m generator.sample_check` compares the generator with the company's sample page and needs the
 `handoff/company/` folder; without it the three sample tests are skipped.
@@ -325,7 +346,8 @@ python -m pytest
 ```
 
 - `test_generator.py` — generator rules (grid, widgets, charts, backgrounds, contrast, parts) on synthetic trees.
-- `test_api.py` — `POST /designs/{id}/generate` and the list/classify endpoints, using FastAPI's `TestClient`, a fake Supabase client, a stubbed classifier and `fixtures/`; no network.
+- `test_api.py` — `POST /designs/{id}/generate`, the list/classify endpoints and `POST /package/plan` / `/package/zip` (layout, summary, failures that carry on, refused clashes), using FastAPI's `TestClient`, a fake Supabase client, a stubbed classifier and `fixtures/`; no network.
+- `test_package.py` — packaging several designs: kebab-case defaults, path building, unique default slide ids, duplicate path / slide id detection, `summary.json` rows and the zip contents.
 - `test_compare.py` — the `generator.compare` regression tool on the synthetic design.
 - `test_regroup.py` — the flat-frame regroup on synthetic frames: nested cards, a well-grouped frame that stays byte-identical, the gate numbers, the report entry and flag, and the cache key.
 - `test_text_attach.py` — chart tiles keep every unconsumed text line, loose text attaches by containment then recorded parent then nearest (order-independent), skipped titles are read, the page title rule, and the info-level flat-frame flag.

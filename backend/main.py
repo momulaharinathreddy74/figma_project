@@ -3,14 +3,15 @@ from typing import Optional
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse, FileResponse
+from fastapi.responses import HTMLResponse, FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from supabase import create_client, Client
 from normalizer import normalize_figma_document
 import regroup
 import classify_cache
-from generator.package import relative_target, validate_target
+from generator.package import (build_zip, plan_entries, plan_problems, relative_target, summary_row,
+                               validate_target)
 from classifier import CLASSIFIER_VERSION, classify_design as split_and_classify
 from generator.service import generate as generate_page
 
@@ -312,6 +313,26 @@ def classify_design(design_id: str, reclassify: bool = False):
 # Generate Vista page.json (normalize -> classify -> generator)
 # -------------------------
 
+def _generate_one(design_id, row, reclassify=False, include_chrome=False, slide_id=None, title=None):
+    """classify (cached when valid) -> generate for one saved design row; 422 when there is nothing to
+    generate (such results are not cached).  Returns generate()'s result plus "classifier"."""
+    raw_json = row["design_json"]
+    result, status, token = _classify_cached(design_id, raw_json, reclassify)
+    if not result["widgets"]:
+        raise HTTPException(status_code=422, detail=(
+            "The classifier returned no components for this design (a flat or ungrouped frame?), "
+            "so there is nothing to generate. Not cached."))
+    out = generate_page(raw_json, result, design_id=design_id, name=row.get("name"),
+                        include_chrome=include_chrome, slide_id=slide_id, title=title)
+    if not out["page"]["widgets"]:
+        raise HTTPException(status_code=422, detail=(
+            f"The generator produced 0 widgets from {len(result['widgets'])} classified component(s) "
+            "(all were skipped as empty or could not be placed). Not cached."))
+    _remember(token, result)
+    out["classifier"] = status
+    return out
+
+
 @app.post("/designs/{design_id}/generate")
 def generate_design(design_id: str, reclassify: bool = False, include_chrome: bool = False,
                     slide_id: Optional[str] = None, title: Optional[str] = None, subject_area: Optional[str] = None,
@@ -329,21 +350,7 @@ def generate_design(design_id: str, reclassify: bool = False, include_chrome: bo
         problems = validate_target(slide_id, subject_area, topic, slide_name)
         if problems:
             raise HTTPException(status_code=422, detail="; ".join(problems))
-        row = _fetch_design_row(design_id)
-        raw_json = row["design_json"]
-        result, status, token = _classify_cached(design_id, raw_json, reclassify)
-        if not result["widgets"]:
-            raise HTTPException(status_code=422, detail=(
-                "The classifier returned no components for this design (a flat or ungrouped frame?), "
-                "so there is nothing to generate. Not cached."))
-        out = generate_page(raw_json, result, design_id=design_id, name=row.get("name"),
-                            include_chrome=include_chrome, slide_id=slide_id, title=title)
-        if not out["page"]["widgets"]:
-            raise HTTPException(status_code=422, detail=(
-                f"The generator produced 0 widgets from {len(result['widgets'])} classified component(s) "
-                "(all were skipped as empty or could not be placed). Not cached."))
-        _remember(token, result)
-        out["classifier"] = status
+        out = _generate_one(design_id, _fetch_design_row(design_id), reclassify, include_chrome, slide_id, title)
         if subject_area and topic and slide_name:       # where `python -m generator.package` would write it
             out["target_path"] = relative_target(subject_area, topic, slide_name)
         return out
@@ -353,3 +360,74 @@ def generate_design(design_id: str, reclassify: bool = False, include_chrome: bo
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# -------------------------
+# Several designs: targets and one zip (company layout + summary.json)
+# -------------------------
+
+class PackageEntry(BaseModel):
+    design_id: str
+    name: Optional[str] = None
+    slide_id: Optional[str] = None
+    subject_area: Optional[str] = None
+    topic: Optional[str] = None
+    slide_name: Optional[str] = None
+    error: Optional[str] = None             # zip only: the design failed to generate; it is listed in summary.json only
+
+
+class PackageRequest(BaseModel):
+    entries: list[PackageEntry]
+    include_chrome: bool = False
+
+
+@app.post("/package/plan")
+def package_plan(req: PackageRequest):
+    """Where each design of the batch would go, in order: typed values are kept, missing ones are filled in
+    (slide id from the design id, made unique; subject area, topic and slide name from the design name,
+    kebab-cased).  Each entry carries its path, `errors` (invalid values) and `duplicates` (same path or slide id as
+    another design).  Touches neither the database nor the classifier."""
+    return {"entries": plan_entries([e.model_dump() for e in req.entries])}
+
+
+@app.post("/package/zip")
+def package_zip(req: PackageRequest):
+    """One zip with src/data/page/dashboard/{subject_area}/{topic}/{slide_name}/page.json per design and a
+    summary.json next to src/ (design id, title, path, widget count, attention and info items, error; one row per
+    entry).  Pages are regenerated from the cached classifier result with the entries' values, so the zip matches
+    what is sent.  An entry with `error` is only listed in the summary; a design that cannot be loaded or generated
+    here is listed with its error and left out.  422 (nothing built) when no entry can be packaged or when two
+    designs share a path or slide id or a value is invalid."""
+    entries = [e.model_dump() for e in req.entries]
+    todo = [e for e in entries if not e["error"]]
+    if not todo:
+        raise HTTPException(status_code=422, detail="No successfully generated designs to package.")
+    rows, errors = {}, {}
+    for e in todo:
+        try:
+            rows[e["design_id"]] = _fetch_design_row(e["design_id"])
+        except HTTPException as ex:
+            errors[e["design_id"]] = ex.detail
+    planned = plan_entries([{**e, "name": rows[e["design_id"]].get("name")} for e in todo if e["design_id"] in rows])
+    problems = plan_problems(planned)
+    if problems:
+        raise HTTPException(status_code=422, detail="; ".join(problems))
+    pages, summary = [], []
+    for e in entries:
+        if e["error"] or e["design_id"] in errors:
+            summary.append(summary_row(e["design_id"], error=e["error"] or errors[e["design_id"]]))
+    for p in planned:
+        try:
+            out = _generate_one(p["design_id"], rows[p["design_id"]], False, req.include_chrome, p["slide_id"], None)
+        except Exception as ex:                          # HTTPException (422) or a bug: record it, carry on
+            summary.append(summary_row(p["design_id"], error=str(getattr(ex, "detail", ex))))
+            continue
+        pages.append((p["path"], out["page"]))
+        summary.append(summary_row(p["design_id"], out, p["path"]))
+    if not pages:
+        raise HTTPException(status_code=422, detail="No design could be generated: " + "; ".join(
+            f"{r['design_id'][:8]}: {r['error']}" for r in summary))
+    order = {e["design_id"]: i for i, e in enumerate(entries)}
+    summary.sort(key=lambda r: order[r["design_id"]])
+    return Response(content=build_zip(pages, summary), media_type="application/zip",
+                    headers={"Content-Disposition": 'attachment; filename="vista-pages.zip"'})

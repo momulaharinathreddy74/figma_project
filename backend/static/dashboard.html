@@ -111,9 +111,10 @@
     .pill-other { background: #f1f5f9; color: #475569; }
 
     /* Generator preview: plain skeleton, one muted accent (--flag) for flagged items only */
-    #gen-card, #genall-card { --flag: #a65d00; font-family: system-ui, sans-serif; color: #000; background: #fff;
+    #gen-card, #designs-table-container { --flag: #a65d00; }
+    #gen-card { font-family: system-ui, sans-serif; color: #000; background: #fff;
       border: 1px solid #000; border-radius: 0; box-shadow: none; }
-    #gen-card h2, #genall-card h2, #gen-card h3 { color: #000; font-size: 15px; margin: 14px 0 6px; }
+    #gen-card h2, #gen-card h3 { color: #000; font-size: 15px; margin: 14px 0 6px; }
     .gbtn { background: #fff; color: #000; border: 1px solid #000; border-radius: 0; font-weight: 400; padding: 4px 10px; }
     .gbtn:hover { background: #eee; }
     .gen-summary { font-size: 13px; margin: 6px 0 10px; }
@@ -139,14 +140,14 @@
     .g-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .8; }
     .gen-flags ul { margin: 2px 0 8px; padding-left: 18px; font-size: 12px; }
     .gen-flags li.flag { color: var(--flag); }
-    #gen-card pre, #gen-card code, #genall-card code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+    #gen-card pre, #gen-card code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
     #gen-card pre { background: #fff; color: #000; border: 1px solid #000; border-radius: 0; padding: 8px;
       max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 4px 0; }
-    #genall-card table { font-size: 12px; margin-top: 8px; }
-    #genall-card th { background: #fff; color: #000; border-bottom: 1px solid #000; }
-    #genall-card tr.row { cursor: pointer; }
-    #genall-card tr.row:hover { background: #eee; }
-    #genall-card td.err { color: var(--flag); }
+    .pk-cell { font-size: 12px; }
+    .pk-in { width: 110px; display: inline; margin: 0 4px 4px 0; }
+    .pk-target { font-family: ui-monospace, Consolas, monospace; color: #444; }
+    .pk-warn, .pk-err { color: var(--flag); }
+    .pk-status:not(:empty) { cursor: pointer; }
     .gen-note { font-size: 12px; color: #444; margin: 4px 0 8px; }
     @media (max-width: 760px) { .gen-panels { flex-direction: column; } .gen-panel { width: 100%; } }
   </style>
@@ -175,8 +176,19 @@
     <p style="font-size:13px;color:#64748b;">Fetch all designs saved in Supabase.</p>
     <button onclick="fetchAllDesigns()">Fetch All Designs</button>
     <div id="designs-table-container" style="display:none;margin-top:15px;">
+      <button class="gbtn" onclick="selectAllDesigns(true)">Select all</button>
+      <button class="gbtn" onclick="selectAllDesigns(false)">Clear selection</button>
+      <button class="gbtn" id="batch-start" onclick="generateSelected()">Generate selected</button>
+      <button class="gbtn" id="batch-stop" onclick="batchStop = true" disabled>Stop</button>
+      <button class="gbtn" id="batch-zip" onclick="downloadZip()" disabled>Download zip</button>
+      <span id="batch-progress" style="font-size:12px;margin-left:8px;"></span>
+      <div class="gen-note">Tick designs and set where each goes (empty fields use the default: slide id from the design id,
+        the other three from the design name). Generate selected runs them one at a time (cached classifier result when
+        valid, otherwise Jev; Re-classify is ignored here) and a failure only marks that design. Download zip packages the
+        designs that generated as src/data/page/dashboard/{subject area}/{topic}/{slide name}/page.json, plus summary.json.
+        Click a result line to preview that page.</div>
       <table>
-        <thead><tr><th>Name</th><th>Node ID</th><th>Design ID</th><th>Actions</th></tr></thead>
+        <thead><tr><th></th><th>Name</th><th>Node ID</th><th>Design ID</th><th>Actions</th></tr></thead>
         <tbody id="designs-tbody"></tbody>
       </table>
     </div>
@@ -236,22 +248,6 @@
     <div id="gen-details"></div>
     <div class="gen-flags" id="gen-flags"></div>
     <details id="gen-raw"><summary>Raw JSON (page + report)</summary><pre id="gen-raw-pre"></pre></details>
-  </div>
-
-  <!-- Generate all -->
-  <div class="card" id="genall-card">
-    <h2 style="margin-top:0;">Generate all saved designs</h2>
-    <div class="gen-note">Score only: results here are not used to change the generator.
-      Each design is generated one at a time; the cached classifier result is used when valid (the Re-classify
-      checkbox is ignored here), otherwise Jev is called. "Needs attention" counts tiles with an attention item.</div>
-    <button class="gbtn" id="genall-start" onclick="generateAll()">Generate all</button>
-    <button class="gbtn" id="genall-stop" onclick="genAllStop = true" disabled>Stop</button>
-    <span id="genall-progress" style="font-size:12px;margin-left:8px;"></span>
-    <table id="genall-table" hidden>
-      <thead><tr><th>Design id</th><th>Name</th><th>Widgets</th><th>Tiles</th><th>Needs attention</th>
-        <th>Unverified templates</th><th>Validation errors</th><th>ms</th></tr></thead>
-      <tbody id="genall-tbody"></tbody>
-    </table>
   </div>
 
   <!-- 3. Save design -->
@@ -347,15 +343,17 @@
       const container = document.getElementById("designs-table-container");
       const tbody = document.getElementById("designs-tbody");
       tbody.innerHTML = "";
+      pkRows.clear();
       if (!designs.length) {
-        tbody.innerHTML = '<tr><td colspan="4" style="color:#64748b;">No designs found.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" style="color:#64748b;">No designs found.</td></tr>';
         container.style.display = "block";
         return;
       }
       designs.forEach(d => {
-        const id = String(d.id ?? "");
+        const id = String(d.id ?? ""), st = bstate(id);
         const tr = document.createElement("tr");
         tr.innerHTML = `
+          <td><input type="checkbox" data-pick="${esc(id)}"${st.sel ? " checked" : ""}></td>
           <td><strong>${esc(d.name || "Untitled")}</strong></td>
           <td><code>${esc(d.figma_node_id || "-")}</code></td>
           <td><code title="${esc(id)}">${esc(id.substring(0,8))}…</code></td>
@@ -369,8 +367,18 @@
             </div>
           </td>`;
         tbody.appendChild(tr);
+        const pk = document.createElement("tr");           // where this design goes + its result, shown while ticked
+        pk.hidden = !st.sel;
+        pk.innerHTML = `<td></td><td colspan="4" class="pk-cell">` + PK_FIELDS.map(f =>
+          `<input type="text" class="pk-in" data-pk="${f}" data-id="${esc(id)}" value="${esc(st[f])}" ` +
+          `placeholder="${f.replace("_", " ")}"${f === "slide_id" ? ' maxlength="5" style="width:80px"' : ""}>`).join("") +
+          `<div class="pk-target"></div><div class="pk-warn"></div><div class="pk-status"></div></td>`;
+        tbody.appendChild(pk);
+        pkRows.set(id, pk);
+        renderStatus(id);
       });
       container.style.display = "block";
+      renderPlan();
     }
 
     function selectDesign(id) { document.getElementById("input-design-id").value = id; }
@@ -465,13 +473,15 @@
     const genResults = new Map();          // design id -> {id, name, ms, data | error}
     let genCur = null;                     // result currently previewed
     let genSel = null;                     // selected tile id
-    let genAllStop = false, genAllRunning = false;
     const $ = id => document.getElementById(id);
+    const nameOf = id => (designsCache.find(d => String(d.id) === id) || {}).name || "";
 
-    async function runGenerate(id, name, reclassify = false) {
+    // pkg: package values to send (the batch passes its own); without it the optional inputs of section 2 are used
+    async function runGenerate(id, name, reclassify = false, pkg = null) {
       const t0 = performance.now();
-      const pk = [["slide_id", "pk-slide-id"], ["title", "pk-title"], ["subject_area", "pk-subject"], ["topic", "pk-topic"],
-                  ["slide_name", "pk-name"]].map(([k, id]) => $(id).value.trim() && `${k}=${encodeURIComponent($(id).value.trim())}`);
+      const pk = pkg ? Object.entries(pkg).map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+        : [["slide_id", "pk-slide-id"], ["title", "pk-title"], ["subject_area", "pk-subject"], ["topic", "pk-topic"],
+           ["slide_name", "pk-name"]].map(([k, id]) => $(id).value.trim() && `${k}=${encodeURIComponent($(id).value.trim())}`);
       const q = [reclassify && "reclassify=true", $("include-chrome").checked && "include_chrome=true", ...pk].filter(Boolean).join("&");
       try {
         const res = await fetch(`${API_BASE}/designs/${encodeURIComponent(id)}/generate${q ? "?" + q : ""}`,
@@ -489,10 +499,10 @@
     async function generateDesign(idArg) {
       const id = idArg || getSelectedId(); if (!id) return;
       selectDesign(id);
-      const name = (designsCache.find(d => String(d.id) === id) || {}).name || "";
       $("req-info").textContent = `POST /designs/${id}/generate ... (runs the classifier)`;
-      const r = await runGenerate(id, name, $("reclassify").checked);
+      const r = await runGenerate(id, nameOf(id), $("reclassify").checked);
       genResults.set(id, r);
+      renderStatus(id); renderBatchButtons();
       $("req-info").textContent = `POST /designs/${id}/generate — ${r.error ? "ERROR" : "200"} (${r.ms}ms)`;
       showGen(r);
     }
@@ -673,41 +683,125 @@
         : text;
     });
 
-    // ===== Generate all (client-side loop over the saved designs, one request at a time) ==========
-    async function generateAll() {
-      if (genAllRunning) return;
-      if (!designsCache.length) await fetchAllDesigns();
-      const list = designsCache.slice();
-      if (!list.length) { $("genall-progress").textContent = "No saved designs."; return; }
-      genAllRunning = true; genAllStop = false;
-      $("genall-start").disabled = true; $("genall-stop").disabled = false;
-      $("genall-table").hidden = false; $("genall-tbody").innerHTML = "";
-      let done = 0;
-      for (const d of list) {
-        if (genAllStop) break;
-        const id = String(d.id);
-        $("genall-progress").textContent = `${done + 1} / ${list.length}  (running ${id.slice(0, 8)}…)`;
-        const tr = document.createElement("tr");
-        tr.className = "row"; tr.dataset.id = id;
-        tr.onclick = () => { const r = genResults.get(id); if (r) showGen(r); };
-        $("genall-tbody").appendChild(tr);
-        tr.innerHTML = `<td><code>${esc(id.slice(0, 8))}</code></td><td>${esc(d.name || "Untitled")}</td><td colspan="6">running…</td>`;
-        const r = await runGenerate(id, d.name || "");
-        genResults.set(id, r);
-        done++;
-        if (r.error) {
-          tr.innerHTML = `<td><code>${esc(id.slice(0, 8))}</code></td><td>${esc(d.name || "Untitled")}</td>` +
-                         `<td colspan="5" class="err">ERROR: ${esc(r.error)}</td><td>${r.ms}</td>`;
-        } else {
-          const { page, report } = r.data, un = report.unverified_templates;
-          tr.innerHTML = `<td><code>${esc(id.slice(0, 8))}</code></td><td>${esc(d.name || "Untitled")}</td>` +
-            `<td>${page.widgets.length}</td><td>${page.tiles.length}</td><td>${r.data.flags.counts.attention_tiles}</td>` +
-            `<td title="${esc(un.join(", "))}">${un.length ? esc(un.join(", ").slice(0, 60)) : "-"}</td>` +
-            `<td${report.validation_errors.length ? ' class="err"' : ""}>${report.validation_errors.length}</td><td>${r.ms}</td>`;
-        }
+    // ===== Batch: tick designs, generate them one at a time, download one zip =====================
+    // Defaults, validation and the duplicate check live on the server (POST /package/plan); this code
+    // only sends what was typed and shows what comes back.
+    const PK_FIELDS = ["slide_id", "subject_area", "topic", "slide_name"];
+    const batch = new Map();               // design id -> {sel, slide_id, subject_area, topic, slide_name} (typed values)
+    const pkRows = new Map();              // design id -> its second table row
+    let plan = new Map();                  // design id -> resolved entry from /package/plan
+    let batchRunning = false, batchStop = false, planSeq = 0, planTimer = null;
+
+    function bstate(id) {
+      if (!batch.has(id)) batch.set(id, { sel: false, slide_id: "", subject_area: "", topic: "", slide_name: "" });
+      return batch.get(id);
+    }
+    const selectedIds = () => designsCache.map(d => String(d.id)).filter(id => bstate(id).sel);
+
+    function selectAllDesigns(on) {
+      designsCache.forEach(d => { bstate(String(d.id)).sel = on; });
+      renderDesignsTable(designsCache); schedulePlan();
+    }
+    $("designs-tbody").addEventListener("change", ev => {
+      const id = ev.target.dataset.pick; if (id === undefined) return;
+      bstate(id).sel = ev.target.checked; pkRows.get(id).hidden = !ev.target.checked; schedulePlan();
+    });
+    $("designs-tbody").addEventListener("input", ev => {
+      const f = ev.target.dataset.pk; if (!f) return;
+      bstate(ev.target.dataset.id)[f] = ev.target.value.trim(); schedulePlan();
+    });
+
+    function schedulePlan() { clearTimeout(planTimer); planTimer = setTimeout(refreshPlan, 250); }
+
+    async function refreshPlan() {
+      clearTimeout(planTimer);
+      const ids = selectedIds(), seq = ++planSeq;
+      if (!ids.length) { plan = new Map(); renderPlan(); return; }
+      const entries = ids.map(id => ({ design_id: id, name: nameOf(id), ...Object.fromEntries(PK_FIELDS.map(f => [f, bstate(id)[f]])) }));
+      try {
+        const res = await fetch(`${API_BASE}/package/plan`, { method: "POST", headers: { "Content-Type": "application/json" },
+                                                              body: JSON.stringify({ entries }) });
+        const body = await res.json();
+        if (seq !== planSeq) return;                         // a newer edit has its own answer coming
+        if (!res.ok) throw new Error(body.detail || res.statusText);
+        plan = new Map(body.entries.map(e => [e.design_id, e]));
+      } catch (e) { $("batch-progress").textContent = "Could not check the targets: " + e.message; return; }
+      renderPlan();
+    }
+
+    function renderPlan() {
+      for (const [id, row] of pkRows) {
+        const p = plan.get(id) || null;
+        row.querySelectorAll("[data-pk]").forEach(i => { i.placeholder = p ? p[i.dataset.pk] : i.dataset.pk.replace("_", " "); });
+        const problems = p ? [...p.errors, ...p.duplicates] : [];
+        row.querySelector(".pk-target").textContent = p ? p.path : "";
+        row.querySelector(".pk-warn").textContent = problems.length ? "! " + problems.join("; ") : "";
       }
-      $("genall-progress").textContent = genAllStop ? `Stopped after ${done} / ${list.length}` : `Done: ${done} / ${list.length}`;
-      genAllRunning = false; $("genall-start").disabled = false; $("genall-stop").disabled = true;
+      renderBatchButtons();
+    }
+
+    function renderStatus(id) {
+      const row = pkRows.get(id); if (!row) return;
+      const el = row.querySelector(".pk-status"), r = genResults.get(id);
+      el.className = "pk-status" + (r && r.error ? " pk-err" : "");
+      el.onclick = r ? () => showGen(r) : null;
+      if (!r) { el.textContent = ""; return; }
+      if (r.error) { el.textContent = "ERROR: " + r.error; return; }
+      const { page, report, flags } = r.data, c = flags.counts, un = report.unverified_templates.length;
+      el.textContent = `done: ${page.widgets.length} widgets, ${page.tiles.length} tiles · attention ${c.attention_items} items ` +
+        `(tiles flagged: ${c.attention_tiles}), info ${c.info_items} · ${report.validation_errors.length} validation errors` +
+        `${un ? ` · ${un} unverified templates` : ""} · ${r.ms} ms`;
+    }
+
+    function renderBatchButtons() {
+      $("batch-start").disabled = batchRunning; $("batch-stop").disabled = !batchRunning;
+      $("batch-zip").disabled = batchRunning || !selectedIds().some(id => genResults.get(id) && !genResults.get(id).error);
+    }
+
+    async function generateSelected() {
+      if (batchRunning) return;
+      const ids = selectedIds();
+      if (!ids.length) { $("batch-progress").textContent = "Nothing selected."; return; }
+      await refreshPlan();
+      batchRunning = true; batchStop = false; renderBatchButtons();
+      let done = 0, failed = 0;
+      for (const id of ids) {
+        if (batchStop) break;
+        const p = plan.get(id);
+        pkRows.get(id).querySelector(".pk-status").textContent = "running…";
+        const r = await runGenerate(id, nameOf(id), false,
+          p ? { slide_id: p.slide_id, subject_area: p.subject_area, topic: p.topic, slide_name: p.slide_name } : {});
+        genResults.set(id, r); renderStatus(id);
+        done++; if (r.error) failed++;
+        $("batch-progress").textContent = `${done} of ${ids.length} done` + (failed ? ` (${failed} failed)` : "");
+      }
+      if (batchStop) $("batch-progress").textContent += " - stopped";
+      batchRunning = false; renderBatchButtons();
+    }
+
+    // The zip is built on the server from the cached classifier results, with the values shown in the list
+    async function downloadZip() {
+      await refreshPlan();
+      const ids = selectedIds(), entries = [];
+      for (const id of ids) {
+        const r = genResults.get(id), p = plan.get(id); if (!r || !p) continue;       // not generated: left out
+        entries.push({ design_id: id, slide_id: p.slide_id, subject_area: p.subject_area, topic: p.topic,
+                       slide_name: p.slide_name, error: r.error || null });
+      }
+      $("batch-progress").textContent = "Building the zip...";
+      try {
+        const res = await fetch(`${API_BASE}/package/zip`, { method: "POST", headers: { "Content-Type": "application/json" },
+                                                             body: JSON.stringify({ entries, include_chrome: $("include-chrome").checked }) });
+        if (!res.ok) {
+          let d = null; try { d = (await res.json()).detail; } catch (_) {}
+          $("batch-progress").textContent = "Zip failed: " + (typeof d === "string" ? d : d ? JSON.stringify(d) : `${res.status} ${res.statusText}`);
+          return;
+        }
+        const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await res.blob()), download: "vista-pages.zip" });
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        const left = ids.length - entries.length;
+        $("batch-progress").textContent = "Zip downloaded" + (left ? ` (${left} selected design(s) not generated yet, left out)` : "");
+      } catch (e) { $("batch-progress").textContent = "Zip failed: " + e.message; }
     }
 
     // Utilities

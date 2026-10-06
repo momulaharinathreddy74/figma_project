@@ -3,8 +3,11 @@
 Uses FastAPI's TestClient with a fake Supabase client and a stubbed classifier, plus the small
 synthetic design under fixtures/.  Needs neither samples/ nor handoff/ nor network access.
 """
+import copy
+import io
 import json
 import os
+import zipfile
 
 import pytest
 
@@ -290,3 +293,100 @@ def test_package_parameters_set_ids_title_and_target_path(client):
 def test_invalid_package_parameters_are_a_422(client, query, needle):
     r = client.post(f"/designs/{DESIGN_ID}/generate{query}")
     assert r.status_code == 422 and needle in r.json()["detail"]
+
+
+# ---------------------------------------------------------------------------
+# Several designs: POST /package/plan and POST /package/zip
+# ---------------------------------------------------------------------------
+
+ID_2 = "22222222-2222-4222-8222-000000000002"
+ID_EMPTY = "33333333-3333-4333-8333-000000000003"
+
+
+@pytest.fixture
+def batch(client, monkeypatch):
+    """The synthetic design saved three times; the third one classifies to nothing."""
+    client.db.rows.append({**client.row, "id": ID_2, "name": "Second dashboard"})
+    empty = copy.deepcopy(client.row["design_json"])
+    empty["name"] = "empty"
+    client.db.rows.append({**client.row, "id": ID_EMPTY, "name": "Empty dashboard", "design_json": empty})
+    classified = _load("design_synthetic_classify.json")
+    nothing = {"widgets": [], "parts": [], "skeleton": []}
+    monkeypatch.setattr(main, "split_and_classify",
+                        lambda normalized, raw_document=None: nothing if raw_document.get("name") == "empty" else classified)
+    return client
+
+
+SALES = {"slide_id": "EC001", "subject_area": "sales", "topic": "ecommerce", "slide_name": "revenue-summary"}
+SALES_PATH = "src/data/page/dashboard/sales/ecommerce/revenue-summary/page.json"
+
+
+def _zip_of(r):
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"] == "application/zip" and "vista-pages.zip" in r.headers["content-disposition"]
+    return zipfile.ZipFile(io.BytesIO(r.content))
+
+
+def test_plan_fills_defaults_and_flags_a_shared_path(batch):
+    r = batch.post("/package/plan", json={"entries": [
+        {"design_id": DESIGN_ID, "name": "Revenue"}, {"design_id": ID_2, "name": "revenue"}, {"design_id": ID_EMPTY, "name": "Other"}]})
+    assert r.status_code == 200
+    a, b, c = r.json()["entries"]
+    assert a["path"] == b["path"] == "src/data/page/dashboard/revenue/revenue/revenue/page.json" != c["path"]
+    assert a["duplicates"] == ['same path as "revenue" (22222222)'] and b["duplicates"] == ['same path as "Revenue" (d68a3f89)'] and c["duplicates"] == []
+    assert len({e["slide_id"] for e in (a, b, c)}) == 3 and a["errors"] == []
+    bad = batch.post("/package/plan", json={"entries": [{"design_id": ID_2, "slide_id": "AB"}]}).json()["entries"][0]
+    assert "exactly 5" in bad["errors"][0]
+
+
+def test_zip_has_the_company_layout_and_a_summary_next_to_src(batch):
+    entries = [{"design_id": DESIGN_ID, **SALES}, {"design_id": ID_2, "subject_area": "sales", "topic": "ecommerce"}]
+    z = _zip_of(batch.post("/package/zip", json={"entries": entries}))
+    second = "src/data/page/dashboard/sales/ecommerce/second-dashboard/page.json"
+    assert sorted(z.namelist()) == sorted([SALES_PATH, second, "summary.json"])
+    page = json.loads(z.read(SALES_PATH))
+    assert page["contentId"] == page["slideId"] == "EC001" and validate_page(page) == []
+    single = batch.post(f"/designs/{DESIGN_ID}/generate?" + "&".join(f"{k}={v}" for k, v in SALES.items())).json()["page"]
+    shape = lambda p: ([(t["cols"], t["rows"]) for t in p["tiles"]], [w["type"] for w in p["widgets"]], p["title"])   # widget ids are random
+    assert shape(page) == shape(single)                                                 # the same page as the single download
+    other = json.loads(z.read(second))
+    assert other["slideId"] != "EC001" and other["slideId"].startswith("G")                # default id, from the design id
+    rows = json.loads(z.read("summary.json"))["designs"]
+    assert [r["design_id"] for r in rows] == [DESIGN_ID, ID_2]
+    assert rows[0]["path"] == SALES_PATH and rows[0]["title"] == page["title"] and rows[0]["error"] is None
+    assert rows[0]["widgets"] == len(page["widgets"]) and rows[1]["widgets"] == len(other["widgets"])
+    assert all(isinstance(r["attention_items"], int) and isinstance(r["info_items"], int) for r in rows)
+    assert set(rows[0]) == {"design_id", "title", "path", "widgets", "attention_items", "info_items", "error"}
+
+
+def test_zip_lists_failures_in_the_summary_and_carries_on(batch):
+    entries = [{"design_id": ID_EMPTY},                                               # classifies to nothing here
+               {"design_id": DESIGN_ID, **SALES},
+               {"design_id": "no-such-design"},
+               {"design_id": ID_2, **SALES, "slide_id": "EC002", "error": "422: failed in the browser"}]   # same path, but no file
+    z = _zip_of(batch.post("/package/zip", json={"entries": entries}))
+    assert sorted(z.namelist()) == sorted([SALES_PATH, "summary.json"])
+    rows = json.loads(z.read("summary.json"))["designs"]
+    assert [r["design_id"] for r in rows] == [ID_EMPTY, DESIGN_ID, "no-such-design", ID_2]
+    assert "no components" in rows[0]["error"] and rows[1]["error"] is None
+    assert rows[2]["error"] == "Design not found" and rows[3]["error"] == "422: failed in the browser"
+    assert all(r["path"] is None and r["widgets"] is None for r in (rows[0], rows[2], rows[3]))
+
+
+def test_zip_refuses_a_shared_path_or_slide_id_and_builds_nothing(batch):
+    same_path = [{"design_id": DESIGN_ID, **SALES}, {"design_id": ID_2, **SALES, "slide_id": "EC002"}]
+    r = batch.post("/package/zip", json={"entries": same_path})
+    assert r.status_code == 422 and "same path as" in r.json()["detail"] and "Second dashboard" in r.json()["detail"]
+    same_id = [{"design_id": DESIGN_ID, **SALES}, {"design_id": ID_2, **SALES, "slide_name": "other"}]
+    r = batch.post("/package/zip", json={"entries": same_id})
+    assert r.status_code == 422 and "slide id EC001 is also used by" in r.json()["detail"]
+
+
+def test_zip_refuses_invalid_values_and_batches_with_nothing_to_package(batch):
+    r = batch.post("/package/zip", json={"entries": [{"design_id": DESIGN_ID, **SALES, "slide_id": "AB"}]})
+    assert r.status_code == 422 and "exactly 5" in r.json()["detail"]
+    r = batch.post("/package/zip", json={"entries": [{"design_id": DESIGN_ID, "error": "boom"}]})
+    assert r.status_code == 422 and "No successfully generated" in r.json()["detail"]
+    assert batch.post("/package/zip", json={"entries": []}).status_code == 422
+    r = batch.post("/package/zip", json={"entries": [{"design_id": ID_EMPTY}, {"design_id": "no-such-design"}]})
+    assert r.status_code == 422 and "no components" in r.json()["detail"]
