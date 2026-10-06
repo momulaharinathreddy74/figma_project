@@ -11,7 +11,7 @@ from normalizer import normalize_figma_document
 import regroup
 import classify_cache
 from generator.package import (build_zip, plan_entries, plan_problems, relative_target, summary_row,
-                               validate_target)
+                               validate_shared, validate_target)
 from classifier import CLASSIFIER_VERSION, classify_design as split_and_classify
 from generator.service import generate as generate_page
 
@@ -376,18 +376,26 @@ class PackageEntry(BaseModel):
     error: Optional[str] = None             # zip only: the design failed to generate; it is listed in summary.json only
 
 
+class SharedPath(BaseModel):
+    subject_area: Optional[str] = None      # used by every entry that has no subject area / topic of its own
+    topic: Optional[str] = None
+
+
 class PackageRequest(BaseModel):
     entries: list[PackageEntry]
+    shared: SharedPath = SharedPath()
     include_chrome: bool = False
 
 
 @app.post("/package/plan")
 def package_plan(req: PackageRequest):
-    """Where each design of the batch would go, in order: typed values are kept, missing ones are filled in
-    (slide id from the design id, made unique; subject area, topic and slide name from the design name,
-    kebab-cased).  Each entry carries its path, `errors` (invalid values) and `duplicates` (same path or slide id as
-    another design).  Touches neither the database nor the classifier."""
-    return {"entries": plan_entries([e.model_dump() for e in req.entries])}
+    """Where each design of the batch would go, in order: an entry's own values win, then `shared` (subject area and
+    topic), then the defaults (slide id from the design id, made unique; subject area, topic and slide name from the
+    design name, kebab-cased).  Each entry carries its path, `errors` (invalid values) and `duplicates` (same path or
+    slide id as another design); `shared_errors` are the problems of the shared values.  Touches neither the database
+    nor the classifier."""
+    shared = req.shared.model_dump()
+    return {"entries": plan_entries([e.model_dump() for e in req.entries], shared), "shared_errors": validate_shared(shared)}
 
 
 @app.post("/package/zip")
@@ -397,7 +405,8 @@ def package_zip(req: PackageRequest):
     entry).  Pages are regenerated from the cached classifier result with the entries' values, so the zip matches
     what is sent.  An entry with `error` is only listed in the summary; a design that cannot be loaded or generated
     here is listed with its error and left out.  422 (nothing built) when no entry can be packaged or when two
-    designs share a path or slide id or a value is invalid."""
+    designs share a path or slide id or a value (the shared ones included) is invalid.  `shared` fills in the subject
+    area and topic of entries that have none."""
     entries = [e.model_dump() for e in req.entries]
     todo = [e for e in entries if not e["error"]]
     if not todo:
@@ -408,8 +417,9 @@ def package_zip(req: PackageRequest):
             rows[e["design_id"]] = _fetch_design_row(e["design_id"])
         except HTTPException as ex:
             errors[e["design_id"]] = ex.detail
-    planned = plan_entries([{**e, "name": rows[e["design_id"]].get("name")} for e in todo if e["design_id"] in rows])
-    problems = plan_problems(planned)
+    shared = req.shared.model_dump()
+    planned = plan_entries([{**e, "name": rows[e["design_id"]].get("name")} for e in todo if e["design_id"] in rows], shared)
+    problems = plan_problems(planned, shared)
     if problems:
         raise HTTPException(status_code=422, detail="; ".join(problems))
     pages, summary = [], []

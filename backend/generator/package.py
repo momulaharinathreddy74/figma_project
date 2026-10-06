@@ -107,28 +107,44 @@ def _label(p):
     return f'"{p["name"]}" ({p["design_id"][:8]})' if p["name"] else p["design_id"][:8]
 
 
-def plan_entries(entries):
+def _shared(shared):
+    return {k: str((shared or {}).get(k) or "").strip() for k in ("subject_area", "topic")}
+
+
+def validate_shared(shared=None):
+    """Errors in the batch-wide subject area and topic (empty = not set), by the rules validate_target applies."""
+    s = _shared(shared)
+    return validate_target(None, s["subject_area"] or "ok", s["topic"] or "ok", "ok")      # "ok" stands for a part not set
+
+
+def plan_entries(entries, shared=None):
     """Resolve where each design of a batch goes, in order.
 
     entries: dicts with design_id, name and, where typed, slide_id / subject_area / topic / slide_name (empty = not
-    typed).  A typed value is kept as it is; a missing one is filled in: the slide id from the design id (changed
-    only as far as needed to be unique in the batch; typed ids are never changed), the path parts from the name.
-    -> one dict per entry: design_id, name, slide_id, subject_area, topic, slide_name, path, errors (validate_target)
-    and duplicates (the same path or slide id as another design of the batch, in words)."""
+    typed).  shared: {subject_area, topic} for the whole batch.  A typed value is kept as it is; a missing subject area
+    or topic comes from shared, and when that is empty too from the design name (kebab-cased, as the slide name does);
+    the slide id comes from the design id (changed only as far as needed to be unique in the batch; typed ids are
+    never changed).
+    -> one dict per entry: design_id, name, slide_id, subject_area, topic, slide_name, path, errors (validate_target;
+    what validate_shared already reports is not repeated for a design that uses the shared value) and duplicates
+    (the same path or slide id as another design of the batch, in words)."""
     clean = lambda e, k: str(e.get(k) or "").strip()
+    shared, shared_errors = _shared(shared), validate_shared(shared)
     taken = {clean(e, "slide_id").casefold() for e in entries} - {""}
     planned = []
     for e in entries:
         design_id, name = str(e["design_id"]), e.get("name")
         parts = default_target(design_id, name)
-        parts = {k: clean(e, k) or parts[k] for k in parts}
+        uses_shared = any(shared[k] and not clean(e, k) for k in shared)
+        parts = {k: clean(e, k) or shared.get(k) or parts[k] for k in parts}
         slide_id = clean(e, "slide_id")
         if not slide_id:
             slide_id = _unique_slide_id(default_slide_id(design_id), taken)
             taken.add(slide_id.casefold())
         planned.append({"design_id": design_id, "name": name, "slide_id": slide_id, **parts,
                         "path": relative_target(parts["subject_area"], parts["topic"], parts["slide_name"]),
-                        "errors": validate_target(slide_id, **parts), "duplicates": []})
+                        "errors": [x for x in validate_target(slide_id, **parts) if not (uses_shared and x in shared_errors)],
+                        "duplicates": []})
     for key, what in (("path", "same path as {}"), ("slide_id", "slide id {id} is also used by {}")):
         groups = {}
         for p in planned:
@@ -140,9 +156,11 @@ def plan_entries(entries):
     return planned
 
 
-def plan_problems(planned):
-    """Every error and duplicate of a plan as 'design: text' lines (empty = the batch can be packaged)."""
-    return [f"{_label(p)}: {text}" for p in planned for text in p["errors"] + p["duplicates"]]
+def plan_problems(planned, shared=None):
+    """Every error and duplicate of a plan as 'design: text' lines, the shared fields' errors first (empty = the batch
+    can be packaged)."""
+    return [f"shared subject area / topic: {text}" for text in validate_shared(shared)] + [
+        f"{_label(p)}: {text}" for p in planned for text in p["errors"] + p["duplicates"]]
 
 
 def summary_row(design_id, out=None, path=None, error=None):

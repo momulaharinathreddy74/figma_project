@@ -390,3 +390,32 @@ def test_zip_refuses_invalid_values_and_batches_with_nothing_to_package(batch):
     assert batch.post("/package/zip", json={"entries": []}).status_code == 422
     r = batch.post("/package/zip", json={"entries": [{"design_id": ID_EMPTY}, {"design_id": "no-such-design"}]})
     assert r.status_code == 422 and "no components" in r.json()["detail"]
+
+
+def test_plan_uses_shared_values_unless_a_design_has_its_own(batch):
+    shared = {"subject_area": "sales", "topic": "ecommerce"}
+    body = batch.post("/package/plan", json={"shared": shared, "entries": [
+        {"design_id": DESIGN_ID, "name": "Revenue"}, {"design_id": ID_2, "name": "Orders", "topic": "web"}]}).json()
+    assert [e["path"] for e in body["entries"]] == [
+        "src/data/page/dashboard/sales/ecommerce/revenue/page.json", "src/data/page/dashboard/sales/web/orders/page.json"]
+    assert body["shared_errors"] == []
+    empty = batch.post("/package/plan", json={"entries": [{"design_id": ID_2, "name": "Orders"}]}).json()
+    assert empty["entries"][0]["path"] == "src/data/page/dashboard/orders/orders/orders/page.json" and empty["shared_errors"] == []
+    bad = batch.post("/package/plan", json={"shared": {"subject_area": "Sales"}, "entries": []}).json()
+    assert bad["entries"] == [] and len(bad["shared_errors"]) == 1 and "lowercase" in bad["shared_errors"][0]
+
+
+def test_zip_puts_designs_under_the_shared_path_and_overrides_win(batch):
+    entries = [{"design_id": DESIGN_ID, "slide_id": "EC001"}, {"design_id": ID_2, "subject_area": "growth", "topic": "web"}]
+    z = _zip_of(batch.post("/package/zip", json={"entries": entries, "shared": {"subject_area": "sales", "topic": "ecommerce"}}))
+    paths = sorted(n for n in z.namelist() if n != "summary.json")
+    assert paths == ["src/data/page/dashboard/growth/web/second-dashboard/page.json",
+                     "src/data/page/dashboard/sales/ecommerce/synthetic-dashboard/page.json"]
+    rows = json.loads(z.read("summary.json"))["designs"]
+    assert [r["path"] for r in rows] == [paths[1], paths[0]]                               # list order, not path order
+
+
+def test_zip_is_refused_while_the_shared_values_are_invalid(batch):
+    r = batch.post("/package/zip", json={"entries": [{"design_id": DESIGN_ID}], "shared": {"topic": "E-Commerce"}})
+    assert r.status_code == 422 and r.json()["detail"].startswith("shared subject area / topic:") and "lowercase" in r.json()["detail"]
+    assert r.json()["detail"].count("lowercase") == 1                                      # said once, not once per design

@@ -145,7 +145,8 @@
       max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 4px 0; }
     .pk-cell { font-size: 12px; }
     .pk-in { width: 110px; display: inline; margin: 0 4px 4px 0; }
-    .pk-target { font-family: ui-monospace, Consolas, monospace; color: #444; }
+    .pk-target { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #444; }
+    .pk-edit { font-size: 11px; }
     .pk-warn, .pk-err { color: var(--flag); }
     .pk-status:not(:empty) { cursor: pointer; }
     .gen-note { font-size: 12px; color: #444; margin: 4px 0 8px; }
@@ -182,11 +183,19 @@
       <button class="gbtn" id="batch-stop" onclick="batchStop = true" disabled>Stop</button>
       <button class="gbtn" id="batch-zip" onclick="downloadZip()" disabled>Download zip</button>
       <span id="batch-progress" style="font-size:12px;margin-left:8px;"></span>
-      <div class="gen-note">Tick designs and set where each goes (empty fields use the default: slide id from the design id,
-        the other three from the design name). Generate selected runs them one at a time (cached classifier result when
-        valid, otherwise Jev; Re-classify is ignored here) and a failure only marks that design. Download zip packages the
-        designs that generated as src/data/page/dashboard/{subject area}/{topic}/{slide name}/page.json, plus summary.json.
-        Click a result line to preview that page.</div>
+      <div style="font-size:12px;margin:6px 0;">
+        Subject area <input type="text" class="pk-in" id="shared-subject" placeholder="e.g. sales">
+        Topic <input type="text" class="pk-in" id="shared-topic" placeholder="e.g. ecommerce">
+        <span id="shared-warn" class="pk-warn"></span>
+      </div>
+      <div class="gen-note">Subject area and topic apply to every ticked design (lowercase letters, digits, - or _; they are
+        remembered in this browser). Empty means the design name, kebab-cased. Each ticked design shows its slide name
+        (default: the design name, kebab-cased) and slide id (default: from the design id, made unique), with the resulting
+        path; "edit path" gives that design its own subject area and topic. Generate selected runs the ticked designs one
+        at a time (cached classifier result when valid, otherwise Jev; Re-classify is ignored here) and a failure only marks
+        that design. Download zip packages the designs that generated as
+        src/data/page/dashboard/{subject area}/{topic}/{slide name}/page.json, plus summary.json; it is refused while two
+        designs share a path or a slide id. Click a result line to preview that page.</div>
       <table>
         <thead><tr><th></th><th>Name</th><th>Node ID</th><th>Design ID</th><th>Actions</th></tr></thead>
         <tbody id="designs-tbody"></tbody>
@@ -369,12 +378,14 @@
         tbody.appendChild(tr);
         const pk = document.createElement("tr");           // where this design goes + its result, shown while ticked
         pk.hidden = !st.sel;
-        pk.innerHTML = `<td></td><td colspan="4" class="pk-cell">` + PK_FIELDS.map(f =>
-          `<input type="text" class="pk-in" data-pk="${f}" data-id="${esc(id)}" value="${esc(st[f])}" ` +
-          `placeholder="${f.replace("_", " ")}"${f === "slide_id" ? ' maxlength="5" style="width:80px"' : ""}>`).join("") +
+        const field = f => `<input type="text" class="pk-in" data-pk="${f}" data-id="${esc(id)}" value="${esc(st[f])}" ` +
+          `placeholder="${f.replace("_", " ")}"${f === "slide_id" ? ' maxlength="5" style="width:80px"' : ""}>`;
+        pk.innerHTML = `<td></td><td colspan="4" class="pk-cell">` + PK_ROW.map(field).join("") +
+          `<a href="#" class="pk-edit" data-edit="${esc(id)}"></a><div class="pk-own">${PK_OWN.map(field).join("")}</div>` +
           `<div class="pk-target"></div><div class="pk-warn"></div><div class="pk-status"></div></td>`;
         tbody.appendChild(pk);
         pkRows.set(id, pk);
+        showOwn(id);
         renderStatus(id);
       });
       container.style.display = "block";
@@ -686,16 +697,45 @@
     // ===== Batch: tick designs, generate them one at a time, download one zip =====================
     // Defaults, validation and the duplicate check live on the server (POST /package/plan); this code
     // only sends what was typed and shows what comes back.
-    const PK_FIELDS = ["slide_id", "subject_area", "topic", "slide_name"];
-    const batch = new Map();               // design id -> {sel, slide_id, subject_area, topic, slide_name} (typed values)
+    const PK_ROW = ["slide_name", "slide_id"], PK_OWN = ["subject_area", "topic"];      // shown always / after "edit path"
+    const PK_FIELDS = [...PK_ROW, ...PK_OWN];
+    const SHARED_KEY = "figma2code.shared-path";
+    const batch = new Map();               // design id -> {sel, edit, slide_id, subject_area, topic, slide_name} (typed values)
     const pkRows = new Map();              // design id -> its second table row
     let plan = new Map();                  // design id -> resolved entry from /package/plan
+    let sharedErrors = [];                 // problems of the shared subject area / topic
     let batchRunning = false, batchStop = false, planSeq = 0, planTimer = null;
 
     function bstate(id) {
-      if (!batch.has(id)) batch.set(id, { sel: false, slide_id: "", subject_area: "", topic: "", slide_name: "" });
+      if (!batch.has(id)) batch.set(id, { sel: false, edit: false, slide_id: "", subject_area: "", topic: "", slide_name: "" });
       return batch.get(id);
     }
+    const sharedValues = () => ({ subject_area: $("shared-subject").value.trim(), topic: $("shared-topic").value.trim() });
+
+    // the last shared subject area and topic are kept in this browser; storage may be blocked, then nothing is kept
+    function loadShared() {
+      try {
+        const v = JSON.parse(localStorage.getItem(SHARED_KEY) || "{}") || {};
+        $("shared-subject").value = String(v.subject_area || ""); $("shared-topic").value = String(v.topic || "");
+      } catch (_) {}
+    }
+    function saveShared() { try { localStorage.setItem(SHARED_KEY, JSON.stringify(sharedValues())); } catch (_) {} }
+    for (const id of ["shared-subject", "shared-topic"]) $(id).addEventListener("input", () => { saveShared(); schedulePlan(); });
+
+    // "edit path" shows this design's own subject area and topic; hiding them again drops the overrides
+    function showOwn(id) {
+      const row = pkRows.get(id), st = bstate(id);
+      row.querySelector(".pk-own").hidden = !st.edit;
+      row.querySelector(".pk-edit").textContent = st.edit ? "use the shared path" : "edit path";
+    }
+    $("designs-tbody").addEventListener("click", ev => {
+      const id = ev.target.dataset.edit; if (id === undefined) return;
+      ev.preventDefault();
+      const st = bstate(id);
+      st.edit = !st.edit;
+      if (!st.edit) { st.subject_area = ""; st.topic = ""; pkRows.get(id).querySelectorAll(".pk-own input").forEach(i => { i.value = ""; }); }
+      showOwn(id); schedulePlan();
+    });
     const selectedIds = () => designsCache.map(d => String(d.id)).filter(id => bstate(id).sel);
 
     function selectAllDesigns(on) {
@@ -716,20 +756,20 @@
     async function refreshPlan() {
       clearTimeout(planTimer);
       const ids = selectedIds(), seq = ++planSeq;
-      if (!ids.length) { plan = new Map(); renderPlan(); return; }
       const entries = ids.map(id => ({ design_id: id, name: nameOf(id), ...Object.fromEntries(PK_FIELDS.map(f => [f, bstate(id)[f]])) }));
       try {
         const res = await fetch(`${API_BASE}/package/plan`, { method: "POST", headers: { "Content-Type": "application/json" },
-                                                              body: JSON.stringify({ entries }) });
+                                                              body: JSON.stringify({ entries, shared: sharedValues() }) });
         const body = await res.json();
         if (seq !== planSeq) return;                         // a newer edit has its own answer coming
         if (!res.ok) throw new Error(body.detail || res.statusText);
-        plan = new Map(body.entries.map(e => [e.design_id, e]));
+        plan = new Map(body.entries.map(e => [e.design_id, e])); sharedErrors = body.shared_errors;
       } catch (e) { $("batch-progress").textContent = "Could not check the targets: " + e.message; return; }
       renderPlan();
     }
 
     function renderPlan() {
+      $("shared-warn").textContent = sharedErrors.length ? "! " + sharedErrors.join("; ") : "";
       for (const [id, row] of pkRows) {
         const p = plan.get(id) || null;
         row.querySelectorAll("[data-pk]").forEach(i => { i.placeholder = p ? p[i.dataset.pk] : i.dataset.pk.replace("_", " "); });
@@ -785,13 +825,14 @@
       const ids = selectedIds(), entries = [];
       for (const id of ids) {
         const r = genResults.get(id), p = plan.get(id); if (!r || !p) continue;       // not generated: left out
-        entries.push({ design_id: id, slide_id: p.slide_id, subject_area: p.subject_area, topic: p.topic,
-                       slide_name: p.slide_name, error: r.error || null });
+        const st = bstate(id);
+        entries.push({ design_id: id, slide_id: p.slide_id, slide_name: p.slide_name, subject_area: st.subject_area,
+                       topic: st.topic, error: r.error || null });
       }
       $("batch-progress").textContent = "Building the zip...";
       try {
         const res = await fetch(`${API_BASE}/package/zip`, { method: "POST", headers: { "Content-Type": "application/json" },
-                                                             body: JSON.stringify({ entries, include_chrome: $("include-chrome").checked }) });
+                                                             body: JSON.stringify({ entries, shared: sharedValues(), include_chrome: $("include-chrome").checked }) });
         if (!res.ok) {
           let d = null; try { d = (await res.json()).detail; } catch (_) {}
           $("batch-progress").textContent = "Zip failed: " + (typeof d === "string" ? d : d ? JSON.stringify(d) : `${res.status} ${res.statusText}`);
@@ -803,6 +844,8 @@
         $("batch-progress").textContent = "Zip downloaded" + (left ? ` (${left} selected design(s) not generated yet, left out)` : "");
       } catch (e) { $("batch-progress").textContent = "Zip failed: " + e.message; }
     }
+
+    loadShared(); schedulePlan();
 
     // Utilities
     function clearResponse() {

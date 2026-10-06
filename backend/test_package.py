@@ -59,6 +59,68 @@ def test_typed_values_are_checked_with_the_packaging_rules():
 
 
 # ---------------------------------------------------------------------------
+# Shared subject area and topic, per-design overrides
+# ---------------------------------------------------------------------------
+
+SHARED = {"subject_area": "sales", "topic": "ecommerce"}
+
+
+def _path(p):
+    return "/".join(p["path"].split("/")[4:-1])                  # subject_area/topic/slide_name
+
+
+def test_a_designs_own_values_win_shared_fills_the_rest():
+    p = pkg.plan_entries([
+        _entry(ID_A, "Revenue Summary"),                                                    # shared subject area and topic
+        _entry(ID_B, "Orders", topic="web"),                                                # own topic, shared subject area
+        _entry(ID_C, "Funnel", subject_area="growth", topic="acquisition", slide_name="top-funnel"),   # everything own
+    ], SHARED)
+    assert [_path(q) for q in p] == ["sales/ecommerce/revenue-summary", "sales/web/orders", "growth/acquisition/top-funnel"]
+    assert all(q["errors"] == [] and q["duplicates"] == [] for q in p)
+    only_subject = pkg.plan_entries([_entry(ID_A, "Orders", subject_area="growth")], SHARED)[0]
+    assert _path(only_subject) == "growth/ecommerce/orders"
+
+
+def test_empty_shared_values_fall_back_to_the_design_name():
+    entries = [_entry(ID_A, "Revenue Summary"), _entry(ID_B, "Orders", topic="web")]
+    plain = pkg.plan_entries(entries)
+    assert [_path(q) for q in plain] == ["revenue-summary/revenue-summary/revenue-summary", "orders/web/orders"]
+    assert pkg.plan_entries(entries, {}) == pkg.plan_entries(entries, {"subject_area": "", "topic": "  "}) == plain
+    assert pkg.plan_entries(entries, None) == plain
+    half = pkg.plan_entries(entries, {"subject_area": "sales", "topic": ""})                # one shared field set, the other from the name
+    assert [_path(q) for q in half] == ["sales/revenue-summary/revenue-summary", "sales/web/orders"]
+
+
+def test_shared_values_do_not_touch_the_slide_name_or_the_slide_ids():
+    entries = [_entry(ID_A, "a"), _entry(ID_B, "b", slide_name="typed-name")]
+    with_shared, without = pkg.plan_entries(entries, SHARED), pkg.plan_entries(entries)
+    assert [q["slide_name"] for q in with_shared] == [q["slide_name"] for q in without] == ["a", "typed-name"]
+    assert [q["slide_id"] for q in with_shared] == [q["slide_id"] for q in without]
+
+
+def test_shared_values_that_clash_make_duplicates_that_overrides_resolve():
+    same = pkg.plan_entries([_entry(ID_A, "Report"), _entry(ID_B, "report")], SHARED)         # same name, same shared path
+    assert same[0]["path"] == same[1]["path"] and all(q["duplicates"] for q in same)
+    fixed = pkg.plan_entries([_entry(ID_A, "Report"), _entry(ID_B, "report", topic="web")], SHARED)
+    assert fixed[0]["path"] != fixed[1]["path"] and not any(q["duplicates"] for q in fixed)
+
+
+def test_shared_values_are_checked_by_the_packaging_rules_and_reported_once():
+    assert pkg.validate_shared() == [] and pkg.validate_shared({}) == [] and pkg.validate_shared({"subject_area": "", "topic": None}) == []
+    assert pkg.validate_shared({"subject_area": "sales", "topic": "e_commerce-2"}) == []
+    errors = pkg.validate_shared({"subject_area": "Sales", "topic": "e commerce"})
+    assert len(errors) == 2 and all("lowercase" in e for e in errors) and "'Sales'" in errors[0] and "'e commerce'" in errors[1]
+    bad = {"subject_area": "Sales", "topic": "ecommerce"}
+    p = pkg.plan_entries([_entry(ID_A, "a"), _entry(ID_B, "b"), _entry(ID_C, "c", subject_area="Own")], bad)
+    assert p[0]["errors"] == [] and p[1]["errors"] == []                                   # not repeated per design
+    assert len(p[2]["errors"]) == 1 and "'Own'" in p[2]["errors"][0]                       # its own value is its own problem
+    problems = pkg.plan_problems(p, bad)
+    assert problems[0].startswith("shared subject area / topic: ") and "'Sales'" in problems[0]
+    assert len(problems) == 2 and "'Own'" in problems[1]
+    assert pkg.plan_problems(pkg.plan_entries([_entry(ID_A, "a")], SHARED), SHARED) == []
+
+
+# ---------------------------------------------------------------------------
 # Slide ids are unique across the batch
 # ---------------------------------------------------------------------------
 
