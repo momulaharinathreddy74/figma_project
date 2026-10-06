@@ -7,6 +7,8 @@ import copy
 import io
 import json
 import os
+import threading
+import time
 import zipfile
 
 import pytest
@@ -33,8 +35,8 @@ def _load(name):
 
 
 class _Result:
-    def __init__(self, data):
-        self.data = data
+    def __init__(self, data, count=None):
+        self.data, self.count = data, count
 
 
 class FakeSupabase:
@@ -50,10 +52,11 @@ class FakeSupabase:
 
 class _Query:
     def __init__(self, db):
-        self.db, self.col, self.val = db, None, None
+        self.db, self.col, self.val, self.count_mode, self.window = db, None, None, None, None
 
-    def select(self, cols):
+    def select(self, cols, count=None):
         self.db.calls.append(("select", cols))
+        self.count_mode = count
         return self
 
     def eq(self, col, val):
@@ -65,13 +68,17 @@ class _Query:
 
     def range(self, start, end):
         self.db.calls.append(("range", start, end))
+        self.window = (start, end)
         return self
 
     def execute(self):
         rows = self.db.rows
         if self.col is not None:
             rows = [r for r in rows if r.get(self.col) == self.val]
-        return _Result(rows)
+        total = len(rows) if self.count_mode == "exact" else None        # PostgREST counts before the range is applied
+        if self.window:
+            rows = rows[self.window[0]:self.window[1] + 1]
+        return _Result(rows, total)
 
 
 @pytest.fixture
@@ -419,3 +426,91 @@ def test_zip_is_refused_while_the_shared_values_are_invalid(batch):
     r = batch.post("/package/zip", json={"entries": [{"design_id": DESIGN_ID}], "shared": {"topic": "E-Commerce"}})
     assert r.status_code == 422 and r.json()["detail"].startswith("shared subject area / topic:") and "lowercase" in r.json()["detail"]
     assert r.json()["detail"].count("lowercase") == 1                                      # said once, not once per design
+
+
+# ---------------------------------------------------------------------------
+# GET /designs total and GET /health?deep=true
+# ---------------------------------------------------------------------------
+
+def _more_designs(client, n):
+    for i in range(n):
+        client.db.rows.append({**client.row, "id": f"extra-{i}", "name": f"Extra {i}"})
+
+
+def test_design_list_reports_the_exact_total_next_to_the_page(client):
+    _more_designs(client, 4)                                                   # 5 saved designs in all
+    body = client.get("/designs?limit=2&offset=1").json()
+    assert set(body) == {"success", "data", "total"} and body["success"] is True
+    assert len(body["data"]) == 2 and body["total"] == 5                      # a page of 2, a total of every design
+    assert len(client.get("/designs?limit=2&offset=4").json()["data"]) == 1   # the last page
+    assert client.get("/designs?limit=2&offset=4").json()["total"] == 5
+    assert client.get("/designs").json()["total"] == client.get("/designs?limit=500&offset=3").json()["total"] == 5
+    beyond = client.get("/designs?offset=50").json()
+    assert beyond["data"] == [] and beyond["total"] == 5                       # past the end: no rows, same total
+    assert ("range", 0, 99) in client.db.calls                                 # the default limit is unchanged
+
+
+def test_design_list_total_of_an_empty_table_is_zero(client):
+    client.db.rows.clear()
+    assert client.get("/designs").json() == {"success": True, "data": [], "total": 0}
+
+
+def test_plain_health_is_unchanged_and_asks_nothing_of_supabase(client):
+    r = client.get("/health")
+    assert r.status_code == 200 and r.json() == {"status": "ok", "message": "FastAPI is running"}
+    assert client.get("/health?deep=false").json() == r.json()
+    assert client.db.calls == []
+
+
+def test_deep_health_reports_supabase_the_key_flag_and_the_classifier_version(client):
+    r = client.get("/health?deep=true")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok", "supabase": "ok", "jev_key": True, "classifier_version": main.CLASSIFIER_VERSION}
+    assert client.db.calls == [("table", "designs"), ("select", "id"), ("range", 0, 0)]       # one one-row read, nothing else
+
+
+def test_deep_health_never_calls_the_classifier_and_never_leaks_a_key(client, monkeypatch):
+    def boom(*args, **kwargs):
+        raise AssertionError("the classifier was called")
+    monkeypatch.setattr(main, "split_and_classify", boom)
+    monkeypatch.setattr(main, "_classify_raw", boom)
+    monkeypatch.setenv("JEV_API_KEY", "jev-secret-0123")
+    r = client.get("/health?deep=true")
+    assert r.status_code == 200 and r.json()["jev_key"] is True
+    for secret in ("jev-secret-0123", main.SUPABASE_KEY, main.SUPABASE_URL):
+        assert secret not in r.text
+
+
+def test_the_jev_key_flag_follows_the_environment(client, monkeypatch):
+    monkeypatch.delenv("JEV_API_KEY")
+    assert client.get("/health?deep=true").json()["jev_key"] is False
+    monkeypatch.setenv("JEV_API_KEY", "")
+    assert client.get("/health?deep=true").json()["jev_key"] is False
+
+
+def test_deep_health_reports_a_supabase_error_without_its_reason(client, monkeypatch):
+    class Broken:
+        def table(self, name):
+            raise RuntimeError("could not reach https://secret.example with key abc-123")
+    monkeypatch.setattr(main, "supabase", Broken())
+    r = client.get("/health?deep=true")
+    assert r.status_code == 200
+    assert r.json() == {"status": "error", "supabase": "error", "jev_key": True, "classifier_version": main.CLASSIFIER_VERSION}
+    assert "secret.example" not in r.text and "abc-123" not in r.text
+
+
+def test_deep_health_stops_waiting_for_a_hanging_supabase(client, monkeypatch):
+    release = threading.Event()
+
+    class Hanging:
+        def table(self, name):
+            release.wait(10)                                                   # a read that does not come back
+            raise RuntimeError("late")
+    monkeypatch.setattr(main, "supabase", Hanging())
+    monkeypatch.setattr(main, "SUPABASE_CHECK_SECONDS", 0.1)
+    t0 = time.monotonic()
+    r = client.get("/health?deep=true")
+    elapsed = time.monotonic() - t0
+    release.set()
+    assert r.json()["supabase"] == "error" and r.json()["status"] == "error"
+    assert elapsed < 3

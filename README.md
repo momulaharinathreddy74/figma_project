@@ -187,8 +187,8 @@ Known limits:
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/` | Backend Manager UI |
-| `GET` | `/health` | Health check |
-| `GET` | `/designs?limit=&offset=` | List saved designs (metadata only, paginated, `limit` ≤ 500) |
+| `GET` | `/health?deep=` | Health check. Plain: `{status: "ok", message}`. `?deep=true`: `{status, supabase, jev_key, classifier_version}`: `supabase` is `"ok"` or `"error"` (a one-row read of the designs table, given up after 3 seconds; `status` is `"ok"` only when it is `"ok"`), `jev_key` is `true`/`false` (whether `JEV_API_KEY` is set; the key itself is never returned), `classifier_version` is `CLASSIFIER_VERSION`. The classifier is not called, no failure reason is returned, and the answer is always HTTP 200 while the app runs. |
+| `GET` | `/designs?limit=&offset=` | List saved designs (metadata only, paginated, `limit` ≤ 500, newest first). Returns `{success, data, total}`: `data` is the requested page, `total` is the exact number of saved designs (Supabase `count="exact"`), the same on every page. |
 | `POST` | `/designs` | Save a new design |
 | `GET` | `/designs/{id}` | Get raw design JSON |
 | `POST` | `/designs/{id}/normalize` | Normalize node tree |
@@ -347,7 +347,7 @@ python -m pytest
 ```
 
 - `test_generator.py` — generator rules (grid, widgets, charts, backgrounds, contrast, parts) on synthetic trees.
-- `test_api.py` — `POST /designs/{id}/generate`, the list/classify endpoints and `POST /package/plan` / `/package/zip` (layout, summary, failures that carry on, refused clashes), using FastAPI's `TestClient`, a fake Supabase client, a stubbed classifier and `fixtures/`; no network.
+- `test_api.py` — `POST /designs/{id}/generate`, the list/classify endpoints (including the list `total`), `GET /health?deep=true` (no classifier call, no key leaked, a hanging Supabase cut off) and `POST /package/plan` / `/package/zip` (layout, summary, failures that carry on, refused clashes), using FastAPI's `TestClient`, a fake Supabase client, a stubbed classifier and `fixtures/`; no network.
 - `test_package.py` — packaging several designs: kebab-case defaults, path building (own value over shared value over the design name), unique default slide ids, duplicate path / slide id detection, shared-value validation, `summary.json` rows and the zip contents.
 - `test_compare.py` — the `generator.compare` regression tool on the synthetic design.
 - `test_regroup.py` — the flat-frame regroup on synthetic frames: nested cards, a well-grouped frame that stays byte-identical, the gate numbers, the report entry and flag, and the cache key.

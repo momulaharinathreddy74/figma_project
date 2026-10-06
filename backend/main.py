@@ -1,4 +1,5 @@
 import os
+import threading
 from typing import Optional
 
 from dotenv import load_dotenv
@@ -77,9 +78,37 @@ def home():
 # Health check
 # -------------------------
 
+SUPABASE_CHECK_SECONDS = 3          # the deep health check stops waiting for Supabase after this long
+
+
+def _supabase_reachable() -> bool:
+    """A one-row read of the designs table, given up after SUPABASE_CHECK_SECONDS.  Runs in a daemon thread so a hung
+    request cannot hold up the response (or the shutdown); the reason for a failure is never reported."""
+    outcome = {}
+
+    def probe():
+        try:
+            supabase.table("designs").select("id").range(0, 0).execute()
+            outcome["ok"] = True
+        except Exception:
+            outcome["ok"] = False
+
+    t = threading.Thread(target=probe, daemon=True)
+    t.start()
+    t.join(SUPABASE_CHECK_SECONDS)
+    return outcome.get("ok", False)
+
+
 @app.get("/health")
-def health():
-    return {"status": "ok", "message": "FastAPI is running"}
+def health(deep: bool = False):
+    """Plain: the app answers {status, message}.  ?deep=true answers {status, supabase, jev_key, classifier_version}:
+    whether Supabase answers a one-row read ("ok" / "error"; status follows it), whether JEV_API_KEY is set (true /
+    false, never the key) and CLASSIFIER_VERSION.  The classifier is not called.  Always HTTP 200 while the app runs."""
+    if not deep:
+        return {"status": "ok", "message": "FastAPI is running"}
+    reachable = _supabase_reachable()
+    return {"status": "ok" if reachable else "error", "supabase": "ok" if reachable else "error",
+            "jev_key": bool(os.getenv("JEV_API_KEY")), "classifier_version": CLASSIFIER_VERSION}
 
 
 # -------------------------
@@ -168,7 +197,7 @@ def get_all_designs(limit: int = 100, offset: int = 0):
         response = (
             supabase
             .table("designs")
-            .select("id,name,figma_node_id,created_at")
+            .select("id,name,figma_node_id,created_at", count="exact")
             .order("created_at", desc=True)
             .range(offset, offset + limit - 1)
             .execute()
@@ -176,7 +205,8 @@ def get_all_designs(limit: int = 100, offset: int = 0):
 
         return {
             "success": True,
-            "data": response.data
+            "data": response.data,
+            "total": response.count          # every saved design, not just this page
         }
 
     except Exception as e:
