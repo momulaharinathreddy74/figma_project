@@ -14,7 +14,8 @@ from .grid import Box, absorb_nested, build_tiles, components_from_result, conte
 from .mapping import map_components
 from .validate_page import validate_page
 from .widgets import (NO_BACKDROP, UNVERIFIED_FAMILIES, chain_alpha, fill_or_gradient, _hex as _hex_of, build_widgets, clean_text,
-                      component_texts, extract_shapes, roll_pattern, _box as _node_box, _font, _hidden)
+                      component_texts, extract_shapes, roll_pattern, surface_fill_or_gradient, _box as _node_box, _font,
+                      _hidden)
 
 # Uncalibrated (checked on a few designs only): the page title is the largest loose text that starts in the top
 # PAGE_TITLE_BAND of the frame, outside every component, and is at least PAGE_TITLE_MIN_SIZE px.
@@ -104,6 +105,38 @@ def _orphan_texts(root, claimed, page_box):
     return out
 
 
+LOOSE_SHAPE_TYPES = ("RECTANGLE", "ELLIPSE", "VECTOR", "BOOLEAN_OPERATION")
+
+
+def _loose_surfaces(root, widget_ids, comps):
+    """Visible filled leaf shapes outside every classified widget that hold no component: the buttons, badges,
+    search boxes and header bars that a loose text lies on.  A shape that surrounds a component is a background,
+    not something a text sits on, and is left out.  -> [(area, (x, y, w, h), node)]"""
+    out = []
+
+    def walk(n, top):
+        if n.get("id") in widget_ids or _hidden(n):
+            return
+        if not top and n.get("type") in LOOSE_SHAPE_TYPES and not n.get("children"):
+            x, y, w, h = _node_box(n)
+            if w > 0 and h > 0 and surface_fill_or_gradient(n)[0] and not any(
+                    x <= c["box"].x + c["box"].w / 2 <= x + w and y <= c["box"].y + c["box"].h / 2 <= y + h
+                    for c in comps):
+                out.append((w * h, (x, y, w, h), n))
+        for c in n.get("children") or []:
+            walk(c, False)
+
+    walk(root, True)
+    return out
+
+
+def _surface_under(b, surfaces):
+    """The smallest loose surface whose box contains the centre of the pixel box b, or None."""
+    cx, cy = b[0] + b[2] / 2, b[1] + b[3] / 2
+    hits = [s for s in surfaces if s[1][0] <= cx <= s[1][0] + s[1][2] and s[1][1] <= cy <= s[1][1] + s[1][3]]
+    return min(hits, key=lambda s: (s[0], str(s[2].get("id")))) if hits else None
+
+
 def _page_title_node(orphans, comps, page_box):
     """The largest loose text in the top of the frame that lies outside every component, or None."""
     best = None
@@ -134,7 +167,7 @@ def _recorded_parent(node_id, parents, container_ids):
     return None
 
 
-def _place_parts(parts, comps, raw_idx, bounds, page_box=None):
+def _place_parts(parts, comps, raw_idx, bounds, page_box=None, root_id=None):
     """Parts inside the grid bounds join a tile: text parts by attach_target (the component containing them,
     else a sibling under their recorded parent, else the nearest), fill-only parts (no text, a visible fill)
     only the component whose box contains them (drawn as a background rectangle).
@@ -163,7 +196,8 @@ def _place_parts(parts, comps, raw_idx, bounds, page_box=None):
             not_placed.append({**info, "reason": "no text and no visible fill"})
             continue
 
-        target, how = attach_target((b["x"], b["y"], b["width"], b["height"]), comps, p.get("parent_id"),
+        target, how = attach_target((b["x"], b["y"], b["width"], b["height"]), comps,
+                                    None if p.get("parent_id") == root_id else p.get("parent_id"),
                                     contained_only=not has_text)
         if target is None:
             not_placed.append({**info, "reason": "fill-only part lies inside no tile"})
@@ -334,7 +368,8 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
 
     parts = [p for p in all_parts if p.get("id") not in tiled_part_ids]
     if comps and grid.get("bounds"):
-        part_extras, parts_placed, parts_not_placed = _place_parts(parts, comps, raw_idx, grid["bounds"], page_box)
+        part_extras, parts_placed, parts_not_placed = _place_parts(parts, comps, raw_idx, grid["bounds"], page_box,
+                                                                        root.get("id"))
         for cid, nodes in part_extras.items():
             extras[cid] = extras[cid] + nodes
     else:
@@ -349,12 +384,23 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
         claimed = {w.get("id") for w in result["widgets"]} | {p.get("id") for p in result.get("parts", [])}
         orphans = _orphan_texts(root, claimed, page_box)
         page_title_node = _page_title_node(orphans, comps, page_box)
-        containers = {s.get("id") for s in result.get("skeleton", []) if s.get("role") == "container"} | {
-            c.get("parent_id") for c in comps if c.get("parent_id")}
+        # the page frame is not a group the classifier recorded; a container that holds the page's tiles is only as
+        # good as the nearest tile, which attach_target already tries last
+        containers = ({s.get("id") for s in result.get("skeleton", []) if s.get("role") == "container"} | {
+            c.get("parent_id") for c in comps if c.get("parent_id")}) - {root.get("id")}
+        surfaces = _loose_surfaces(root, {w.get("id") for w in result["widgets"]}, comps)
         for node in orphans:
             if node is page_title_node:
                 continue
             x, y, w, h = _node_box(node)
+            under = _surface_under((x, y, w, h), surfaces)
+            if under is not None:
+                # a text lying on a button, badge, search box or header bar that no tile draws belongs to that
+                # shape: handing it to a tile would show it without its background (white text on white)
+                parts_not_placed.append({"node_id": node.get("id"), "label": None,
+                                         "bbox": [round(x), round(y), round(w), round(h)],
+                                         "reason": f"text lies on a loose shape ({under[2].get('name')!r}) that no tile draws"})
+                continue
             target, how = attach_target((x, y, w, h), comps, _recorded_parent(node.get("id"), parents, containers))
             extras[target["id"]].append(node)
             loose_text.append({"node_id": node.get("id"), "text": clean_text(node.get("characters"))[:60],

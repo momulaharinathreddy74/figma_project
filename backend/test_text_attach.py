@@ -264,3 +264,81 @@ def test_flat_frame_without_cards_is_an_info_flag_not_attention():
     info = [f for f in out["flags"]["info"] if f["kind"] == "flat_frame"]
     assert len(info) == 1 and "No card rectangles were found to regroup" in info[0]["text"]
     assert not any(f["kind"] == "flat_frame" for f in out["flags"]["attention"])
+
+
+# ---------------------------------------------------------------------------
+# A loose text on a shape that no tile draws stays with that shape
+# ---------------------------------------------------------------------------
+
+def _strip_dashboard(with_bar=True, with_badge=True, parent_is_root=False):
+    """A page-wide container holding a header strip (a bar, a search box, a button label and a badge number: loose
+    shapes and texts that belong to no tile) above two tiles.  Also a loose section title that lies on no shape."""
+    kids = [_text("title", "Recent files", 40, 180, 14)]
+    if with_bar:
+        kids += [_node("bar", "RECTANGLE", 20, 60, 700, 60, fills=_fill(0.95, 0.95, 0.98)),
+                 _text("search", "Search", 40, 80), _text("button", "Upload File", 500, 80)]
+    if with_badge:
+        kids += [_node("badge", "RECTANGLE", 800, 70, 26, 25, fills=_fill(0, 0.4, 1)), _text("count", "3", 808, 74)]
+    tiles = [_group("T1", 20, 250, 400, 300, [_text("t1", "Orders", 30, 260, 14), _text("t1b", "Mon", 30, 500), _text("t1c", "Tue", 90, 500)]),
+             _group("T2", 450, 250, 400, 300, [_text("t2", "Revenue", 460, 260, 14), _text("t2b", "Jan", 460, 500), _text("t2c", "Feb", 520, 500)])]
+    page = _node("page", "FRAME", 0, 0, 1000, 700, name="Page", fills=_fill(1, 1, 1), children=[
+        _node("main", "FRAME", 0, 0, 1000, 700, name="Main", fills=_fill(1, 1, 1), children=kids + tiles)])
+    return page
+
+
+def _strip_result():
+    widgets = [{"id": i, "name": i, "label": "line_chart", "confidence": 0.9, "needs_review": False,
+                "parent_id": "main", "structure": "single_widget"} for i in ("T1", "T2")]
+    return {"widgets": widgets, "parts": [], "skeleton": [{"id": "main", "role": "container", "children": ["T1", "T2"],
+                                                           "non_candidate_children": []}]}
+
+
+def _strip_build(**kw):
+    ids = iter(f"id{i}" for i in range(99))
+    return build_page(_strip_result(), _strip_dashboard(**kw), slide_id="TS050", id_factory=lambda: next(ids))
+
+
+def test_a_loose_text_lying_on_a_shape_no_tile_draws_is_not_given_to_a_tile():
+    page, report = _strip_build()
+    attached = {t["node_id"] for t in report["loose_text_attached"]}
+    assert attached == {"title"}                               # only the title, which lies on no shape, joins a tile
+    unplaced = {u["node_id"]: u["reason"] for u in report["parts_not_placed"]}
+    assert set(unplaced) == {"search", "button", "count"}
+    assert all("lies on a loose shape" in r for r in unplaced.values()) and "'bar'" in unplaced["search"]
+    assert "'badge'" in unplaced["count"] and "'bar'" in unplaced["button"]
+    text = json.dumps(page["widgets"])
+    assert "Search" not in text and "Upload File" not in text and '"3"' not in text and "Recent files" in text
+    assert not report["light_text_without_dark_surface"]
+
+
+def test_the_same_texts_without_their_shapes_are_attached_by_the_cascade():
+    page, report = _strip_build(with_bar=False, with_badge=False)
+    assert {t["node_id"] for t in report["loose_text_attached"]} == {"title"}      # nothing else is loose in this variant
+    raw = _strip_dashboard(with_bar=False, with_badge=False)
+    raw["children"][0]["children"] += [_text("search", "Search", 40, 80)]
+    ids = iter(f"id{i}" for i in range(99))
+    page, report = build_page(_strip_result(), raw, slide_id="TS051", id_factory=lambda: next(ids))
+    got = {t["node_id"]: t for t in report["loose_text_attached"]}
+    assert "search" in got and got["search"]["into"] == "T1"                  # no shape under it: the cascade attaches it
+    assert not any(u["node_id"] == "search" for u in report["parts_not_placed"])
+
+
+def test_a_shape_that_surrounds_a_component_is_a_background_not_something_a_text_sits_on():
+    raw = _strip_dashboard(with_bar=False, with_badge=False)
+    raw["children"][0]["children"].insert(0, _node("backdrop", "RECTANGLE", 10, 140, 900, 440, fills=_fill(0.9, 0.9, 0.9)))
+    ids = iter(f"id{i}" for i in range(99))
+    page, report = build_page(_strip_result(), raw, slide_id="TS052", id_factory=lambda: next(ids))
+    assert "title" in {t["node_id"] for t in report["loose_text_attached"]}       # the title lies on the backdrop, and still joins
+    assert not [u for u in report["parts_not_placed"] if u["node_id"] == "title"]
+
+
+def test_the_page_frame_is_never_a_recorded_parent_for_parts():
+    from generator.build_page import _place_parts
+    comps = [_c("a", 0, 0, 100, 100, "root"), _c("b", 200, 0, 100, 100, "root")]
+    node = _text("p", "Loose", 130, 20)
+    part = {"id": "p", "label": "other", "parent_id": "root"}
+    _, placed, _ = _place_parts([part], comps, {"p": node}, (0, 0, 300, 100), None, root_id="root")
+    assert placed[0]["how"] == "nearest"
+    _, placed, _ = _place_parts([dict(part, parent_id="group")], [dict(c, parent_id="group") for c in comps],
+                                {"p": node}, (0, 0, 300, 100), None, root_id="root")
+    assert placed[0]["how"] == "parent"
