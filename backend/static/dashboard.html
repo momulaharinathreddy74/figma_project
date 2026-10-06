@@ -144,7 +144,10 @@
     #gen-card pre { background: #fff; color: #000; border: 1px solid #000; border-radius: 0; padding: 8px;
       max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 4px 0; }
     .pk-cell { font-size: 12px; }
-    .pk-in { width: 110px; display: inline; margin: 0 4px 4px 0; }
+    input.pk-in { width: 150px; display: inline; margin: 0 4px 4px 0; padding: 3px 6px; font-size: 12px; }
+    input.pk-in[data-pk="slide_name"] { width: 260px; }
+    input.pk-in[data-pk="slide_id"] { width: 80px; }
+    .pk-label { display: inline; margin: 0 10px 0 0; font-size: 12px; font-weight: 400; }
     .pk-target { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #444; }
     .pk-edit { font-size: 11px; }
     .pk-warn, .pk-err { color: var(--flag); }
@@ -184,8 +187,8 @@
       <button class="gbtn" id="batch-zip" onclick="downloadZip()" disabled>Download zip</button>
       <span id="batch-progress" style="font-size:12px;margin-left:8px;"></span>
       <div style="font-size:12px;margin:6px 0;">
-        Subject area <input type="text" class="pk-in" id="shared-subject" placeholder="e.g. sales">
-        Topic <input type="text" class="pk-in" id="shared-topic" placeholder="e.g. ecommerce">
+        <label class="pk-label">Subject area <input type="text" class="pk-in" id="shared-subject" placeholder="e.g. sales"></label>
+        <label class="pk-label">Topic <input type="text" class="pk-in" id="shared-topic" placeholder="e.g. ecommerce"></label>
         <span id="shared-warn" class="pk-warn"></span>
       </div>
       <div class="gen-note">Subject area and topic apply to every ticked design (lowercase letters, digits, - or _; they are
@@ -379,9 +382,10 @@
         const pk = document.createElement("tr");           // where this design goes + its result, shown while ticked
         pk.hidden = !st.sel;
         const field = f => `<input type="text" class="pk-in" data-pk="${f}" data-id="${esc(id)}" value="${esc(st[f])}" ` +
-          `placeholder="${f.replace("_", " ")}"${f === "slide_id" ? ' maxlength="5" style="width:80px"' : ""}>`;
+          `placeholder="${f.replace("_", " ")}" title="${f.replace("_", " ")}"${f === "slide_id" ? ' maxlength="5"' : ""}>`;
+        const own = f => `<label class="pk-label">${f === "topic" ? "Topic" : "Subject area"} ${field(f)}</label>`;
         pk.innerHTML = `<td></td><td colspan="4" class="pk-cell">` + PK_ROW.map(field).join("") +
-          `<a href="#" class="pk-edit" data-edit="${esc(id)}"></a><div class="pk-own">${PK_OWN.map(field).join("")}</div>` +
+          `<a href="#" class="pk-edit" data-edit="${esc(id)}"></a><div class="pk-own">${PK_OWN.map(own).join("")}</div>` +
           `<div class="pk-target"></div><div class="pk-warn"></div><div class="pk-status"></div></td>`;
         tbody.appendChild(pk);
         pkRows.set(id, pk);
