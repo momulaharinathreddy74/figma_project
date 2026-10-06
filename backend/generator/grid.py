@@ -292,5 +292,6 @@ def components_from_result(result, raw_document):
             continue
         comps.append({"id": w["id"], "name": w.get("name"), "label": w.get("label"),
                       "confidence": w.get("confidence"), "needs_review": w.get("needs_review"),
+                      "parent_id": w.get("parent_id"),
                       "box": Box(b["x"], b["y"], b["width"], b["height"])})
     return comps, page, missing

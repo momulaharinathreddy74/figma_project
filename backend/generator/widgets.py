@@ -16,7 +16,7 @@ import re
 from .chart_geometry import classify_chart_shapes, detect_bars
 from .chart_values import (arc_colours, axis_range, background_colours, bar_colour, bar_values, line_colour,
                             donut_segments, find_ticks, parse_number, placeholder_values,
-                           values_for_categories)
+                            tick_label_ids, value_labels, values_for_categories)
 
 CHART_OFF = {
     "chartTopMargin": "0", "chartLeftMargin": "0",
@@ -276,7 +276,8 @@ def _place_rolls_below_labels(out):
 def extract_texts(raw, box):
     """TEXT nodes under `raw` -> [{id, text, x, y, w, h, size, font, bold, color, groups, roll}].
 
-    x/y are relative to the component box (top-left origin).  Text is cleaned (zero-width
+    x/y are relative to the component box (top-left origin) and may be negative for a text that lies
+    outside the box (a loose text attached to the component); emission pins them inside the tile.  Text is cleaned (zero-width
     characters removed, whitespace collapsed).  A digit-roll counter is replaced by its first
     line, and runs of single-character nodes are joined; both are marked roll=True.  Hidden
     (invisible / opacity 0) nodes are skipped.  `groups` = lowercase names of the ancestors.
@@ -296,8 +297,8 @@ def extract_texts(raw, box):
             if text:
                 x, y, w, h = _box(n)
                 fam, size, bold = _font(n)
-                out.append({"id": n.get("id"), "text": text, "x": max(0, round(x - box.x)),
-                            "y": max(0, round(y - box.y)), "w": round(w), "h": round(h), "size": size or 12,
+                out.append({"id": n.get("id"), "text": text, "x": round(x - box.x),
+                            "y": round(y - box.y), "w": round(w), "h": round(h), "size": size or 12,
                             "font": fam or DEFAULT_FONT, "bold": bold, "color": solid_fill(n) or DEFAULT_COLOR,
                             "groups": groups, "roll": roll, "moved": False})
         for c in n.get("children") or []:
@@ -573,21 +574,42 @@ def component_texts(raw, box, extra_raw=(), roll_override=None):
 # Templates
 # ---------------------------------------------------------------------------
 
-def _text_item(prefix, n, t, box_w):
+def _pinned(texts):
+    """(x, y) per text, inside the tile: a text from outside the tile (a negative offset) is pinned to its
+    edge, and those pinned above the tile are stacked in reading order so that they do not overlap."""
+    out, floor = [], 0
+    for t in texts:
+        x, y = max(0, t["x"]), t["y"]
+        if y < 0:
+            y = floor
+            floor = y + round(t["size"] * 1.4)
+        out.append((x, y))
+    return out
+
+
+def _signed(expr, v):
+    return f"{expr}+{v}" if v >= 0 else f"{expr}-{-v}"
+
+
+def _text_item(prefix, n, t, box_w, pos=None, dx=0, dy=0):
+    """One annotation text item, left-anchored.  `pos` = the pinned (x, y); dx/dy shift it for a widget whose
+    own chart margins differ from the tile's origin."""
+    x, y = pos if pos is not None else (max(0, t["x"]), max(0, t["y"]))
     item = {"id": f"{prefix}-text-{n}", "type": "text", "text": t["text"],
-            "x": f"$chartLeftMargin+{t['x']}", "y": f"$chartTopMargin+{t['y']}",
+            "x": _signed("$chartLeftMargin", x + dx), "y": _signed("$chartTopMargin", y + dy),
             "fontSize": str(t["size"]), "font": t["font"], "color": t["color"]}
     if t["bold"]:
         item["bold"] = "1"
-    wrap = int(box_w - t["x"])
+    wrap = int(box_w - x)
     if wrap > 0 and t["w"] >= wrap * 0.9:      # only wrap text that actually fills the line
         item["wrapWidth"] = str(wrap)
     return item
 
 
-def _annotation_group(prefix, texts, box):
-    return {"id": f"{prefix}-section", "textAlign": "left",
-            "items": [_text_item(prefix, i + 1, t, box.w) for i, t in enumerate(texts)]}
+def _annotation_group(prefix, texts, box, dx=0, dy=0, gid=None):
+    pos = _pinned(texts)
+    return {"id": gid or f"{prefix}-section", "textAlign": "left",
+            "items": [_text_item(prefix, i + 1, t, box.w, p, dx, dy) for i, (t, p) in enumerate(zip(texts, pos))]}
 
 
 def _static(widget_id, slide_id, n, data):
@@ -714,29 +736,36 @@ def _is_text_line(t):
     return any(ch.isalnum() for ch in t["text"])
 
 
+def _kept_texts(texts, consumed):
+    """The real text lines of a component that its template does not consume (`consumed` = text node ids),
+    in reading order: headline values, subtitles, buttons, legend text, unaligned numbers.  A chart template
+    writes them as annotation text instead of dropping them."""
+    return [t for t in texts if _is_text_line(t) and t["id"] not in consumed]
+
+
 def text_loss(comp, raw, extra_raw, notes):
     """(total, lost) for a chart/bar template.  A text line counts as USED when its text node is in the
-    emitted set (chart title/subtitle, bar-pair labels and values), was consumed as an axis label or legend
-    entry, or - when the chart has valid axis categories - is numeric (axis ticks and values are consumed on
-    purpose).  Lost = real lines (see _is_text_line) that are none of these."""
+    emitted set (chart title/subtitle, bar-pair labels and values) or was consumed as an axis label, tick,
+    legend entry, bar value label or donut segment.  Lost = real lines (see _is_text_line) that are none of
+    these; texts the template merely keeps as annotation ("kept") are not counted as used."""
     lines = [t for t in component_texts(raw, comp["box"], extra_raw, comp.get("roll_override")) if _is_text_line(t)]
     used = set()
     for kind, val in notes:
         if kind in ("emitted", "used"):
             used |= val
-    axis = any(k == "axis_valid" for k, _ in notes)
-    lost = [t for t in lines if t["id"] not in used and not (axis and _is_numeric(t["text"]))]
+    lost = [t for t in lines if t["id"] not in used]
     return len(lines), len(lost)
 
 
 def _text_loss_guard(comp, raw, slide_id, n, new_id, extra_raw, widgets, local):
-    """A chart or bar template that would silently drop all, or more than half, of its component's text
-    lines is replaced by a text panel (annotation-only column2d) that keeps the text, with a
-    needs-attention reason.  Genuine charts (their axis labels, legends and ticks are used) are untouched."""
+    """A component labelled as a chart whose template finds nothing to chart in it (not one line is a title,
+    axis label, tick, legend entry, value or segment) is not a chart: it becomes a text panel (annotation-only
+    column2d) that keeps the text, with a needs-attention reason.  A real chart is never replaced: whatever
+    its template does not consume is kept as annotation text (see _kept_texts), so no line is lost silently."""
     if comp.get("family") not in ("bar", "line", "donut"):
         return widgets
     total, lost = text_loss(comp, raw, extra_raw, local)
-    if not total or not (lost == total or lost * 2 > total):
+    if not total or lost != total:
         return widgets
     # keep what explains the situation (review reasons, invalid categories); drop the chart's own bookkeeping
     local[:] = [x for x in local if x[0] in ("review", "invalid_categories")]
@@ -790,6 +819,12 @@ def _build_widgets(comp, raw, slide_id, n, new_id, extra_raw=(), notes=None):
             notes.append(("unverified", "bar2d+msBar2d pair"))
             notes.append(("emitted", {t["id"] for t in labels + values}))
             pair, source = _bar_pair(labels, values, slide_id, n, [wid, new_id()], prefix)
+            kept = _kept_texts(texts, {t["id"] for t in labels + values})
+            if kept:                    # title, subtitle and any other text of the component sit on the labels widget
+                pair[0]["annotations"]["groups"].append(_annotation_group(
+                    prefix, kept, box, dx=-int(BAR_LABELS_CHART["chartLeftMargin"]),
+                    dy=-int(BAR_LABELS_CHART["chartTopMargin"]), gid=f"{prefix}-text"))
+                notes.append(("kept", [(t["id"], t["text"]) for t in kept]))
             notes.append(("values", source))
             found = detect_bars(shapes, box)
             colour = bar_colour(found[1], background_colours(shapes, box)) if found else None
@@ -858,6 +893,7 @@ def _single_widget(comp, texts, shapes, slide_id, n, widget_id, prefix, notes):
                 w["type"] = "bar2d" if comp.get("orientation") == "horizontal" else "column2d"
                 notes.append(("unverified", "vertical bar chart"))
         vals, source, palette = None, "none", None
+        axis_ticks = find_ticks(texts, exclude, box) if fam in ("bar", "line") else []     # the tick row/column
         bg = background_colours(shapes, box)
         if fam == "donut":
             segs = donut_segments(texts, chip_texts(texts, shapes, box) | {id(t) for t in head})   # legend names pair too
@@ -874,6 +910,8 @@ def _single_widget(comp, texts, shapes, slide_id, n, widget_id, prefix, notes):
             if found:
                 orient, bars = found
                 ticks = find_ticks(texts, exclude, box, bars, orient)
+                axis_ticks = ticks
+                notes.append(("used", value_labels(texts, bars, orient)))      # drawn by the chart itself
                 bvals, source = bar_values(bars, orient, ticks)
                 palette = bar_colour(bars, bg)
                 vals = values_for_categories(bars, bvals, orient, nodes if cats is labels else [])
@@ -882,7 +920,7 @@ def _single_widget(comp, texts, shapes, slide_id, n, widget_id, prefix, notes):
                 elif source == "axis_ticks":
                     notes.append(("used", {t["id"] for _, _, t in ticks}))
         else:                                           # line / area: only bounding boxes, so placeholder values
-            ticks = find_ticks(texts, exclude, box)
+            ticks = axis_ticks
             lo, hi = axis_range(ticks)
             vals, source = placeholder_values(len(cats), lo, hi), "placeholder"
             palette = line_colour(shapes, box, bg)
@@ -901,10 +939,22 @@ def _single_widget(comp, texts, shapes, slide_id, n, widget_id, prefix, notes):
         if (bool(labels) if fam == "donut" else cats is labels):
             notes.append(("used", {t["id"] for t in nodes}))
             notes.append(("axis_valid", True))
-        # ticks, legend and axis text only feed the data; the chart keeps title/subtitle
-        if head:
-            w["annotations"] = {"groups": [_annotation_group(prefix, head, box)]}
+        if fam in ("bar", "line"):                  # numbers that line up as the axis' tick column/row are the axis
+            notes.append(("used", {t["id"] for _, _, t in axis_ticks} | tick_label_ids(texts, exclude, box)))
+        # the template consumes categories, ticks, legend entries and segments; the title and subtitle, and every
+        # other text line (a headline value, a button, legend text, a stray number), are kept as annotation text
+        consumed = {t["id"] for t in head}
+        for kind, val in notes:
+            if kind == "used":
+                consumed |= val
+        kept = _kept_texts(texts, consumed)
+        shown = {t["id"] for t in head + kept}
+        shown_texts = [t for t in texts if t["id"] in shown]
+        if shown_texts:
+            w["annotations"] = {"groups": [_annotation_group(prefix, shown_texts, box)]}
         notes.append(("emitted", {t["id"] for t in head}))
+        if kept:
+            notes.append(("kept", [(t["id"], t["text"]) for t in kept]))
         if vals is None or len(vals) != len(cats):
             vals = [0] * len(cats)
         w["dataRequest"] = _static(widget_id, slide_id, n, [{"label": c, "value": v} for c, v in zip(cats, vals)])

@@ -596,7 +596,8 @@
           group("Normalisations (digit-roll numbers joined or moved)", infoKinds(["digit_roll"]), "") +
           group("Page chrome left out", infoKinds(["chrome_excluded"]), "") +
           group("Components outside the page frame (left out of the grid)", infoKinds(["outside_frame"]), "") +
-          group("Page background not in the export (contrast not checked)", infoKinds(["unknown_backdrop"]), "")
+          group("Page background not in the export (contrast not checked)", infoKinds(["unknown_backdrop"]), "") +
+          group("Frame is mostly flat (nothing regrouped)", infoKinds(["flat_frame"]), "")
         : '<div class="gen-note">No info notes.</div>');
       h += "<h2>Unplaced parts</h2>" + (unplaced.length
         ? "<ul>" + cap(unplaced).map(u => `<li>${esc(u.name || u.node_id)} <code>${esc(u.node_id)}</code> — ` +

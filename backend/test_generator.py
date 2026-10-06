@@ -345,26 +345,29 @@ def test_rule1_legend_from_named_group_or_marker_with_full_text():
     assert w["chart"]["paletteColors"] == "#FF0000,#0000FF,#00FF00" and notes == []
 
 
-def test_rule1_axis_row_only_drops_chips_and_punctuation_and_falls_back():
+def test_rule1_axis_row_only_keeps_chip_text_and_a_lone_number_as_annotations_and_falls_back():
     chip = _shape("chip", "tab", "RECTANGLE", 200, 250, 70, 24, _fill(0.9, 0.9, 0.95))
     raw = _frame([_txt("t", "Orders", 10, 5, 18), chip, _txt("c", "Weekly", 210, 255),
                   _txt("p", "|", 120, 250), _txt("1", "Mon", 10, 250), _txt("2", "Tue", 60, 250),
                   _txt("3", "Wed", 110, 250), _txt("y", "50", 10, 120)])
     w, notes = _notes_widget("line_chart", raw)
-    assert _cats(w) == ["Mon", "Tue", "Wed"] and notes == []
+    assert _cats(w) == ["Mon", "Tue", "Wed"]
+    # nothing is dropped silently: the chip's text and a lone number (it lines up with no axis) stay as annotation
+    # text; only punctuation-only strings are decorative
+    assert _all_text(w) == ["Orders", "50", "Weekly"] and notes == [("kept", [("y", "50"), ("c", "Weekly")])]
     # fewer than two valid categories -> generic fallback + review note
     w2, notes2 = _notes_widget("line_chart", _frame([_txt("t", "Orders", 10, 5, 18), _txt("1", "Mon", 10, 250)]))
     assert _cats(w2) == ["Category 1", "Category 2", "Category 3"]
     assert ("review", "fewer than 2 valid axis categories found; generic categories used") in notes2
 
 
-def test_rule2_donut_ticks_and_legend_never_become_annotations():
+def test_rule2_donut_legend_is_consumed_but_the_centre_value_is_kept():
     raw = _frame([_txt("t", "Share", 10, 5, 18), _txt("s", "by platform", 10, 30, 12),
                   _txt("n", "45%", 150, 120),
                   _shape("m", "dot", "ELLIPSE", 10, 250, 10, 10, _fill(1, 0, 0)), _txt("a", "iOS", 26, 248),
                   _shape("m2", "dot", "ELLIPSE", 10, 270, 10, 10, _fill(0, 0, 1)), _txt("b", "Web", 26, 268)])
     w, _ = _notes_widget("donut_chart", raw)
-    assert _all_text(w) == ["Share", "by platform"]               # title + subtitle only
+    assert _all_text(w) == ["Share", "by platform", "45%"]        # legend entries feed the chart; the 45% is kept
     assert w["chart"]["paletteColors"] == "#FF0000,#0000FF"       # legend marker colours reused
 
 
@@ -463,7 +466,8 @@ def test_rule9_parts_with_text_inside_bounds_join_the_nearest_tile():
                           for i, r in enumerate(rows)],
               "parts": [{"id": "p1", "label": "header"}, {"id": "p2", "label": "other"}], "skeleton": []}
     page, report = build_page(result, raw, slide_id="TS004", include_chrome=True)
-    assert report["parts_placed"] == [{"node_id": "p1", "label": "header", "bbox": [220, 30, 100, 20], "into": "1", "as": "text"}]
+    assert report["parts_placed"] == [{"node_id": "p1", "label": "header", "bbox": [220, 30, 100, 20], "into": "1", "as": "text",
+                                       "how": "containment"}]
     assert [(x["node_id"], x["bbox"], x["reason"]) for x in report["parts_not_placed"]] == \
         [("p2", [220, 300, 100, 20], "no text and no visible fill")]
     assert "Extra title" in _all_text(page["widgets"][1])
@@ -546,18 +550,20 @@ def _legend_tree(colours, controls=False, xs=None, texts=("Alpha", "Beta", "Gamm
 def test_followup2_legend_needs_two_distinct_aligned_solid_markers():
     ok = _legend_tree([(1, 0, 0), (0, 1, 0), (0, 0, 1)])
     assert _cats(_notes_widget("donut_chart", ok)[0]) == ["Alpha", "Beta", "Gamma"]
-    for bad, why in ((_legend_tree([(1, 0, 0)] * 3), "one colour"),
-                     (_legend_tree([(1, 0, 0), (0, 1, 0), (0, 0, 1)], controls=True), "controls"),
-                     (_legend_tree([(1, 0, 0), (0, 1, 0), (0, 0, 1)], texts=("Show Value", "Chart", "Table")), "names"),
-                     (_legend_tree([(1, 0, 0), (0, 1, 0), (0, 0, 1)], xs=[10, 80, 30], ys=[200, 230, 280]), "not aligned"),
-                     (_legend_tree([(1, 0, 0)], texts=("Only",)), "single")):
+    abc = ("Alpha", "Beta", "Gamma")
+    for bad, why, names in ((_legend_tree([(1, 0, 0)] * 3), "one colour", abc),
+                            (_legend_tree([(1, 0, 0), (0, 1, 0), (0, 0, 1)], controls=True), "controls", abc),
+                            (_legend_tree([(1, 0, 0), (0, 1, 0), (0, 0, 1)], texts=("Show Value", "Chart", "Table")),
+                             "names", ("Show Value", "Chart", "Table")),
+                            (_legend_tree([(1, 0, 0), (0, 1, 0), (0, 0, 1)], xs=[10, 80, 30], ys=[200, 230, 280]),
+                             "not aligned", abc),
+                            (_legend_tree([(1, 0, 0)], texts=("Only",)), "single", ("Only",))):
         w, notes = _notes_widget("donut_chart", bad)
         assert any(k == "review" and "legend rejected" in v for k, v in notes), why
-        if why == "single":                      # only one text is lost: still a chart with generic segments
-            assert _cats(w) == ["Segment 1", "Segment 2"], why
-        else:                                    # the rejected legend text would be lost: kept as a text panel
-            assert w["type"] == "column2d" and "Alpha" in _all_text(w) + ["Alpha"], why
-            assert any("used a text panel" in v for k, v in notes), why
+        # still a chart with generic segments; the rejected legend's text is kept as annotation text, never lost
+        assert w["type"] == "doughnut2d" and _cats(w) == ["Segment 1", "Segment 2"], why
+        assert _all_text(w) == ["Share", *names], why
+        assert not any("used a text panel" in v for k, v in notes), why
 
 
 def test_followup2_validate_legend_reasons():
@@ -571,7 +577,7 @@ def test_followup3_repeated_or_identical_categories_are_invalid_and_listed():
     raw = _frame([_txt("t", "Customers", 10, 5, 16)] + [_txt(f"d{i}", "Sun", 10 + i * 50, 250) for i in range(5)])
     notes = []
     w = build_widget(_comp("line_chart"), raw, "TS001", 1, "id", notes=notes)
-    assert w["type"] == "column2d" and _all_text(w) == ["Customers"] + ["Sun"] * 5      # texts kept in a text panel
+    assert w["type"] == "line" and _all_text(w) == ["Customers"] + ["Sun"] * 5          # invalid labels kept as annotation text
     inv = [v for k, v in notes if k == "invalid_categories"][0]
     assert inv["values"] == ["Sun"] * 5 and inv["node_ids"] == [f"d{i}" for i in range(5)]
     assert any(k == "review" and "repeat the same value" in v for k, v in notes)

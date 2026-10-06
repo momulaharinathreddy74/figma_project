@@ -169,9 +169,11 @@ def build_flags(report, layout, source):
                      "where": f"{e.get('name') or e['node_id']} ({e.get('label')})", "text": e["reason"]})
     rg = report.get("regroup") or {}
     if rg.get("flat_frame"):
+        # regrouped by position: needs attention.  Flat by the numbers but nothing to regroup: info only (the
+        # gate also counts separators and a loose title as ungrouped shapes, so it can fire on a grouped design)
         what = ("Components were regrouped by position" if rg.get("regrouped")
                 else "No card rectangles were found to regroup")
-        attention.append({"kind": "flat_frame", "text": (
+        (attention if rg.get("regrouped") else info).append({"kind": "flat_frame", "text": (
             f"Frame is mostly flat ({rg['bare_leaves']} of {rg['children']} children are ungrouped shapes). "
             f"{what} and results may be unreliable.")})
     for e in report.get("outside_frame", []):

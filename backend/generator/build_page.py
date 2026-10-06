@@ -14,7 +14,12 @@ from .grid import Box, absorb_nested, build_tiles, components_from_result, conte
 from .mapping import map_components
 from .validate_page import validate_page
 from .widgets import (NO_BACKDROP, UNVERIFIED_FAMILIES, chain_alpha, fill_or_gradient, _hex as _hex_of, build_widgets, clean_text,
-                      component_texts, extract_shapes, roll_pattern)
+                      component_texts, extract_shapes, roll_pattern, _box as _node_box, _font, _hidden)
+
+# Uncalibrated (checked on a few designs only): the page title is the largest loose text that starts in the top
+# PAGE_TITLE_BAND of the frame, outside every component, and is at least PAGE_TITLE_MIN_SIZE px.
+PAGE_TITLE_BAND = 0.25
+PAGE_TITLE_MIN_SIZE = 16
 
 
 def _index(node, out, parents, parent=None):
@@ -40,9 +45,99 @@ def _has_text(node):
     return any(_has_text(c) for c in node.get("children") or [])
 
 
+def _overlap_area(b, c):
+    """Area of the intersection of the pixel box b = (x, y, w, h) with the Box c."""
+    ix = max(0.0, min(b[0] + b[2], c.x1) - max(b[0], c.x))
+    iy = max(0.0, min(b[1] + b[3], c.y1) - max(b[1], c.y))
+    return ix * iy
+
+
+def attach_target(b, comps, parent_id=None, contained_only=False):
+    """-> (component, how) for a loose node (a part, a text) with the pixel box b = (x, y, w, h).
+
+    In this order: (1) the component whose box contains the node's centre (the largest overlap if several);
+    (2) the sibling components under the parent the classifier recorded (`parent_id`), the nearest by distance;
+    (3) the nearest component overall.  Ties are always broken by the larger overlap, then the smaller
+    component, then the component id: never by tree order.  contained_only: step 1 only (None otherwise)."""
+    cx, cy = b[0] + b[2] / 2, b[1] + b[3] / 2
+
+    def tie(c):
+        return (c["box"].w * c["box"].h, str(c["id"]))
+
+    inside = [c for c in comps if c["box"].x <= cx <= c["box"].x1 and c["box"].y <= cy <= c["box"].y1]
+    if inside:
+        return min(inside, key=lambda c: (-_overlap_area(b, c["box"]),) + tie(c)), "containment"
+    if contained_only or not comps:
+        return None, None
+
+    def key(c):
+        bx = c["box"]
+        dx = max(bx.x - cx, 0, cx - bx.x1)
+        dy = max(bx.y - cy, 0, cy - bx.y1)
+        return (dx * dx + dy * dy, -_overlap_area(b, bx)) + tie(c)
+
+    sibs = [c for c in comps if parent_id is not None and c.get("parent_id") == parent_id]
+    if sibs:
+        return min(sibs, key=key), "parent"
+    return min(comps, key=key), "nearest"
+
+
+def _orphan_texts(root, claimed, page_box):
+    """Visible text nodes that no classified widget or part owns: the texts the classifier never labels
+    (TEXT nodes are not candidates), loose under the page frame or inside a committed container, and the
+    texts of small non-candidate groups.  Texts outside the page frame are left out."""
+    out = []
+
+    def walk(n):
+        if n.get("id") in claimed or _hidden(n):
+            return
+        if n.get("type") == "TEXT":
+            if clean_text(n.get("characters")):
+                x, y, w, h = _node_box(n)
+                if page_box.w <= 0 or (page_box.x <= x + w / 2 <= page_box.x1 and page_box.y <= y + h / 2 <= page_box.y1):
+                    out.append(n)
+            return
+        for c in n.get("children") or []:
+            walk(c)
+
+    walk(root)
+    return out
+
+
+def _page_title_node(orphans, comps, page_box):
+    """The largest loose text in the top of the frame that lies outside every component, or None."""
+    best = None
+    for n in orphans:
+        x, y, w, h = _node_box(n)
+        size = _font(n)[1]
+        text = clean_text(n.get("characters"))
+        if size is None or size < PAGE_TITLE_MIN_SIZE or not any(ch.isalpha() for ch in text):
+            continue                                  # a title is words: not a large number or a symbol
+        if page_box.h > 0 and y - page_box.y > PAGE_TITLE_BAND * page_box.h:
+            continue
+        cx, cy = x + w / 2, y + h / 2
+        if any(c["box"].x <= cx <= c["box"].x1 and c["box"].y <= cy <= c["box"].y1 for c in comps):
+            continue
+        key = (-size, y, x, str(n.get("id")))
+        if best is None or key < best[0]:
+            best = (key, n)
+    return best[1] if best else None
+
+
+def _recorded_parent(node_id, parents, container_ids):
+    """The nearest raw ancestor of a node that the classifier recorded as a container, or None."""
+    p = parents.get(node_id)
+    while p is not None:
+        if p.get("id") in container_ids:
+            return p.get("id")
+        p = parents.get(p.get("id"))
+    return None
+
+
 def _place_parts(parts, comps, raw_idx, bounds, page_box=None):
-    """Parts inside the grid bounds join a tile: text parts the nearest component, fill-only parts
-    (no text, a visible fill) the component whose box contains them (drawn as a background rectangle).
+    """Parts inside the grid bounds join a tile: text parts by attach_target (the component containing them,
+    else a sibling under their recorded parent, else the nearest), fill-only parts (no text, a visible fill)
+    only the component whose box contains them (drawn as a background rectangle).
 
     Returns (extras {comp_id: [raw nodes]}, placed, not_placed).
     """
@@ -68,17 +163,14 @@ def _place_parts(parts, comps, raw_idx, bounds, page_box=None):
             not_placed.append({**info, "reason": "no text and no visible fill"})
             continue
 
-        def dist(c):
-            bx = c["box"]
-            dx = max(bx.x - cx, 0, cx - bx.x1)
-            dy = max(bx.y - cy, 0, cy - bx.y1)
-            return dx * dx + dy * dy
-        target = min(comps, key=dist)
-        if not has_text and dist(target) > 0:
+        target, how = attach_target((b["x"], b["y"], b["width"], b["height"]), comps, p.get("parent_id"),
+                                    contained_only=not has_text)
+        if target is None:
             not_placed.append({**info, "reason": "fill-only part lies inside no tile"})
             continue
         extras.setdefault(target["id"], []).append(node)
-        placed.append({**info, "into": target["id"], "as": "text" if has_text else "background rectangle"})
+        placed.append({**info, "into": target["id"], "as": "text" if has_text else "background rectangle",
+                       "how": how})
     return extras, placed, not_placed
 
 
@@ -106,7 +198,7 @@ def _parts_to_components(parts, comps, raw_idx, page_box):
         if not (_has_text(node) or fill_or_gradient(node)[0]):
             continue
         new.append({"id": p["id"], "name": p.get("name"), "label": p.get("label"),
-                    "confidence": p.get("confidence"), "needs_review": True,
+                    "confidence": p.get("confidence"), "needs_review": True, "parent_id": p.get("parent_id"),
                     "box": Box(b["x"], b["y"], b["width"], b["height"])})
     new, _ = map_components(new)
     return comps + new, [c["id"] for c in new]
@@ -250,6 +342,24 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
         parts_not_placed = [{"node_id": p.get("id"), "label": p.get("label"), "bbox": None,
                              "reason": "no components"} for p in parts]
 
+    # texts the classifier never labels (loose under the frame, or inside a committed container) are read too:
+    # a large one at the top of the frame is the page title, the others join a component like a text part
+    loose_text, page_title_node = [], None
+    if comps and grid.get("bounds"):
+        claimed = {w.get("id") for w in result["widgets"]} | {p.get("id") for p in result.get("parts", [])}
+        orphans = _orphan_texts(root, claimed, page_box)
+        page_title_node = _page_title_node(orphans, comps, page_box)
+        containers = {s.get("id") for s in result.get("skeleton", []) if s.get("role") == "container"} | {
+            c.get("parent_id") for c in comps if c.get("parent_id")}
+        for node in orphans:
+            if node is page_title_node:
+                continue
+            x, y, w, h = _node_box(node)
+            target, how = attach_target((x, y, w, h), comps, _recorded_parent(node.get("id"), parents, containers))
+            extras[target["id"]].append(node)
+            loose_text.append({"node_id": node.get("id"), "text": clean_text(node.get("characters"))[:60],
+                               "into": target["id"], "how": how})
+
     page_fill = None
     for f in root.get("fills") or []:
         if isinstance(f, dict) and f.get("type") == "SOLID" and f.get("visible", True):
@@ -258,6 +368,7 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
     page_bd = (page_fill, True) if page_fill else NO_BACKDROP
     widgets, tiles, bg_items = [], [], []
     notes_by_comp = {}
+    kept_by_comp = {}
     emitted_by_comp = {}
     value_sources = {}
     invalid_categories = {}
@@ -274,6 +385,7 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
             widgets.extend(ws)
             widget_ids.extend(w["widgetId"] for w in ws)
             notes_by_comp[cid] = [x for x in notes if x[0] in ("review", "unverified")]
+            kept_by_comp[cid] = [{"node_id": i, "text": s} for k, v in notes if k == "kept" for i, s in v]
             src = next((x[1] for x in notes if x[0] == "values"), "none")
             for w in ws:                      # where each chart widget's values came from
                 if w["type"] in ("line", "doughnut2d", "bar2d", "msBar2d") or (
@@ -311,7 +423,9 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
     # all msBar2d widgets share one scale (the company sample's shared-chart-limits group)
     ms_ids = [w["widgetId"] for w in widgets if w["type"] == "msBar2d"]
     widget_groups = [{"type": "shared-chart-limits", "widgetIds": ms_ids}] if len(ms_ids) >= 2 else []
-    if title is None or is_generic_name(title):
+    if page_title_node is not None:               # a large loose text at the top of the frame beats the frame name
+        title = clean_text(page_title_node.get("characters"))
+    elif title is None or is_generic_name(title):
         title = _first_header_text(comps, raw_idx, extras) or title
     page = {
         "contentId": slide_id, "slideId": slide_id, "pageId": id_factory(),
@@ -377,6 +491,11 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
         "parts_tiled": [pid for pid in tiled_part_ids if pid not in skipped_empty and pid in by_id],
         "parts_placed": parts_placed,
         "parts_not_placed": parts_not_placed,
+        "loose_text_attached": loose_text,
+        "page_title": ({"node_id": page_title_node.get("id"), "text": title, "source": "loose text at the top of the frame"}
+                       if page_title_node is not None else
+                       {"node_id": None, "text": page["title"], "source": "frame name / header"}),
+        "chart_text_kept": {cid: kept for cid, kept in kept_by_comp.items() if kept},
         "value_sources": value_sources,
         "chrome_excluded": [{"node_id": c["id"], "name": c.get("name"), "label": c.get("label"),
                              "reason": c["chrome_reason"]} for c in chrome],

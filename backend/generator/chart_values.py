@@ -89,6 +89,41 @@ def find_ticks(texts, exclude_ids, box, bars=None, orientation=None):
 # Bars
 # ---------------------------------------------------------------------------
 
+def tick_label_ids(texts, exclude_ids, box):
+    """Ids of the numeric texts that line up as a vertical axis' tick column: two or more numbers left of the
+    plot sharing a right edge, a left edge or a centre line (find_ticks, used for the values, only follows right
+    edges).  A single number, or numbers that line up with nothing, are content and not ticks."""
+    nums = [(t, parse_number(t["text"])) for t in texts if id(t) not in exclude_ids and t["id"] not in exclude_ids]
+    cand = [(t, v) for t, v in nums if v is not None and t["x"] + t["w"] <= box.w * 0.3]
+    out = set()
+    for key in (lambda tv: tv[0]["x"] + tv[0]["w"], lambda tv: tv[0]["x"], lambda tv: tv[0]["x"] + tv[0]["w"] / 2):
+        out |= {tv[0]["id"] for tv in _best_group(cand, key, 8)}
+    return out
+
+
+VALUE_LABEL_REACH = 2.0      # uncalibrated: a number this many font heights beyond a bar's end is still its value label
+
+
+def value_labels(texts, bars, orientation):
+    """Numeric texts that sit on a bar's end (above or inside a column, right of or inside a horizontal bar):
+    the bar's own value label, which the chart draws itself.  -> set of text node ids."""
+    out = set()
+    for t in texts:
+        if parse_number(t["text"]) is None:
+            continue
+        cx, cy = t["x"] + t["w"] / 2, _cy(t)
+        reach = VALUE_LABEL_REACH * t["size"] + 6
+        for b in bars:
+            if orientation == "bar_horizontal":
+                hit = b["y"] - 2 <= cy <= b["y"] + b["h"] + 2 and b["x"] <= cx <= b["x"] + b["w"] + reach
+            else:
+                hit = b["x"] - 2 <= cx <= b["x"] + b["w"] + 2 and b["y"] - reach <= cy <= b["y"] + b["h"]
+            if hit:
+                out.add(t["id"])
+                break
+    return out
+
+
 def bar_values(bars, orientation, ticks):
     """-> (values aligned with `bars`, source).  Fitted through the ticks when >= 2 usable, else relative."""
     f = fit_axis([(p, v) for p, v, _ in ticks])

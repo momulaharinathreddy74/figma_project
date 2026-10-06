@@ -76,6 +76,8 @@ def find_surface_detail(raw, ancestors=(), backdrop=NO_BACKDROP):
     opacity); with nothing known behind a translucent fill its own colour is used and `known` is False.
     A mask node never counts (see widgets.surface_paint).
     """
+    if raw.get("type") == "TEXT":              # a text node's fill is its glyph colour, never a surface
+        return None, None, False
     inherited = chain_alpha(ancestors)
     behind = behind_of(ancestors, backdrop)
     own, _, known = surface_paint(raw, inherited, behind)
