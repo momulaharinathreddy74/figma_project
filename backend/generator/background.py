@@ -18,8 +18,8 @@ explains, per invisible text, why no suitable surface was drawn behind it.
 import math
 import re
 
-from .widgets import (chain_alpha, extract_shapes, find_chips, has_image_fill, layer_alpha, solid_stroke,
-                      surface_fill_or_gradient)
+from .widgets import (NO_BACKDROP, chain_alpha, extract_shapes, find_chips, has_image_fill, layer_alpha,
+                      next_backdrop, solid_stroke, surface_paint)
 
 PAGE_OUTLINE = {"type": "rectangle-leaf", "borderColor": "#000000", "color": "transparent",
                 "colOffset": 0, "colSpan": 12, "rowOffset": 0, "rowSpan": 12}
@@ -58,24 +58,36 @@ def _descendants(node, depth, alpha=1.0):
     return out
 
 
-def find_surface(raw, ancestors=()):
-    """Return (node, fill_hex) of the component's surface, or (None, None).
+def behind_of(ancestors, backdrop=NO_BACKDROP):
+    """The backdrop (colour, known) a component sits on: the page background `backdrop`, then every
+    ancestor's fill composited over it, outermost first.  ancestors: nearest first, page frame excluded."""
+    cur = backdrop
+    for i in reversed(range(len(ancestors))):
+        cur = next_backdrop(ancestors[i], chain_alpha(ancestors[i + 1:]), cur)
+    return cur
 
-    ancestors: raw ancestors of the component, nearest first, page frame excluded.  A fill counts
-    by its effective alpha (fill opacity x layer opacity x every ancestor's opacity) and never on
-    a mask node (see widgets.surface_fill_or_gradient).
+
+def find_surface_detail(raw, ancestors=(), backdrop=NO_BACKDROP):
+    """Return (node, fill_hex, known) of the component's surface, or (None, None, False).
+
+    ancestors: raw ancestors of the component, nearest first, page frame excluded.  backdrop: the page
+    background as (colour, known), (None, False) when the page frame has no fill.  A fill is composited
+    over the colour behind it by its effective alpha (fill opacity x layer opacity x every ancestor's
+    opacity); with nothing known behind a translucent fill its own colour is used and `known` is False.
+    A mask node never counts (see widgets.surface_paint).
     """
     inherited = chain_alpha(ancestors)
-    own, _ = surface_fill_or_gradient(raw, inherited)
+    behind = behind_of(ancestors, backdrop)
+    own, _, known = surface_paint(raw, inherited, behind)
     if own:
-        return raw, own
+        return raw, own, known
     total = _area(raw) or 1.0
     kids = []
     for k, a in _descendants(raw, SURFACE_DEPTH, inherited):
         if k.get("type") in SHAPE_TYPES and _area(k) / total >= MIN_COVER:
-            f = surface_fill_or_gradient(k, a)[0]
+            f, _, kn = surface_paint(k, a, behind)
             if f:
-                kids.append((k, f))
+                kids.append((k, f, kn))
     named = [kf for kf in kids if BG_NAME.search(kf[0].get("name") or "")]
     if named:
         return max(named, key=lambda kf: _area(kf[0]))
@@ -83,10 +95,16 @@ def find_surface(raw, ancestors=()):
     if rects:
         return max(rects, key=lambda kf: _area(kf[0]))
     for i, a in enumerate(ancestors):
-        f = surface_fill_or_gradient(a, chain_alpha(ancestors[i + 1:]))[0]
+        f, _, kn = surface_paint(a, chain_alpha(ancestors[i + 1:]), behind_of(ancestors[i + 1:], backdrop))
         if f:
-            return a, f
-    return None, None
+            return a, f, kn
+    return None, None, False
+
+
+def find_surface(raw, ancestors=(), backdrop=NO_BACKDROP):
+    """(node, fill_hex) of the component's surface, or (None, None); see find_surface_detail."""
+    node, fill, _ = find_surface_detail(raw, ancestors, backdrop)
+    return node, fill
 
 
 def light_chips(texts, shapes, box, emitted=None):
@@ -142,10 +160,11 @@ def _rect_path(tile, box, r, warnings, label, unit=None):
     return p
 
 
-def _extra_surface(extra, box):
-    """Surface rect of an absorbed component / placed part, relative to the tile's component box."""
+def _extra_surface(extra, box, backdrop=NO_BACKDROP):
+    """Surface rect of an absorbed component / placed part, relative to the tile's component box;
+    `backdrop` = (colour, known) behind it (the tile's surface, else the page background)."""
     raw = extra["raw"]
-    node, fill = find_surface(raw)
+    node, fill, known = find_surface_detail(raw, (), backdrop)
     b = raw.get("absoluteBoundingBox") or {}
     if not fill or not b:
         return None
@@ -155,7 +174,7 @@ def _extra_surface(extra, box):
         radius = 0.0
     return {"x": round(b["x"] - box.x), "y": round(b["y"] - box.y), "w": round(b["width"]),
             "h": round(b["height"]), "fill": fill, "stroke": solid_stroke(node) if node else None,
-            "radius": radius, "name": raw.get("name") or ""}
+            "radius": radius, "name": raw.get("name") or "", "known": known}
 
 
 def _margin_record(it, tile, box, kind, name, path, unit=None):
@@ -172,24 +191,27 @@ def _margin_record(it, tile, box, kind, name, path, unit=None):
                           "a column = component width / tile cols"}
 
 
-def build_background(items, backdrop="#FFFFFF", unit=None):
+def build_background(items, backdrop="#FFFFFF", unit=None, backdrop_known=True):
     """items: [{"tile","box","raw","ancestors","texts","shapes","extras","emitted","cid","name"}]
     for single-widget tiles.  unit = (column px, row px) = page frame / 12, the same for every tile.
 
     Returns (paths, drawn, extra) where drawn[i] = {"surface": hex|None, "chips": [rect dicts]}
     (component-relative px) and extra = {"tiles_without_surface": [...], "background_warnings": [...]}.
+    backdrop = the page background colour; backdrop_known False = the page frame has no fill (the colour
+    is only an assumed white and translucent fills are not composited over it).
     """
+    page_bd = (backdrop, True) if backdrop_known else NO_BACKDROP
     paths = [dict(PAGE_OUTLINE)]
     drawn, no_surface, warnings, margin_shapes = [], [], [], []
     for it in items:
         tile, box, raw = it["tile"], it["box"], it["raw"]
-        info = {"surface": None, "chips": []}
+        info = {"surface": None, "chips": [], "surface_known": True}
         drawn.append(info)
         label = f"tile {it.get('cid')}"
         if not raw:
             no_surface.append({"node_id": it.get("cid"), "name": it.get("name"), "reason": "no raw node"})
             continue
-        node, fill = find_surface(raw, it.get("ancestors", ()))
+        node, fill, known = find_surface_detail(raw, it.get("ancestors", ()), page_bd)
         stroke = solid_stroke(node) if node else None
         if not fill and not stroke:
             reason = "no fill found (own, background child, ancestors)"
@@ -198,6 +220,7 @@ def build_background(items, backdrop="#FFFFFF", unit=None):
             no_surface.append({"node_id": it.get("cid"), "name": it.get("name"), "reason": reason})
         elif fill and fill.upper() == backdrop.upper() and not stroke:
             info["surface"] = fill            # same as the page: nothing to draw, but it is the surface
+            info["surface_known"] = known
             no_surface.append({"node_id": it.get("cid"), "name": it.get("name"),
                                "reason": f"fill equals page background ({fill})"})
         else:
@@ -210,8 +233,10 @@ def build_background(items, backdrop="#FFFFFF", unit=None):
                           "colOffset": tile["col"], "colSpan": tile["cols"],
                           "rowOffset": tile["row"], "rowSpan": tile["rows"]})
             info["surface"] = fill
+            info["surface_known"] = known
+        extra_bd = (info["surface"], info["surface_known"]) if info["surface"] else page_bd
         for extra in it.get("extras", []):
-            r = _extra_surface(extra, box)
+            r = _extra_surface(extra, box, extra_bd)
             if r:
                 p = _rect_path(tile, box, r, warnings, f"{label} absorbed {r['name']!r}", unit)
                 if p:
@@ -272,12 +297,17 @@ def contrast_ratio(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 
-def contrast_issues(texts, info, backdrop="#FFFFFF", box=None, shapes=(), emitted=None):
+def contrast_issues(texts, info, backdrop="#FFFFFF", box=None, shapes=(), emitted=None, backdrop_known=True):
     """Emitted text whose WCAG contrast ratio against the drawn surface behind it is poor.
 
     Behind a text = the last drawn rect containing its centre, else the drawn tile surface, else
     `backdrop` (the page background).  ratio < 1.5 -> level "invisible"; 1.5 <= ratio < 3 -> level
     "low".  Returns [{node_id, text, color, surface, ratio, level, reason}].
+
+    When the colour behind a text is only assumed (the page frame has no fill and nothing drawn is behind
+    the text, or the drawn surface/chip is a translucent fill with no known colour behind it) an
+    "invisible" result becomes level "unknown_backdrop": the check cannot be trusted, so it is not an
+    attention item (the page background is not in the export).
     """
     info = info or {"surface": None, "chips": []}
     out = []
@@ -285,19 +315,24 @@ def contrast_issues(texts, info, backdrop="#FFFFFF", box=None, shapes=(), emitte
         if emitted is not None and t["id"] not in emitted:
             continue
         cx, cy = t["x"] + t["w"] / 2, t["y"] + t["h"] / 2
-        behind = None
+        behind, known = None, True
         for c in info["chips"]:
             if c["x"] <= cx <= c["x"] + c["w"] and c["y"] <= cy <= c["y"] + c["h"]:
-                behind = c["fill"]
-        behind = behind or info["surface"] or backdrop
+                behind, known = c["fill"], c.get("known", True)
+        if not behind:
+            behind, known = (info["surface"], info.get("surface_known", True)) if info["surface"] else (backdrop, backdrop_known)
         ratio = contrast_ratio(t["color"], behind)
         if ratio >= LOW_BELOW:
             continue
         level = "invisible" if ratio < INVISIBLE_BELOW else "low"
+        if level == "invisible" and not known:
+            level = "unknown_backdrop"
         if box is not None and level == "invisible":
             reason = _why(t, box, shapes, info, backdrop)
         else:
             reason = f"{t['color']} on {behind}: contrast {ratio:.2f}:1"
+            if level == "unknown_backdrop":
+                reason += " (colour behind the text is assumed: the page background is not in the export)"
         out.append({"node_id": t.get("id"), "text": t["text"], "color": t["color"], "surface": behind,
                     "ratio": round(ratio, 2), "level": level, "reason": reason})
     return out

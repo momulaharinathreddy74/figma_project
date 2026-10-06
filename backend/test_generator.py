@@ -1525,6 +1525,7 @@ def test_package_command_rejects_bad_arguments_and_missing_designs(tmp_path):
 # ---------------------------------------------------------------------------
 # Effective opacity, isMask, components entirely outside the frame
 # ---------------------------------------------------------------------------
+from generator.background import find_surface_detail
 from generator.widgets import extract_shapes as _extract_shapes, surface_fill_or_gradient
 
 
@@ -1532,42 +1533,50 @@ def _op(fills, opacity):
     return [dict(f, opacity=opacity) for f in fills]
 
 
-def test_a_mostly_transparent_fill_is_not_a_surface():
+def test_translucent_fill_is_composited_over_a_known_opaque_parent():
+    parent = {"id": "p", "type": "FRAME", "fills": _fill(1, 1, 1)}
     card = _card([_shape("a", "r", "RECTANGLE", 0, 0, 300, 200, _op(_fill(0, 0, 0), 0.2))])
-    assert find_surface(card) == (None, None)
-    card = _card([_shape("a", "r", "RECTANGLE", 0, 0, 300, 200, _op(_fill(0, 0, 0), 0.8))])
-    assert find_surface(card)[1] == "#000000"
+    assert find_surface(card, [parent])[1] == "#CCCCCC"                           # 20 % black over white
+    own = dict(_card([]), fills=_op(_fill(1, 0, 0), 0.5))
+    assert find_surface(own, [parent])[1] == "#FF8080"
+    assert find_surface(own, [], backdrop=("#000000", True))[1] == "#800000"      # over a known page background
+    layer = dict(_shape("a", "r", "RECTANGLE", 0, 0, 300, 200, _fill(0, 0, 0)), opacity=0.5)
+    assert find_surface(_card([layer]), [parent])[1] == "#808080"                 # layer opacity counts the same way
+    faded_parent = {"id": "g", "type": "GROUP", "opacity": 0.5}
+    assert find_surface(_card([_shape("a", "r", "RECTANGLE", 0, 0, 300, 200, _fill(0, 0, 0))]),
+                        [faded_parent, parent])[1] == "#808080"                    # ancestor opacity counts too
+    # translucent fills stack: the card over a translucent panel over white
+    panel = {"id": "q", "type": "FRAME", "fills": _op(_fill(0, 0, 0), 0.5)}
+    assert find_surface(dict(_card([]), fills=_op(_fill(0, 0, 0), 0.5)), [panel, parent])[1] == "#404040"
 
 
-def test_layer_opacity_counts_for_the_surface():
+def test_translucent_fill_with_no_known_backdrop_uses_its_own_colour():
+    card = _card([_shape("a", "r", "RECTANGLE", 0, 0, 300, 200, _op(_fill(0.14, 0.11, 0.19), 0.3))])
+    node, fill, known = find_surface_detail(card)
+    assert fill == "#241C30" and known is False                                   # the earlier behaviour
+    assert find_surface(card)[1] == "#241C30"
+    solid = _card([_shape("a", "r", "RECTANGLE", 0, 0, 300, 200, _fill(0.14, 0.11, 0.19))])
+    assert find_surface_detail(solid)[2] is True                                  # opaque: nothing assumed
+    parent = {"id": "p", "type": "FRAME", "fills": _fill(1, 1, 1)}
+    assert find_surface_detail(card, [parent])[2] is True                         # known opaque parent behind it
+    assert find_surface_detail(card, [], backdrop=("#FFFFFF", True))[2] is True
+
+
+def test_only_a_near_zero_alpha_paints_nothing():
     rect = _shape("a", "r", "RECTANGLE", 0, 0, 300, 200, _fill(0, 0, 0))
-    assert find_surface(_card([dict(rect, opacity=0.3)])) == (None, None)
-    assert find_surface(_card([dict(rect, opacity=0.9)]))[1] == "#000000"
-    own = dict(_card([]), fills=_fill(1, 0, 0), opacity=0.4)
-    assert find_surface(own) == (None, None)
-
-
-def test_effective_alpha_is_fill_times_layer_times_every_ancestor():
-    rect = dict(_shape("a", "r", "RECTANGLE", 0, 0, 300, 200, _op(_fill(0, 0, 0), 0.8)), opacity=0.8)
-    card = _card([rect])
-    assert find_surface(card)[1] == "#000000"                                    # 0.64
-    group = {"id": "g", "type": "GROUP", "opacity": 0.7}
-    assert find_surface(card, [group]) == (None, None)                           # 0.64 x 0.7 = 0.45
-    group2 = {"id": "g2", "type": "GROUP", "opacity": 0.9}
-    assert find_surface(card, [group2, {"id": "g3", "type": "GROUP", "opacity": 0.95}])[1] == "#000000"
-    wrapper = {"id": "w", "type": "GROUP", "opacity": 0.4, "children": [_shape("b", "r", "RECTANGLE", 0, 0, 300, 200,
-                                                                                  _fill(0, 0, 1))]}
-    assert find_surface(dict(_card([wrapper]), id="c2")) == (None, None)         # a child of a faded group
-
-
-def test_a_transparent_candidate_falls_through_to_the_next_surface_or_ancestor():
-    faded = _shape("a", "big", "RECTANGLE", 0, 0, 300, 200, _op(_fill(0, 0, 0), 0.1))
+    assert find_surface(_card([dict(rect, fills=_op(_fill(0, 0, 0), 0.02))])) == (None, None)     # noise floor
+    assert find_surface(_card([dict(rect, opacity=0.04)])) == (None, None)
+    assert find_surface(_card([dict(rect, fills=_op(_fill(0, 0, 0), 0.06))]))[1] == "#000000"      # any visible alpha counts
+    assert find_surface(_card([dict(rect, fills=[dict(_fill(0, 0, 0)[0], visible=False)])])) == (None, None)
+    wrapper = {"id": "w", "type": "GROUP", "opacity": 0.01, "children": [rect]}
+    assert find_surface(_card([wrapper])) == (None, None)                         # a faded-out group
+    # a near-zero candidate falls through to the next surface or to an ancestor
+    faded = dict(rect, id="f", fills=_op(_fill(0, 0, 0), 0.01))
     solid = _shape("b", "small", "RECTANGLE", 0, 0, 300, 150, _fill(0, 1, 0))
     assert find_surface(_card([faded, solid]))[1] == "#00FF00"
     parent = {"id": "p", "fills": _fill(0.2, 0.2, 0.2)}
     assert find_surface(_card([faded]), [parent])[1] == "#333333"
-    faded_parent = dict(parent, fills=_op(_fill(0.2, 0.2, 0.2), 0.3))
-    assert find_surface(_card([faded]), [faded_parent]) == (None, None)
+    assert find_surface(_card([faded]), [dict(parent, fills=_op(_fill(0.2, 0.2, 0.2), 0.01))]) == (None, None)
 
 
 def test_a_mask_node_is_never_a_surface_or_a_backdrop():
@@ -1580,14 +1589,57 @@ def test_a_mask_node_is_never_a_surface_or_a_backdrop():
     shapes = _extract_shapes(_card([mask, white]), Box(0, 0, 300, 200))
     assert [(s["id"], s["fill"]) for s in shapes] == [("m", None), ("w", "#FFFFFF")]
     assert surface_fill_or_gradient(dict(mask, isMask=False))[0] == "#000000"
+    assert find_surface(_card([]), [dict(mask, id="pm")]) == (None, None)
 
 
-def test_extract_shapes_uses_effective_alpha():
-    faded = {"id": "g", "type": "GROUP", "opacity": 0.3, "absoluteBoundingBox": {"x": 0, "y": 0, "width": 300, "height": 200},
+def test_chips_and_markers_are_composited_over_what_is_behind_them():
+    pill = _shape("a", "pill", "RECTANGLE", 10, 10, 50, 20, _op(_fill(0, 0, 1), 0.5))
+    card = dict(_card([pill]), fills=_fill(1, 1, 1))
+    got = _extract_shapes(card, Box(0, 0, 300, 200))
+    assert got[0]["fill"] == "#8080FF" and got[0]["solid"] == "#8080FF" and got[0]["known"] is True
+    bare = _extract_shapes(_card([pill]), Box(0, 0, 300, 200))                      # nothing opaque behind it
+    assert bare[0]["fill"] == "#0000FF" and bare[0]["known"] is False
+    assert _extract_shapes(_card([pill]), Box(0, 0, 300, 200), behind=("#000000", True))[0]["fill"] == "#000080"
+    faded = {"id": "g", "type": "GROUP", "opacity": 0.01, "absoluteBoundingBox": {"x": 0, "y": 0, "width": 300, "height": 200},
              "children": [_shape("a", "r", "RECTANGLE", 10, 10, 50, 20, _fill(0, 0, 1))]}
     assert _extract_shapes(_card([faded]), Box(0, 0, 300, 200))[1]["fill"] is None
-    assert _extract_shapes(_card([dict(faded, opacity=1)]), Box(0, 0, 300, 200))[1]["fill"] == "#0000FF"
-    assert _extract_shapes(_card([dict(faded, opacity=1)]), Box(0, 0, 300, 200), inherited=0.3)[1]["fill"] is None
+
+
+def test_unknown_page_background_is_info_not_attention():
+    t = {"id": "t", "text": "Hi", "x": 5, "y": 5, "w": 20, "h": 10, "color": "#FFFFFF"}
+    info = {"surface": None, "chips": []}
+    out = contrast_issues([t], info, "#FFFFFF", backdrop_known=False)
+    assert [i["level"] for i in out] == ["unknown_backdrop"] and "not in the export" in out[0]["reason"]
+    assert [i["level"] for i in contrast_issues([t], info, "#FFFFFF")] == ["invisible"]           # known white page
+    assumed = {"surface": "#FFFFFF", "surface_known": False, "chips": []}                         # translucent, assumed
+    assert [i["level"] for i in contrast_issues([t], assumed, "#FFFFFF")] == ["unknown_backdrop"]
+    drawn = {"surface": "#241C30", "surface_known": False, "chips": []}                           # readable: no flag at all
+    assert contrast_issues([t], drawn, "#FFFFFF", backdrop_known=False) == []
+
+
+def test_translucent_dark_cards_on_a_fill_less_root_are_drawn_dark_and_not_flagged():
+    card = {"id": "0", "name": "kpi_card", "type": "FRAME", "fills": _op(_fill(0.14, 0.11, 0.19), 0.3),
+            "absoluteBoundingBox": {"x": 0, "y": 0, "width": 400, "height": 200},
+            "children": [dict(_txt("0t", "Revenue", 10, 10, 16), fills=_fill(1, 1, 1)),
+                         dict(_txt("0v", "1,250", 10, 50, 24), fills=_fill(0.1, 0.1, 0.1))]}
+    root = {"id": "root", "name": "Body", "type": "FRAME", "fills": [], "children": [card],
+            "absoluteBoundingBox": {"x": 0, "y": 0, "width": 400, "height": 200}}
+    result = {"widgets": [{"id": "0", "name": "kpi", "label": "kpi_card", "confidence": 0.9, "needs_review": False}],
+              "parts": [], "skeleton": []}
+    page, report = build_page(result, root, slide_id="TS030")
+    assert report["page_background"]["found_in_page_frame"] is False
+    assert any(p.get("color") == "#241C30" for p in page["backgroundPaths"])              # drawn with its own colour
+    assert report["light_text_without_dark_surface"] == {}                                # the white title is readable
+    # the dark value text is unreadable on the assumed colour: info only, never attention
+    unk = report["text_on_unknown_backdrop"]["0"]["items"]
+    assert [i["text"] for i in unk] == ["1,250"]
+    flags = service_generate(root, result, "x", "n")["flags"]
+    assert not any(f["kind"] == "invisible_text" for f in flags["attention"])
+    assert any(f["kind"] == "unknown_backdrop" and "not in the export" in f["text"] for f in flags["info"])
+    root["fills"] = _fill(1, 1, 1)                                                          # a known white page: composited
+    page, report = build_page(result, root, slide_id="TS031")
+    assert any(p.get("color") == "#BDBBC1" for p in page["backgroundPaths"])
+    assert report["text_on_unknown_backdrop"] == {}
 
 
 def _outside_rows():

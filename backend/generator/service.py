@@ -121,6 +121,11 @@ def build_layout(page, report, trace):
             if low:
                 items.append({"level": "info", "kind": "low_contrast",
                               "text": f"{low} low-contrast text item(s) (ratio 1.5-3)"})
+            unk = len(report.get("text_on_unknown_backdrop", {}).get(cid, {"items": []})["items"])
+            if unk:
+                items.append({"level": "info", "kind": "unknown_backdrop",
+                              "text": f"{unk} text item(s) could not be contrast-checked: the page background "
+                                      f"is not in the export (the root frame has no fill)"})
         vsrc = next((report["value_sources"].get(i) for i in tile["widgetIds"] if i in report["value_sources"]), None)
         if vsrc:
             items.append({"level": "info", "kind": "value_source", "text": VALUE_SOURCE_TEXT[vsrc]})

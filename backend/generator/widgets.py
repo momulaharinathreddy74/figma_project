@@ -80,7 +80,10 @@ def fill_or_gradient(node):
     return None, None
 
 
-MIN_ALPHA = 0.5          # a fill whose effective alpha is below this is not a surface / backdrop colour
+ALPHA_FLOOR = 0.05       # noise floor: a fill with less effective alpha than this paints nothing visible.
+#                          Not a design-tuned threshold; every fill above it is composited, however faint.
+OPAQUE = 0.999           # at or above this a fill hides what is behind it
+NO_BACKDROP = (None, False)   # (colour, known): nothing is known to be behind a node
 
 
 def _num(v, default=1.0):
@@ -103,34 +106,63 @@ def chain_alpha(nodes):
     return a
 
 
-def surface_fill_or_gradient(node, inherited=1.0):
-    """(hex, kind) like fill_or_gradient, for deciding what is DRAWN behind text.
+def composite(fg, alpha, bg):
+    """`fg` hex drawn at `alpha` over the opaque `bg` hex."""
+    return "#%02X%02X%02X" % tuple(round(alpha * int(fg[i:i + 2], 16) + (1 - alpha) * int(bg[i:i + 2], 16))
+                                   for i in (1, 3, 5))
 
-    A fill counts only when its effective alpha (fill opacity x the node's layer opacity x `inherited`,
-    the product of its ancestors' layer opacities) is at least MIN_ALPHA, and never on a mask node
-    (`isMask: true`; only a newer plugin export carries that key)."""
+
+def surface_paint(node, inherited=1.0, behind=NO_BACKDROP):
+    """(hex, kind, known) for what `node`'s fill paints, for deciding what is DRAWN behind text.
+
+    Effective alpha = fill opacity x the node's layer opacity x `inherited` (the product of its ancestors'
+    layer opacities).  An opaque fill is its own colour.  A translucent fill is composited over `behind`
+    = (colour, known), the nearest colour behind the node; with no colour behind it the fill's own colour is
+    used (the translucency cannot be resolved).  `known` is False when the result rests on an unknown
+    backdrop.  Fills below the ALPHA_FLOOR, invisible fills and mask nodes (`isMask: true`, only present
+    in a newer plugin export) paint nothing: (None, None, False).
+    """
     if node.get("isMask"):
-        return None, None
+        return None, None, False
     base = inherited * layer_alpha(node)
-    fills = [f for f in node.get("fills") or [] if isinstance(f, dict) and f.get("visible", True)
-             and base * (_num(f.get("opacity", 1), 0.0)) >= MIN_ALPHA]
-    for f in fills:
+    fills = [(f, base * _num(f.get("opacity", 1), 0.0)) for f in node.get("fills") or []
+             if isinstance(f, dict) and f.get("visible", True)]
+    fills = [(f, a) for f, a in fills if a >= ALPHA_FLOOR]
+    hexa = None
+    for f, a in fills:
         if f.get("type", "SOLID") == "SOLID" and _hex(f.get("color")):
-            return _hex(f.get("color")), "solid"
-    for f in fills:
-        if str(f.get("type", "")).startswith("GRADIENT"):
-            stops = [_hex(st.get("color")) for st in f.get("gradientStops") or []]
+            hexa = (_hex(f.get("color")), "solid", a)
+            break
+    if hexa is None:
+        for f, a in fills:
+            stops = [_hex(st.get("color")) for st in f.get("gradientStops") or []]                 if str(f.get("type", "")).startswith("GRADIENT") else []
             stops = [h for h in stops if h]
             if stops:
                 rgb = [[int(h[i:i + 2], 16) for i in (1, 3, 5)] for h in stops]
                 avg = [round(sum(c[k] for c in rgb) / len(rgb)) for k in range(3)]
-                return "#%02X%02X%02X" % tuple(avg), "gradient"
-    return None, None
+                hexa = ("#%02X%02X%02X" % tuple(avg), "gradient", a)
+                break
+    if hexa is None:
+        return None, None, False
+    hexv, kind, a = hexa
+    if a >= OPAQUE:
+        return hexv, kind, True
+    bg, known = behind
+    if bg:
+        return composite(hexv, a, bg), kind, known
+    return hexv, kind, False
 
 
-def surface_solid(node, inherited=1.0):
-    h, kind = surface_fill_or_gradient(node, inherited)
-    return h if kind == "solid" else None
+def surface_fill_or_gradient(node, inherited=1.0, behind=NO_BACKDROP):
+    """(hex, kind) like fill_or_gradient, by surface_paint's rules."""
+    h, kind, _ = surface_paint(node, inherited, behind)
+    return h, kind
+
+
+def next_backdrop(node, inherited, behind):
+    """The backdrop (colour, known) for the children of `node`: its own paint over `behind`, else `behind`."""
+    h, _, known = surface_paint(node, inherited, behind)
+    return (h, known) if h else behind
 
 
 def has_image_fill(node):
@@ -278,14 +310,15 @@ def extract_texts(raw, box):
     return out
 
 
-def extract_shapes(raw, box, inherited=1.0):
+def extract_shapes(raw, box, inherited=1.0, behind=NO_BACKDROP):
     """Visible non-text descendants with a size ->
-    [{id,x,y,w,h,type,radius,fill,solid,grad,image,stroke,name}]; `fill` is the solid colour or the
-    average of a gradient's stops, `solid` only a true solid fill (used for legend markers).  Fills
-    count by effective alpha (see surface_fill_or_gradient); `inherited` = the opacity of raw's ancestors."""
+    [{id,x,y,w,h,type,radius,fill,solid,grad,image,stroke,name,known}]; `fill` is the solid colour or the
+    average of a gradient's stops, `solid` only a true solid fill (used for legend markers).  Translucent
+    fills are composited over what is behind them (see surface_paint): `inherited` = the opacity of raw's
+    ancestors, `behind` = (colour, known) behind raw; `known` False = the colour rests on an unknown backdrop."""
     out = []
 
-    def walk(n, top, alpha):
+    def walk(n, top, alpha, bg):
         if _hidden(n):
             return
         if not top and n.get("type") != "TEXT":
@@ -295,16 +328,17 @@ def extract_shapes(raw, box, inherited=1.0):
                     r = float(n.get("cornerRadius") or 0)
                 except (TypeError, ValueError):
                     r = 0.0
-                fill, kind = surface_fill_or_gradient(n, alpha)
+                fill, kind, known = surface_paint(n, alpha, bg)
                 out.append({"id": n.get("id"), "x": round(x - box.x), "y": round(y - box.y), "w": round(w),
                             "h": round(h), "type": n.get("type"), "radius": r, "fill": fill,
                             "solid": fill if kind == "solid" else None, "grad": kind == "gradient",
-                            "image": has_image_fill(n),
+                            "image": has_image_fill(n), "known": known if fill else True,
                             "stroke": solid_stroke(n), "name": (n.get("name") or ""), "node": n})
+        nb = next_backdrop(n, alpha, bg)
         for c in n.get("children") or []:
-            walk(c, False, alpha * layer_alpha(n))
+            walk(c, False, alpha * layer_alpha(n), nb)
 
-    walk(raw, True, inherited)
+    walk(raw, True, inherited, behind)
     return out
 
 

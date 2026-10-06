@@ -9,11 +9,11 @@ carries no extra keys beyond the Vista format.
 import re
 import uuid
 
-from .background import build_background, contrast_issues, find_surface
+from .background import behind_of, build_background, contrast_issues, find_surface
 from .grid import Box, absorb_nested, build_tiles, components_from_result, content_bounds
 from .mapping import map_components
 from .validate_page import validate_page
-from .widgets import (UNVERIFIED_FAMILIES, chain_alpha, fill_or_gradient, _hex as _hex_of, build_widgets, clean_text,
+from .widgets import (NO_BACKDROP, UNVERIFIED_FAMILIES, chain_alpha, fill_or_gradient, _hex as _hex_of, build_widgets, clean_text,
                       component_texts, extract_shapes, roll_pattern)
 
 
@@ -250,6 +250,12 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
         parts_not_placed = [{"node_id": p.get("id"), "label": p.get("label"), "bbox": None,
                              "reason": "no components"} for p in parts]
 
+    page_fill = None
+    for f in root.get("fills") or []:
+        if isinstance(f, dict) and f.get("type") == "SOLID" and f.get("visible", True):
+            page_fill = _hex_of(f.get("color"))
+    backdrop = page_fill or "#FFFFFF"
+    page_bd = (page_fill, True) if page_fill else NO_BACKDROP
     widgets, tiles, bg_items = [], [], []
     notes_by_comp = {}
     emitted_by_comp = {}
@@ -291,22 +297,17 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
             c = by_id[t["ids"][0]]
             raw = raw_idx.get(c["id"])
             anc = _ancestors(c["id"], parents, root.get("id"))
-            shapes = extract_shapes(raw or {}, c["box"], chain_alpha(anc))
+            shapes = extract_shapes(raw or {}, c["box"], chain_alpha(anc), behind_of(anc, page_bd))
             for e in extras[c["id"]]:
-                shapes += extract_shapes(e, c["box"])
+                shapes += extract_shapes(e, c["box"], 1.0, page_bd)
             bg_items.append({"tile": t, "box": c["box"], "raw": raw, "cid": c["id"], "shapes": shapes,
                              "name": c["name"], "emitted": emitted_by_comp.get(c["id"], set()),
                              "extras": [{"raw": e} for e in extras[c["id"]]],
                              "texts": component_texts(raw or {}, c["box"], extras[c["id"]], c.get("roll_override")),
                              "ancestors": anc})
 
-    page_fill = None
-    for f in root.get("fills") or []:
-        if isinstance(f, dict) and f.get("type") == "SOLID" and f.get("visible", True):
-            page_fill = _hex_of(f.get("color"))
-    backdrop = page_fill or "#FFFFFF"
     unit = (page_box.w / 12, page_box.h / 12) if page_box.w > 0 and page_box.h > 0 else None
-    paths, drawn, bg_extra = build_background(bg_items, backdrop, unit)
+    paths, drawn, bg_extra = build_background(bg_items, backdrop, unit, page_fill is not None)
     # all msBar2d widgets share one scale (the company sample's shared-chart-limits group)
     ms_ids = [w["widgetId"] for w in widgets if w["type"] == "msBar2d"]
     widget_groups = [{"type": "shared-chart-limits", "widgetIds": ms_ids}] if len(ms_ids) >= 2 else []
@@ -321,10 +322,11 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
         "backgroundPaths": paths,
     }
 
-    light_text, low_contrast = {}, {}
+    light_text, low_contrast, unknown_bd = {}, {}, {}
     for it, info in zip(bg_items, drawn):
-        issues = contrast_issues(it["texts"], info, backdrop, it["box"], it["shapes"], it["emitted"])
-        for level, target in (("invisible", light_text), ("low", low_contrast)):
+        issues = contrast_issues(it["texts"], info, backdrop, it["box"], it["shapes"], it["emitted"],
+                                 page_fill is not None)
+        for level, target in (("invisible", light_text), ("low", low_contrast), ("unknown_backdrop", unknown_bd)):
             hit = [i for i in issues if i["level"] == level]
             if hit:
                 target[it["cid"]] = {"name": it["name"], "count": len(hit), "items": hit}
@@ -363,6 +365,7 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
         "skipped_empty": skipped_empty,
         "light_text_without_dark_surface": light_text,
         "low_contrast_text": low_contrast,
+        "text_on_unknown_backdrop": unknown_bd,
         "invalid_categories": invalid_categories,
         "tiles_without_surface": tiles_without_surface,
         "background_warnings": bg_extra["background_warnings"],
