@@ -161,6 +161,9 @@ def build_flags(report, layout, source):
     for e in report["chrome_excluded"]:
         info.append({"kind": "chrome_excluded", "node_ids": [e["node_id"]],
                      "where": f"{e.get('name') or e['node_id']} ({e.get('label')})", "text": e["reason"]})
+    for e in report.get("outside_frame", []):
+        info.append({"kind": "outside_frame", "node_ids": [e["node_id"]],
+                     "where": f"{e.get('name') or e['node_id']} ({e['node_id']})", "text": e["reason"]})
     for e in report["validation_errors"]:
         attention.append({"kind": "validation_error", "text": e})
     for t in report["unverified_templates"]:

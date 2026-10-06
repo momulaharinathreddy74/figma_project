@@ -13,7 +13,7 @@ from .background import build_background, contrast_issues, find_surface
 from .grid import Box, absorb_nested, build_tiles, components_from_result, content_bounds
 from .mapping import map_components
 from .validate_page import validate_page
-from .widgets import (UNVERIFIED_FAMILIES, fill_or_gradient, _hex as _hex_of, build_widgets, clean_text,
+from .widgets import (UNVERIFIED_FAMILIES, chain_alpha, fill_or_gradient, _hex as _hex_of, build_widgets, clean_text,
                       component_texts, extract_shapes, roll_pattern)
 
 
@@ -172,6 +172,10 @@ def _split_chrome(comps):
     return kept, excluded
 
 
+def _outside_frame(box, pf):
+    return pf.w > 0 and (box.x1 <= pf.x or box.x >= pf.x1 or box.y1 <= pf.y or box.y >= pf.y1)
+
+
 def _overlap(a, b):
     ix = max(0.0, min(a.x1, b.x1) - max(a.x, b.x))
     iy = max(0.0, min(a.y1, b.y1) - max(a.y, b.y))
@@ -219,7 +223,9 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
         all_parts = kept_parts
     comps, tiled_part_ids = _parts_to_components(all_parts, comps, raw_idx, page_box)
     trace_components = [dict(c) for c in comps] + [dict(c) for c in chrome if "box" in c]
-    # components mostly inside another belong to it (their text is kept on the parent)
+    # a component lying entirely outside the page frame is not rendered: it is left out of the grid
+    outside_frame = [c for c in comps if _outside_frame(c["box"], page_box)]
+    comps = [c for c in comps if c not in outside_frame]    # components mostly inside another belong to it (their text is kept on the parent)
     comps, absorbed = absorb_nested(comps)
     extras = {c["id"]: [raw_idx[i] for i in c["absorbed"] if i in raw_idx] for c in comps}
     # a text-only panel with no text has nothing to show: not a widget
@@ -284,14 +290,15 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
         if not merged:
             c = by_id[t["ids"][0]]
             raw = raw_idx.get(c["id"])
-            shapes = extract_shapes(raw or {}, c["box"])
+            anc = _ancestors(c["id"], parents, root.get("id"))
+            shapes = extract_shapes(raw or {}, c["box"], chain_alpha(anc))
             for e in extras[c["id"]]:
                 shapes += extract_shapes(e, c["box"])
             bg_items.append({"tile": t, "box": c["box"], "raw": raw, "cid": c["id"], "shapes": shapes,
                              "name": c["name"], "emitted": emitted_by_comp.get(c["id"], set()),
                              "extras": [{"raw": e} for e in extras[c["id"]]],
                              "texts": component_texts(raw or {}, c["box"], extras[c["id"]], c.get("roll_override")),
-                             "ancestors": _ancestors(c["id"], parents, root.get("id"))})
+                             "ancestors": anc})
 
     page_fill = None
     for f in root.get("fills") or []:
@@ -322,11 +329,7 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
             if hit:
                 target[it["cid"]] = {"name": it["name"], "count": len(hit), "items": hit}
 
-    pf = page_box
-    outside = [{"node_id": c["id"], "name": c["name"], "reason": "component lies outside the page frame"}
-               for c in comps if pf.w > 0 and (c["box"].x1 <= pf.x or c["box"].x >= pf.x1
-                                               or c["box"].y1 <= pf.y or c["box"].y >= pf.y1)]
-    tiles_without_surface = bg_extra["tiles_without_surface"] + merged_without_surface + outside
+    tiles_without_surface = bg_extra["tiles_without_surface"] + merged_without_surface
 
     # a part that became a component but had no text left after absorbing its nested parts
     for pid in tiled_part_ids:
@@ -374,6 +377,9 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
         "value_sources": value_sources,
         "chrome_excluded": [{"node_id": c["id"], "name": c.get("name"), "label": c.get("label"),
                              "reason": c["chrome_reason"]} for c in chrome],
+        "outside_frame": [{"node_id": c["id"], "name": c.get("name"), "label": c.get("label"),
+                           "reason": "component lies entirely outside the page frame; left out of the grid"}
+                          for c in outside_frame],
     }
     trace = {"components": trace_components, "tile_sources": [list(t["ids"]) for t in grid["tiles"]],
              "absorbed": absorbed, "page_box": page_box}

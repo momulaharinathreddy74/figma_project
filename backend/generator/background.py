@@ -18,7 +18,8 @@ explains, per invisible text, why no suitable surface was drawn behind it.
 import math
 import re
 
-from .widgets import extract_shapes, find_chips, fill_or_gradient, has_image_fill, solid_stroke
+from .widgets import (chain_alpha, extract_shapes, find_chips, has_image_fill, layer_alpha, solid_stroke,
+                      surface_fill_or_gradient)
 
 PAGE_OUTLINE = {"type": "rectangle-leaf", "borderColor": "#000000", "color": "transparent",
                 "colOffset": 0, "colSpan": 12, "rowOffset": 0, "rowSpan": 12}
@@ -42,39 +43,47 @@ def lum(hex_color):
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
-def _descendants(node, depth):
-    """Visible descendants down to `depth` levels (wrapper groups are looked through)."""
+def _descendants(node, depth, alpha=1.0):
+    """Visible descendants down to `depth` levels (wrapper groups are looked through), as
+    (node, inherited alpha) where alpha = the product of the layer opacities above the node,
+    starting from `alpha` for `node` itself's parents."""
     out = []
+    below = alpha * layer_alpha(node)
     for k in node.get("children") or []:
         if k.get("visible", True) is False:
             continue
-        out.append(k)
+        out.append((k, below))
         if depth > 1:
-            out += _descendants(k, depth - 1)
+            out += _descendants(k, depth - 1, below)
     return out
 
 
 def find_surface(raw, ancestors=()):
     """Return (node, fill_hex) of the component's surface, or (None, None).
 
-    ancestors: raw ancestors of the component, nearest first, page frame excluded.
+    ancestors: raw ancestors of the component, nearest first, page frame excluded.  A fill counts
+    by its effective alpha (fill opacity x layer opacity x every ancestor's opacity) and never on
+    a mask node (see widgets.surface_fill_or_gradient).
     """
-    own, _ = fill_or_gradient(raw)
+    inherited = chain_alpha(ancestors)
+    own, _ = surface_fill_or_gradient(raw, inherited)
     if own:
         return raw, own
     total = _area(raw) or 1.0
-    kids = [k for k in _descendants(raw, SURFACE_DEPTH)
-            if k.get("type") in SHAPE_TYPES and fill_or_gradient(k)[0] and _area(k) / total >= MIN_COVER]
-    named = [k for k in kids if BG_NAME.search(k.get("name") or "")]
+    kids = []
+    for k, a in _descendants(raw, SURFACE_DEPTH, inherited):
+        if k.get("type") in SHAPE_TYPES and _area(k) / total >= MIN_COVER:
+            f = surface_fill_or_gradient(k, a)[0]
+            if f:
+                kids.append((k, f))
+    named = [kf for kf in kids if BG_NAME.search(kf[0].get("name") or "")]
     if named:
-        k = max(named, key=_area)
-        return k, fill_or_gradient(k)[0]
-    rects = [k for k in kids if k.get("type") == "RECTANGLE"] or kids      # any filled shape if no rectangle
+        return max(named, key=lambda kf: _area(kf[0]))
+    rects = [kf for kf in kids if kf[0].get("type") == "RECTANGLE"] or kids      # any filled shape if no rectangle
     if rects:
-        k = max(rects, key=_area)
-        return k, fill_or_gradient(k)[0]
-    for a in ancestors:
-        f = fill_or_gradient(a)[0]
+        return max(rects, key=lambda kf: _area(kf[0]))
+    for i, a in enumerate(ancestors):
+        f = surface_fill_or_gradient(a, chain_alpha(ancestors[i + 1:]))[0]
         if f:
             return a, f
     return None, None

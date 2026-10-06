@@ -80,6 +80,59 @@ def fill_or_gradient(node):
     return None, None
 
 
+MIN_ALPHA = 0.5          # a fill whose effective alpha is below this is not a surface / backdrop colour
+
+
+def _num(v, default=1.0):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def layer_alpha(node):
+    """The node's own layer opacity (1 when absent)."""
+    return _num(node.get("opacity", 1))
+
+
+def chain_alpha(nodes):
+    """Product of the layer opacities of `nodes` (e.g. all ancestors of a component)."""
+    a = 1.0
+    for n in nodes:
+        a *= layer_alpha(n)
+    return a
+
+
+def surface_fill_or_gradient(node, inherited=1.0):
+    """(hex, kind) like fill_or_gradient, for deciding what is DRAWN behind text.
+
+    A fill counts only when its effective alpha (fill opacity x the node's layer opacity x `inherited`,
+    the product of its ancestors' layer opacities) is at least MIN_ALPHA, and never on a mask node
+    (`isMask: true`; only a newer plugin export carries that key)."""
+    if node.get("isMask"):
+        return None, None
+    base = inherited * layer_alpha(node)
+    fills = [f for f in node.get("fills") or [] if isinstance(f, dict) and f.get("visible", True)
+             and base * (_num(f.get("opacity", 1), 0.0)) >= MIN_ALPHA]
+    for f in fills:
+        if f.get("type", "SOLID") == "SOLID" and _hex(f.get("color")):
+            return _hex(f.get("color")), "solid"
+    for f in fills:
+        if str(f.get("type", "")).startswith("GRADIENT"):
+            stops = [_hex(st.get("color")) for st in f.get("gradientStops") or []]
+            stops = [h for h in stops if h]
+            if stops:
+                rgb = [[int(h[i:i + 2], 16) for i in (1, 3, 5)] for h in stops]
+                avg = [round(sum(c[k] for c in rgb) / len(rgb)) for k in range(3)]
+                return "#%02X%02X%02X" % tuple(avg), "gradient"
+    return None, None
+
+
+def surface_solid(node, inherited=1.0):
+    h, kind = surface_fill_or_gradient(node, inherited)
+    return h if kind == "solid" else None
+
+
 def has_image_fill(node):
     return any(isinstance(f, dict) and f.get("visible", True) and f.get("type") == "IMAGE"
                for f in node.get("fills") or [])
@@ -225,13 +278,14 @@ def extract_texts(raw, box):
     return out
 
 
-def extract_shapes(raw, box):
+def extract_shapes(raw, box, inherited=1.0):
     """Visible non-text descendants with a size ->
     [{id,x,y,w,h,type,radius,fill,solid,grad,image,stroke,name}]; `fill` is the solid colour or the
-    average of a gradient's stops, `solid` only a true solid fill (used for legend markers)."""
+    average of a gradient's stops, `solid` only a true solid fill (used for legend markers).  Fills
+    count by effective alpha (see surface_fill_or_gradient); `inherited` = the opacity of raw's ancestors."""
     out = []
 
-    def walk(n, top):
+    def walk(n, top, alpha):
         if _hidden(n):
             return
         if not top and n.get("type") != "TEXT":
@@ -241,15 +295,16 @@ def extract_shapes(raw, box):
                     r = float(n.get("cornerRadius") or 0)
                 except (TypeError, ValueError):
                     r = 0.0
-                fill, kind = fill_or_gradient(n)
+                fill, kind = surface_fill_or_gradient(n, alpha)
                 out.append({"id": n.get("id"), "x": round(x - box.x), "y": round(y - box.y), "w": round(w),
                             "h": round(h), "type": n.get("type"), "radius": r, "fill": fill,
-                            "solid": solid_fill(n), "grad": kind == "gradient", "image": has_image_fill(n),
+                            "solid": fill if kind == "solid" else None, "grad": kind == "gradient",
+                            "image": has_image_fill(n),
                             "stroke": solid_stroke(n), "name": (n.get("name") or ""), "node": n})
         for c in n.get("children") or []:
-            walk(c, False)
+            walk(c, False, alpha * layer_alpha(n))
 
-    walk(raw, True)
+    walk(raw, True, inherited)
     return out
 
 

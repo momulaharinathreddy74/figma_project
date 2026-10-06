@@ -1520,3 +1520,100 @@ def test_package_command_rejects_bad_arguments_and_missing_designs(tmp_path):
     lines.clear()
     assert pkg.main(["99", "--slide-id", "EC001", "--slide-name", "ok", *base], out=lines.append) == 2
     assert not (tmp_path / "o").exists()                                          # nothing written on errors
+
+
+# ---------------------------------------------------------------------------
+# Effective opacity, isMask, components entirely outside the frame
+# ---------------------------------------------------------------------------
+from generator.widgets import extract_shapes as _extract_shapes, surface_fill_or_gradient
+
+
+def _op(fills, opacity):
+    return [dict(f, opacity=opacity) for f in fills]
+
+
+def test_a_mostly_transparent_fill_is_not_a_surface():
+    card = _card([_shape("a", "r", "RECTANGLE", 0, 0, 300, 200, _op(_fill(0, 0, 0), 0.2))])
+    assert find_surface(card) == (None, None)
+    card = _card([_shape("a", "r", "RECTANGLE", 0, 0, 300, 200, _op(_fill(0, 0, 0), 0.8))])
+    assert find_surface(card)[1] == "#000000"
+
+
+def test_layer_opacity_counts_for_the_surface():
+    rect = _shape("a", "r", "RECTANGLE", 0, 0, 300, 200, _fill(0, 0, 0))
+    assert find_surface(_card([dict(rect, opacity=0.3)])) == (None, None)
+    assert find_surface(_card([dict(rect, opacity=0.9)]))[1] == "#000000"
+    own = dict(_card([]), fills=_fill(1, 0, 0), opacity=0.4)
+    assert find_surface(own) == (None, None)
+
+
+def test_effective_alpha_is_fill_times_layer_times_every_ancestor():
+    rect = dict(_shape("a", "r", "RECTANGLE", 0, 0, 300, 200, _op(_fill(0, 0, 0), 0.8)), opacity=0.8)
+    card = _card([rect])
+    assert find_surface(card)[1] == "#000000"                                    # 0.64
+    group = {"id": "g", "type": "GROUP", "opacity": 0.7}
+    assert find_surface(card, [group]) == (None, None)                           # 0.64 x 0.7 = 0.45
+    group2 = {"id": "g2", "type": "GROUP", "opacity": 0.9}
+    assert find_surface(card, [group2, {"id": "g3", "type": "GROUP", "opacity": 0.95}])[1] == "#000000"
+    wrapper = {"id": "w", "type": "GROUP", "opacity": 0.4, "children": [_shape("b", "r", "RECTANGLE", 0, 0, 300, 200,
+                                                                                  _fill(0, 0, 1))]}
+    assert find_surface(dict(_card([wrapper]), id="c2")) == (None, None)         # a child of a faded group
+
+
+def test_a_transparent_candidate_falls_through_to_the_next_surface_or_ancestor():
+    faded = _shape("a", "big", "RECTANGLE", 0, 0, 300, 200, _op(_fill(0, 0, 0), 0.1))
+    solid = _shape("b", "small", "RECTANGLE", 0, 0, 300, 150, _fill(0, 1, 0))
+    assert find_surface(_card([faded, solid]))[1] == "#00FF00"
+    parent = {"id": "p", "fills": _fill(0.2, 0.2, 0.2)}
+    assert find_surface(_card([faded]), [parent])[1] == "#333333"
+    faded_parent = dict(parent, fills=_op(_fill(0.2, 0.2, 0.2), 0.3))
+    assert find_surface(_card([faded]), [faded_parent]) == (None, None)
+
+
+def test_a_mask_node_is_never_a_surface_or_a_backdrop():
+    mask = dict(_shape("m", "Rectangle", "RECTANGLE", 0, 0, 300, 200, _fill(0, 0, 0)), isMask=True)
+    assert surface_fill_or_gradient(mask) == (None, None)
+    assert find_surface(_card([mask])) == (None, None)
+    white = _shape("w", "Rectangle", "RECTANGLE", 0, 0, 300, 150, _fill(1, 1, 1))
+    assert find_surface(_card([mask, white]))[1] == "#FFFFFF"                      # the mask is skipped
+    assert find_surface(dict(_card([]), fills=_fill(0, 0, 0), isMask=True)) == (None, None)
+    shapes = _extract_shapes(_card([mask, white]), Box(0, 0, 300, 200))
+    assert [(s["id"], s["fill"]) for s in shapes] == [("m", None), ("w", "#FFFFFF")]
+    assert surface_fill_or_gradient(dict(mask, isMask=False))[0] == "#000000"
+
+
+def test_extract_shapes_uses_effective_alpha():
+    faded = {"id": "g", "type": "GROUP", "opacity": 0.3, "absoluteBoundingBox": {"x": 0, "y": 0, "width": 300, "height": 200},
+             "children": [_shape("a", "r", "RECTANGLE", 10, 10, 50, 20, _fill(0, 0, 1))]}
+    assert _extract_shapes(_card([faded]), Box(0, 0, 300, 200))[1]["fill"] is None
+    assert _extract_shapes(_card([dict(faded, opacity=1)]), Box(0, 0, 300, 200))[1]["fill"] == "#0000FF"
+    assert _extract_shapes(_card([dict(faded, opacity=1)]), Box(0, 0, 300, 200), inherited=0.3)[1]["fill"] is None
+
+
+def _outside_rows():
+    return [("header", 0, 0, 1440, 100), ("kpi_card", 0, 120, 1440, 200), ("bar_chart", 0, 1000, 1440, 400),
+            ("promo_card", 0, 1300, 1440, 100)]            # frame is 1440 x 1128: the last lies entirely below
+
+
+def test_components_entirely_outside_the_frame_are_left_out_and_reported():
+    rows = _outside_rows()
+    result = {"widgets": [{"id": str(i), "name": f"n{i}", "label": r[0], "confidence": 0.9, "needs_review": False}
+                          for i, r in enumerate(rows)], "parts": [], "skeleton": []}
+    page, report = build_page(result, _raw_doc(rows), slide_id="TS020")
+    assert report["validation_errors"] == [] and len(page["tiles"]) == 3       # the partly overflowing chart stays
+    assert report["outside_frame"] == [{"node_id": "3", "name": "n3", "label": "promo_card",
+                                        "reason": "component lies entirely outside the page frame; left out of the grid"}]
+    assert not any(x["node_id"] == "3" for x in report["tiles_without_surface"])
+    flags = service_generate(_raw_doc(rows), result, "x", "n")["flags"]
+    assert [f["node_ids"] for f in flags["info"] if f["kind"] == "outside_frame"] == [["3"]]
+    assert "n3" in next(f for f in flags["info"] if f["kind"] == "outside_frame")["where"]
+    inside = [r for r in rows if r[0] != "promo_card"]
+    r2 = {"widgets": result["widgets"][:3], "parts": [], "skeleton": []}
+    page2, report2 = build_page(r2, _raw_doc(inside), slide_id="TS021")
+    assert report2["outside_frame"] == [] and [(t["cols"], t["rows"]) for t in page2["tiles"]] == \
+        [(t["cols"], t["rows"]) for t in page["tiles"]]
+
+
+def test_sidebar_taller_than_the_frame_is_still_clipped_not_excluded_as_outside():
+    page, report = build_page(_d36_result(), _raw_doc(D36), slide_id="TS022", include_chrome=True)
+    assert report["outside_frame"] == [] and (page["tiles"][0]["cols"], page["tiles"][0]["rows"]) == (2, 12)
