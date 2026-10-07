@@ -1,4 +1,9 @@
-import type { DesignRow } from "./types";
+import type { DesignRow, RawDesignRow } from "./types";
+
+// An id is an opaque string everywhere in the app (selection, search, keys, request bodies). The API sends the table's
+// own id, which is a number in this database, so it is converted once, as the response comes in.
+export const normalizeRow = <T extends { id: string | number }>(row: T): Omit<T, "id"> & { id: string } => ({ ...row, id: String(row.id) });
+export const normalizeRows = (rows: RawDesignRow[]): DesignRow[] => rows.map(normalizeRow);
 
 // Search matches the name, the node id and the full design id, ignoring case and blanks around the query.
 export function matchesQuery(d: DesignRow, query: string): boolean {

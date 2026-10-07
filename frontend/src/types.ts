@@ -7,15 +7,30 @@ export interface DesignRow {
   created_at: string;
 }
 
+// A design row as the API sends it. The id is the table's own id: a number in some databases, a uuid string in
+// others. The app never sees this shape: api.ts converts the id to a string as the response comes in (DesignRow).
+export type RawDesignRow = Omit<DesignRow, "id"> & { id: string | number };
+
+export interface RawDesignList {
+  success: boolean;
+  data: RawDesignRow[];
+  total: number | null; // every saved design, not just this page
+}
+
 export interface DesignList {
   success: boolean;
   data: DesignRow[];
-  total: number | null; // every saved design, not just this page
+  total: number | null;
 }
 
 export interface SavedDesign {
   success: boolean;
   data: DesignRow & { design_json: unknown };
+}
+
+export interface RawSavedDesign {
+  success: boolean;
+  data: RawDesignRow & { design_json: unknown };
 }
 
 export interface Health {
@@ -34,6 +49,11 @@ export interface DeepHealth {
 export interface SaveResponse {
   success: boolean;
   data: DesignRow[]; // the stored row(s), as Supabase returns them
+}
+
+export interface RawSaveResponse {
+  success: boolean;
+  data: RawDesignRow[];
 }
 
 // POST /package/plan: where one design of a batch would go.

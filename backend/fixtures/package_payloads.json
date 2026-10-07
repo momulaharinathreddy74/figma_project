@@ -1,0 +1,190 @@
+{
+  "about": "Shared examples for POST /package/plan and POST /package/zip, tested from both sides. The backend suite (test_api.py) posts every `plan` and `zip` body to the real app and checks the answers; the front-end suite (frontend/src/package.test.ts) checks that the TypeScript builders produce exactly these bodies from the same inputs. `api_rows` are the designs as GET /designs returns them (this database has integer ids, so design_id is a number there and a string in these bodies). `typed` is what was typed per design, `shared_state` the two shared fields as the app holds them (empty strings), `failed` the designs that failed to generate. `plan_response` is what the backend resolves for each design and `zip_files` the files its zip holds.",
+  "cases": [
+    {
+      "name": "three ticked designs, nothing typed (the case that was refused with a 422)",
+      "api_rows": [
+        { "id": 52, "name": "Sample dashboard A", "figma_node_id": "1100:2000", "created_at": "2026-10-01T10:00:00+00:00" },
+        { "id": 51, "name": "Weekly metrics A", "figma_node_id": "1237:2919", "created_at": "2026-10-01T09:00:00+00:00" },
+        { "id": 50, "name": "Regional summary A", "figma_node_id": "1374:3838", "created_at": "2026-10-01T08:00:00+00:00" }
+      ],
+      "ticked": [52, 51, 50],
+      "typed": {},
+      "shared_state": { "subject_area": "", "topic": "" },
+      "failed": {},
+      "plan": {
+        "entries": [
+          { "design_id": "52", "name": "Sample dashboard A" },
+          { "design_id": "51", "name": "Weekly metrics A" },
+          { "design_id": "50", "name": "Regional summary A" }
+        ],
+        "shared": {}
+      },
+      "plan_response": [
+        { "design_id": "52", "slide_id": "G0052", "slide_name": "sample-dashboard-a" },
+        { "design_id": "51", "slide_id": "G0051", "slide_name": "weekly-metrics-a" },
+        { "design_id": "50", "slide_id": "G0050", "slide_name": "regional-summary-a" }
+      ],
+      "zip": {
+        "entries": [
+          { "design_id": "52", "slide_id": "G0052", "slide_name": "sample-dashboard-a" },
+          { "design_id": "51", "slide_id": "G0051", "slide_name": "weekly-metrics-a" },
+          { "design_id": "50", "slide_id": "G0050", "slide_name": "regional-summary-a" }
+        ],
+        "shared": {},
+        "include_chrome": false
+      },
+      "zip_files": [
+        "src/data/page/dashboard/regional-summary-a/regional-summary-a/regional-summary-a/page.json",
+        "src/data/page/dashboard/sample-dashboard-a/sample-dashboard-a/sample-dashboard-a/page.json",
+        "src/data/page/dashboard/weekly-metrics-a/weekly-metrics-a/weekly-metrics-a/page.json"
+      ]
+    },
+    {
+      "name": "shared subject area and topic only",
+      "api_rows": [
+        { "id": 52, "name": "Sample dashboard A", "figma_node_id": "1100:2000", "created_at": "2026-10-01T10:00:00+00:00" },
+        { "id": 51, "name": "Weekly metrics A", "figma_node_id": "1237:2919", "created_at": "2026-10-01T09:00:00+00:00" },
+        { "id": 50, "name": "Regional summary A", "figma_node_id": "1374:3838", "created_at": "2026-10-01T08:00:00+00:00" }
+      ],
+      "ticked": [52, 51, 50],
+      "typed": {},
+      "shared_state": { "subject_area": "sales", "topic": "ecommerce" },
+      "failed": {},
+      "plan": {
+        "entries": [
+          { "design_id": "52", "name": "Sample dashboard A" },
+          { "design_id": "51", "name": "Weekly metrics A" },
+          { "design_id": "50", "name": "Regional summary A" }
+        ],
+        "shared": { "subject_area": "sales", "topic": "ecommerce" }
+      },
+      "plan_response": [
+        { "design_id": "52", "slide_id": "G0052", "slide_name": "sample-dashboard-a" },
+        { "design_id": "51", "slide_id": "G0051", "slide_name": "weekly-metrics-a" },
+        { "design_id": "50", "slide_id": "G0050", "slide_name": "regional-summary-a" }
+      ],
+      "zip": {
+        "entries": [
+          { "design_id": "52", "slide_id": "G0052", "slide_name": "sample-dashboard-a" },
+          { "design_id": "51", "slide_id": "G0051", "slide_name": "weekly-metrics-a" },
+          { "design_id": "50", "slide_id": "G0050", "slide_name": "regional-summary-a" }
+        ],
+        "shared": { "subject_area": "sales", "topic": "ecommerce" },
+        "include_chrome": false
+      },
+      "zip_files": [
+        "src/data/page/dashboard/sales/ecommerce/regional-summary-a/page.json",
+        "src/data/page/dashboard/sales/ecommerce/sample-dashboard-a/page.json",
+        "src/data/page/dashboard/sales/ecommerce/weekly-metrics-a/page.json"
+      ]
+    },
+    {
+      "name": "per-row overrides over shared values",
+      "api_rows": [
+        { "id": 52, "name": "Sample dashboard A", "figma_node_id": "1100:2000", "created_at": "2026-10-01T10:00:00+00:00" },
+        { "id": 51, "name": "Weekly metrics A", "figma_node_id": "1237:2919", "created_at": "2026-10-01T09:00:00+00:00" },
+        { "id": 50, "name": "Regional summary A", "figma_node_id": "1374:3838", "created_at": "2026-10-01T08:00:00+00:00" }
+      ],
+      "ticked": [52, 51, 50],
+      "typed": {
+        "52": { "slide_name": "revenue-overview", "slide_id": "ec001", "subject_area": "finance", "topic": "revenue", "edit": true },
+        "51": { "slide_name": "", "slide_id": "", "subject_area": "", "topic": "web", "edit": true }
+      },
+      "shared_state": { "subject_area": "sales", "topic": "ecommerce" },
+      "failed": {},
+      "plan": {
+        "entries": [
+          { "design_id": "52", "name": "Sample dashboard A", "slide_name": "revenue-overview", "slide_id": "ec001", "subject_area": "finance", "topic": "revenue" },
+          { "design_id": "51", "name": "Weekly metrics A", "topic": "web" },
+          { "design_id": "50", "name": "Regional summary A" }
+        ],
+        "shared": { "subject_area": "sales", "topic": "ecommerce" }
+      },
+      "plan_response": [
+        { "design_id": "52", "slide_id": "ec001", "slide_name": "revenue-overview" },
+        { "design_id": "51", "slide_id": "G0051", "slide_name": "weekly-metrics-a" },
+        { "design_id": "50", "slide_id": "G0050", "slide_name": "regional-summary-a" }
+      ],
+      "zip": {
+        "entries": [
+          { "design_id": "52", "slide_id": "ec001", "slide_name": "revenue-overview", "subject_area": "finance", "topic": "revenue" },
+          { "design_id": "51", "slide_id": "G0051", "slide_name": "weekly-metrics-a", "topic": "web" },
+          { "design_id": "50", "slide_id": "G0050", "slide_name": "regional-summary-a" }
+        ],
+        "shared": { "subject_area": "sales", "topic": "ecommerce" },
+        "include_chrome": false
+      },
+      "zip_files": [
+        "src/data/page/dashboard/finance/revenue/revenue-overview/page.json",
+        "src/data/page/dashboard/sales/ecommerce/regional-summary-a/page.json",
+        "src/data/page/dashboard/sales/web/weekly-metrics-a/page.json"
+      ]
+    },
+    {
+      "name": "a mix: one shared field, one typed slide id, one design that failed",
+      "api_rows": [
+        { "id": 52, "name": "Sample dashboard A", "figma_node_id": "1100:2000", "created_at": "2026-10-01T10:00:00+00:00" },
+        { "id": 51, "name": "Weekly metrics A", "figma_node_id": "1237:2919", "created_at": "2026-10-01T09:00:00+00:00" },
+        { "id": 49, "name": "Empty classification", "figma_node_id": "1511:4757", "created_at": "2026-10-01T07:00:00+00:00" }
+      ],
+      "ticked": [52, 51, 49],
+      "typed": {
+        "52": { "slide_name": "", "slide_id": "EC001", "subject_area": "", "topic": "", "edit": false }
+      },
+      "shared_state": { "subject_area": "sales", "topic": "" },
+      "failed": { "49": "The classifier returned no components for this design." },
+      "plan": {
+        "entries": [
+          { "design_id": "52", "name": "Sample dashboard A", "slide_id": "EC001" },
+          { "design_id": "51", "name": "Weekly metrics A" },
+          { "design_id": "49", "name": "Empty classification" }
+        ],
+        "shared": { "subject_area": "sales" }
+      },
+      "plan_response": [
+        { "design_id": "52", "slide_id": "EC001", "slide_name": "sample-dashboard-a" },
+        { "design_id": "51", "slide_id": "G0051", "slide_name": "weekly-metrics-a" },
+        { "design_id": "49", "slide_id": "G0049", "slide_name": "empty-classification" }
+      ],
+      "zip": {
+        "entries": [
+          { "design_id": "52", "slide_id": "EC001", "slide_name": "sample-dashboard-a" },
+          { "design_id": "51", "slide_id": "G0051", "slide_name": "weekly-metrics-a" },
+          { "design_id": "49", "error": "The classifier returned no components for this design." }
+        ],
+        "shared": { "subject_area": "sales" },
+        "include_chrome": false
+      },
+      "zip_files": [
+        "src/data/page/dashboard/sales/sample-dashboard-a/sample-dashboard-a/page.json",
+        "src/data/page/dashboard/sales/weekly-metrics-a/weekly-metrics-a/page.json"
+      ]
+    },
+    {
+      "name": "ids that are uuid strings (a table created as in the README)",
+      "api_rows": [
+        { "id": "d68a3f89-8d74-4ec5-85db-2bfe35d115e8", "name": "Synthetic dashboard", "figma_node_id": "1:1", "created_at": "2026-10-01T10:00:00+00:00" }
+      ],
+      "ticked": ["d68a3f89-8d74-4ec5-85db-2bfe35d115e8"],
+      "typed": {},
+      "shared_state": { "subject_area": "", "topic": "" },
+      "failed": {},
+      "plan": {
+        "entries": [{ "design_id": "d68a3f89-8d74-4ec5-85db-2bfe35d115e8", "name": "Synthetic dashboard" }],
+        "shared": {}
+      },
+      "plan_response": [
+        { "design_id": "d68a3f89-8d74-4ec5-85db-2bfe35d115e8", "slide_id": "G15E8", "slide_name": "synthetic-dashboard" }
+      ],
+      "zip": {
+        "entries": [{ "design_id": "d68a3f89-8d74-4ec5-85db-2bfe35d115e8", "slide_id": "G15E8", "slide_name": "synthetic-dashboard" }],
+        "shared": {},
+        "include_chrome": false
+      },
+      "zip_files": [
+        "src/data/page/dashboard/synthetic-dashboard/synthetic-dashboard/synthetic-dashboard/page.json"
+      ]
+    }
+  ]
+}

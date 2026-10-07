@@ -74,7 +74,7 @@ class _Query:
     def execute(self):
         rows = self.db.rows
         if self.col is not None:
-            rows = [r for r in rows if r.get(self.col) == self.val]
+            rows = [r for r in rows if str(r.get(self.col)) == str(self.val)]      # PostgREST casts the text to the column type (id 52 matches "52")
         total = len(rows) if self.count_mode == "exact" else None        # PostgREST counts before the range is applied
         if self.window:
             rows = rows[self.window[0]:self.window[1] + 1]
@@ -562,3 +562,74 @@ def test_front_end_sample_design_is_shaped_like_the_plugin_export_and_normalizes
     assert count(tree) >= 8 and tree["children"]                          # the frame and the cards under it survive
     cards = [c for c in tree["children"] if c.get("name", "").startswith("KPI")]
     assert len(cards) == 3
+
+
+# ---------------------------------------------------------------------------
+# The front end's payloads against the real app (shared examples: fixtures/package_payloads.json)
+# ---------------------------------------------------------------------------
+# The front end once sent design_id as a JSON number (this database's ids are integers) and every POST /package/plan
+# came back 422 "Input should be a valid string". These tests post the payload shapes the front end builds to the real
+# app, with a table whose ids are integers, as the real one is. frontend/src/package.test.ts checks that the TypeScript
+# builders produce exactly these bodies.
+
+with open(os.path.join(HERE, "fixtures", "package_payloads.json"), encoding="utf-8") as _f:
+    PAYLOAD_CASES = json.load(_f)["cases"]
+
+
+def _table_as_in_the_case(client, case):
+    design = _load("design_synthetic.json")
+    client.db.rows[:] = [{**row, "design_json": design} for row in case["api_rows"]]
+
+
+@pytest.mark.parametrize("case", PAYLOAD_CASES, ids=lambda c: c["name"][:48])
+def test_front_end_payloads_are_accepted_by_the_real_app(client, case):
+    _table_as_in_the_case(client, case)
+    listed = client.get("/designs").json()["data"]
+    assert [r["id"] for r in listed] == [r["id"] for r in case["api_rows"]]        # ids come out as the table has them (52, not "52")
+
+    plan = client.post("/package/plan", json=case["plan"])
+    assert plan.status_code == 200, plan.text
+    answer = plan.json()
+    assert answer["shared_errors"] == []
+    assert [{k: e[k] for k in ("design_id", "slide_id", "slide_name")} for e in answer["entries"]] == case["plan_response"]
+    assert all(e["errors"] == [] and e["duplicates"] == [] for e in answer["entries"])
+
+    zipped = client.post("/package/zip", json=case["zip"])
+    assert zipped.status_code == 200, zipped.text
+    archive = zipfile.ZipFile(io.BytesIO(zipped.content))
+    assert sorted(n for n in archive.namelist() if n != "summary.json") == sorted(case["zip_files"])
+    entries = case["zip"]["entries"]
+    rows = json.loads(archive.read("summary.json"))["designs"]
+    assert [r["design_id"] for r in rows] == [e["design_id"] for e in entries]
+    assert {r["design_id"] for r in rows if r["error"]} == {e["design_id"] for e in entries if "error" in e}
+    slide_ids = {json.loads(archive.read(n))["slideId"] for n in archive.namelist() if n.endswith("page.json")}
+    assert slide_ids == {e["slide_id"] for e in entries if "error" not in e}        # the typed or resolved slide ids are in the pages
+
+
+def test_design_id_must_be_a_string_so_the_front_end_has_to_send_one(client):
+    # The schema stays strict (the other endpoints take the id from the URL, which is text). This pins the contract
+    # the front end must meet; it is what the 422 of the bug was.
+    for path in ("/package/plan", "/package/zip"):
+        r = client.post(path, json={"entries": [{"design_id": 52}, {"design_id": 51}]})
+        assert r.status_code == 422, path
+        detail = r.json()["detail"]
+        assert [d["loc"] for d in detail] == [["body", "entries", 0, "design_id"], ["body", "entries", 1, "design_id"]]
+        assert all(d["type"] == "string_type" and "valid string" in d["msg"] for d in detail)
+
+
+def test_blank_and_null_fields_are_not_what_the_422_was_about(client):
+    body = {"entries": [{"design_id": "52", "name": None, "slide_name": "", "slide_id": "", "subject_area": "", "topic": "", "error": None}],
+            "shared": {"subject_area": "", "topic": None}}
+    r = client.post("/package/plan", json=body)
+    assert r.status_code == 200 and r.json()["entries"][0]["slide_id"] == "G0052"
+    assert client.post("/package/plan", json={"entries": []}).json() == {"entries": [], "shared_errors": []}
+
+
+def test_integer_ids_work_on_the_single_design_endpoints(client):
+    _table_as_in_the_case(client, PAYLOAD_CASES[0])                                 # ids 52, 51, 50
+    got = client.get("/designs/52").json()["data"]
+    assert got["id"] == 52 and got["name"] == "Sample dashboard A"
+    assert client.post("/designs/52/normalize").status_code == 200
+    r = client.post("/designs/52/generate?slide_id=EC001&subject_area=sales&topic=ecommerce&slide_name=overview")
+    assert r.status_code == 200 and r.json()["page"]["slideId"] == "EC001"
+    assert r.json()["target_path"].endswith("/sales/ecommerce/overview/page.json")

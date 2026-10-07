@@ -26,7 +26,11 @@ export function checkJson(text: string): JsonCheck {
     walk(value);
     const kb = (new Blob([text]).size / 1024).toFixed(1);
     const obj = value as { children?: unknown } | null;
-    if (!obj || typeof obj !== "object" || Array.isArray(obj) || !Array.isArray(obj.children)) {
+    // POST /designs takes a JSON object (the backend's schema): a list or a single value would only be refused there
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+      return { kind: "error", text: "The design must be a JSON object, { … }, not a list or a single value." };
+    }
+    if (!Array.isArray(obj.children)) {
       return { kind: "warn", text: `Valid JSON (${kb} KB), but it has no "children" list. Check that this is the file saved by the Figma plugin.` };
     }
     return { kind: "ok", text: `Valid JSON · ${kb} KB · ${nodes} nodes` };

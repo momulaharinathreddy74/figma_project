@@ -25,15 +25,22 @@ export function saveShared(s: Shared): void {
   try { localStorage.setItem(SHARED_KEY, JSON.stringify(s)); } catch { /* storage blocked: nothing is remembered */ }
 }
 
-const trim = (s: string | undefined) => (s ?? "").trim();
-const sharedBody = (s: Shared) => ({ subject_area: trim(s.subject_area), topic: trim(s.topic) });
+const typed = (v: string | undefined): string | undefined => {
+  const t = (v ?? "").trim();
+  return t || undefined;
+};
+// A body with only the fields that have a value: an empty field is left out, not sent as "" or null.
+const compact = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+const sharedBody = (s: Shared) => compact({ subject_area: typed(s.subject_area), topic: typed(s.topic) });
 
+// design_id is a string in the backend's schema and the app's ids are strings already; String() keeps it that way
+// even if a number ever gets through, so the request is valid whatever the table's id type is.
 export function planBody(ids: string[], names: Record<string, string | null>, pk: Record<string, PkValues>, shared: Shared): PackageBody {
   return {
     entries: ids.map(id => {
       const p = pk[id] ?? emptyPk();
-      return { design_id: id, name: names[id] ?? null, slide_name: trim(p.slide_name), slide_id: trim(p.slide_id),
-               subject_area: trim(p.subject_area), topic: trim(p.topic) };
+      return compact({ design_id: String(id), name: names[id] ?? undefined, slide_name: typed(p.slide_name), slide_id: typed(p.slide_id),
+                       subject_area: typed(p.subject_area), topic: typed(p.topic) });
     }),
     shared: sharedBody(shared),
   };
@@ -45,10 +52,10 @@ export function zipBody(
   ids: string[], plan: Record<string, PlanEntry>, pk: Record<string, PkValues>, shared: Shared, failed: Record<string, string>,
 ): PackageBody {
   const entries: PackageEntryBody[] = ids.map(id => {
-    if (failed[id]) return { design_id: id, error: failed[id] };
+    if (failed[id]) return { design_id: String(id), error: failed[id] };
     const e = plan[id];
     const p = pk[id] ?? emptyPk();
-    return { design_id: id, slide_id: e?.slide_id, slide_name: e?.slide_name, subject_area: trim(p.subject_area), topic: trim(p.topic), error: null };
+    return compact({ design_id: String(id), slide_id: e?.slide_id, slide_name: e?.slide_name, subject_area: typed(p.subject_area), topic: typed(p.topic) });
   });
   return { entries, shared: sharedBody(shared), include_chrome: false };
 }

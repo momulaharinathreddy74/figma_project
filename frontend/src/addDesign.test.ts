@@ -36,7 +36,14 @@ describe("JSON check", () => {
 
   it("warns, but does not refuse, when there is no children list", () => {
     expect(checkJson('{"id":"1:1"}').kind).toBe("warn");
-    expect(checkJson("[1,2]").kind).toBe("warn");
+  });
+
+  it("refuses JSON that is not an object, which POST /designs would only answer with a 422", () => {
+    for (const text of ["[1,2]", "[]", "5", '"text"', "null", "true"]) {
+      const c = checkJson(text);
+      expect(c.kind, text).toBe("error");
+      expect(c.text).toMatch(/must be a JSON object/);
+    }
   });
 
   it("reports a syntax error", () => {

@@ -1,5 +1,7 @@
+import { normalizeRow, normalizeRows } from "./designs";
 import type {
-  ClassifyResponse, DeepHealth, DesignList, GenerateResponse, NormalizeResponse, PlanResponse, SaveResponse, SavedDesign,
+  ClassifyResponse, DeepHealth, DesignList, GenerateResponse, NormalizeResponse, PlanResponse, RawDesignList, RawSaveResponse,
+  RawSavedDesign, SaveResponse, SavedDesign,
 } from "./types";
 
 export class ApiError extends Error {
@@ -55,27 +57,37 @@ const enc = encodeURIComponent;
 const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 // What POST /package/plan and /package/zip are sent: one entry per design (see README, "Several designs at once").
+// Only what was typed is sent: an empty field is left out. design_id is always a string (the backend's schema).
 export interface PackageEntryBody {
   design_id: string;
-  name?: string | null;
+  name?: string;
   slide_id?: string;
   subject_area?: string;
   topic?: string;
   slide_name?: string;
-  error?: string | null; // zip only: this design failed to generate, so it is only listed in summary.json
+  error?: string; // zip only: this design failed to generate, so it is only listed in summary.json
 }
 export interface PackageBody {
   entries: PackageEntryBody[];
-  shared: { subject_area: string; topic: string };
+  shared: { subject_area?: string; topic?: string };
   include_chrome?: boolean;
 }
 
 export const api = {
   health: () => call<{ status: string; message: string }>("/health", {}, 5000),
   healthDeep: () => call<DeepHealth>("/health?deep=true", {}, 8000),
-  listDesigns: () => call<DesignList>("/designs?limit=500&offset=0"),
-  getDesign: (id: string) => call<SavedDesign>(`/designs/${enc(id)}`),
-  saveDesign: (body: { name: string; figma_node_id: string; design_json: unknown }) => call<SaveResponse>("/designs", json(body)),
+  listDesigns: async (): Promise<{ data: DesignList; ms: number }> => {
+    const { data, ms } = await call<RawDesignList>("/designs?limit=500&offset=0");
+    return { data: { ...data, data: normalizeRows(data.data) }, ms };
+  },
+  getDesign: async (id: string): Promise<{ data: SavedDesign; ms: number }> => {
+    const { data, ms } = await call<RawSavedDesign>(`/designs/${enc(id)}`);
+    return { data: { ...data, data: normalizeRow(data.data) }, ms };
+  },
+  saveDesign: async (body: { name: string; figma_node_id: string; design_json: unknown }): Promise<{ data: SaveResponse; ms: number }> => {
+    const { data, ms } = await call<RawSaveResponse>("/designs", json(body));
+    return { data: { ...data, data: normalizeRows(data.data ?? []) }, ms };
+  },
   normalize: (id: string) => call<NormalizeResponse>(`/designs/${enc(id)}/normalize`, { method: "POST" }),
   classify: (id: string, reclassify: boolean) =>
     call<ClassifyResponse>(`/designs/${enc(id)}/classify${reclassify ? "?reclassify=true" : ""}`, { method: "POST" }),
