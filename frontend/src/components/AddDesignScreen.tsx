@@ -1,14 +1,37 @@
+import { useState } from "react";
 import { addErrors, checkJson, withSample } from "../addDesign";
+import { FigmaLinkForm } from "../figma/FigmaLinkForm";
 import type { useAddDesign } from "../hooks/useAddDesign";
+import type { useFigmaImport } from "../figma/useFigmaImport";
 import { Spinner } from "./Spinner";
 
 interface Props {
   add: ReturnType<typeof useAddDesign>;
+  figma: ReturnType<typeof useFigmaImport>;
   onOpen: (id: string) => void;
 }
 
+// Two ways in: a Figma link (the REST API, saved exactly as the plugin saves a design) or a design pasted as JSON
+// (what the plugin copies).
+export function AddDesignScreen({ add, figma, onOpen }: Props) {
+  const [source, setSource] = useState<"link" | "json">("link");
+  return (
+    <div className="page page-narrow">
+      <div className="page-head">
+        <h1>Add design</h1>
+        <p className="sub">Import a frame from a Figma link, or paste a design saved by the Figma plugin. It will appear in Designs.</p>
+        <div className="row-actions" role="group" aria-label="Where the design comes from">
+          <button className={`btn btn-sm${source === "link" ? " btn-primary" : ""}`} aria-pressed={source === "link"} onClick={() => setSource("link")}>From Figma link</button>
+          <button className={`btn btn-sm${source === "json" ? " btn-primary" : ""}`} aria-pressed={source === "json"} onClick={() => setSource("json")}>Paste JSON</button>
+        </div>
+      </div>
+      {source === "link" ? <FigmaLinkForm figma={figma} onOpen={onOpen} /> : <PasteJsonForm add={add} onOpen={onOpen} />}
+    </div>
+  );
+}
+
 // Paste a design saved by the plugin and save it with POST /designs.
-export function AddDesignScreen({ add, onOpen }: Props) {
+function PasteJsonForm({ add, onOpen }: { add: ReturnType<typeof useAddDesign>; onOpen: (id: string) => void }) {
   const { state, setDraft, fill, save, another } = add;
   const { draft, status } = state;
   const saving = status === "saving";
@@ -18,11 +41,7 @@ export function AddDesignScreen({ add, onOpen }: Props) {
   const jsonKind = jsonErr ? "error" : check.kind;
 
   return (
-    <div className="page page-narrow">
-      <div className="page-head">
-        <h1>Add design</h1>
-        <p className="sub">Paste a design saved by the Figma plugin. It will appear in Designs.</p>
-      </div>
+    <>
       <div role="status" aria-live="polite">
         {status === "success" && (
           <div className="msg ok">
@@ -73,6 +92,6 @@ export function AddDesignScreen({ add, onOpen }: Props) {
           {saving && <Spinner />}{saving ? "Saving…" : "Save"}
         </button>
       </div>
-    </div>
+    </>
   );
 }

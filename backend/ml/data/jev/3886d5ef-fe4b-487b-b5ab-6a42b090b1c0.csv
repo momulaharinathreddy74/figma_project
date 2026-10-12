@@ -1,0 +1,16 @@
+node_id,role,label,confidence,structure,structure_confidence
+23:2493,part,header,0.72,widget_part,0.07
+23:2497,widget,line_chart,0.92,layout_container,0.28
+23:2522,widget,table,1.0,single_widget,0.55
+23:2623,container,,,single_widget,
+23:2624,widget,header,0.38,single_widget,0.14
+23:2627,widget,table,0.91,single_widget,0.27
+23:2640,container,,,layout_container,
+23:2668,widget,ranked_list,0.66,single_widget,0.28
+23:2681,widget,ranked_list,0.61,single_widget,0.37
+23:2694,widget,ranked_list,0.48,single_widget,0.37
+23:2707,widget,table,0.4,single_widget,0.4
+23:2720,widget,ranked_list,0.54,single_widget,0.53
+23:2733,widget,ranked_list,0.52,single_widget,0.35
+23:2746,widget,ranked_list,0.54,single_widget,0.28
+23:2759,widget,ranked_list,0.51,single_widget,0.34

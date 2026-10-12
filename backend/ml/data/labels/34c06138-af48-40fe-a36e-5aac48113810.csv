@@ -1,0 +1,13 @@
+node_id,label,structure,notes
+1:6272,header,widget_part,jev 0.95
+1:6283,header,widget_part,jev 0.97
+1:6287,,layout_container,jev ?
+1:6379,other,layout_container,jev 0.68
+1:6392,other,single_widget,jev 0.83
+1:6288,header,layout_container,jev 1.0
+1:6292,progress_widget,single_widget,jev 0.37
+1:6302,,layout_container,jev ?
+1:6337,bar_chart,single_widget,jev 0.64
+1:6373,promo_card,single_widget,jev 0.85
+1:6303,kpi_card,single_widget,jev 0.42
+1:6306,table,layout_container,jev 0.6

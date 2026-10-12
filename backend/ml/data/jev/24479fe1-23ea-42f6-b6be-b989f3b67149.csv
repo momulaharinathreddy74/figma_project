@@ -1,0 +1,10 @@
+node_id,role,label,confidence,structure,structure_confidence
+4:1211,container,,,single_widget,
+4:1233,widget,header,0.97,layout_container,0.79
+4:1241,container,,,layout_container,
+4:1258,widget,donut_chart,0.76,single_widget,0.7
+4:1280,widget,table,1.0,single_widget,0.59
+4:1242,widget,kpi_card,0.99,single_widget,0.73
+4:1246,widget,kpi_card,0.96,single_widget,0.79
+4:1250,widget,kpi_card,0.9,single_widget,0.8
+4:1254,widget,kpi_card,0.97,single_widget,0.69

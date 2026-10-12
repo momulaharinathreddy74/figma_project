@@ -25,9 +25,17 @@ export function countNodes(tree: unknown): number {
   return n;
 }
 
-// "cached" / "fresh" / "fresh (cache outdated)" as words.
+// "cached" / "fresh" / "fresh (cache outdated)" / "ml" / "labels" as words; a " + ml" suffix means Jev picked
+// the components (cached or fresh) and the trained model labelled them.
+const jevWords = (c: string) =>
+  c === "cached" ? "cached result"
+  : c === "fresh" ? "classifier ran"
+  : `classifier ran (${c.replace(/^fresh \(|\)$/g, "")})`;
 export const classifierWords = (c: string) =>
-  c === "cached" ? "cached result" : c === "fresh" ? "classifier ran" : `classifier ran (${c.replace(/^fresh \(|\)$/g, "")})`;
+  c === "ml" ? "ML model ran"
+  : c === "labels" ? "stored labels used"
+  : c.endsWith(" + ml") ? `${jevWords(c.slice(0, -5))}, labels from the ML model`
+  : jevWords(c);
 
 // Page numbers with ellipses: first, last, and the neighbours of the current page.
 export type PageItem = { ellipsis: true } | { page: number };

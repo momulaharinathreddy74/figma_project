@@ -44,6 +44,8 @@ export interface DeepHealth {
   supabase: "ok" | "error";
   jev_key: boolean;
   classifier_version: string;
+  classifier_backend: string; // "auto" | "jev" | "jev_ml" | "ml" | "labels": where components and labels come from by default
+  ml_model: { version: string; trained_at: string; n_rows: number; n_designs: number } | null; // null until trained
 }
 
 export interface SaveResponse {
@@ -83,7 +85,7 @@ export interface NormalizeResponse {
 export interface ClassifyResponse {
   success: boolean;
   design_id: string;
-  classifier: string; // "cached" | "fresh" | "fresh (cache outdated)"
+  classifier: string; // "cached" | "fresh" | "fresh (cache outdated)", each optionally + " + ml"; or "ml" | "labels"
   classifications: unknown[];
   parts: unknown[];
   skeleton: unknown[];
@@ -185,4 +187,37 @@ export interface GenResult {
   data: GenerateResponse;
   ms: number;
   includeChrome: boolean;
+}
+
+// Import from a Figma link (POST /figma/frames, /figma/import): the REST API, saved as the plugin saves a design.
+export interface FigmaFrame {
+  id: string;
+  name: string;
+  type: string;
+  page: string;
+  width: number;
+  height: number;
+}
+export interface FigmaFramesResponse {
+  success: boolean;
+  file_key: string;
+  file_name: string;
+  node_id: string | null;
+  frames: FigmaFrame[];
+}
+export interface FigmaImportSource {
+  file_key: string;
+  node_id: string;
+  file_name: string;
+  page_name: string;
+  nodes: number;
+}
+export interface RawFigmaImportResponse {
+  success: boolean;
+  status: "created" | "unchanged"; // "unchanged": this frame was already saved with the same content, so no row was added
+  source: FigmaImportSource;
+  data: RawDesignRow[];
+}
+export interface FigmaImportResponse extends Omit<RawFigmaImportResponse, "data"> {
+  data: DesignRow[];
 }

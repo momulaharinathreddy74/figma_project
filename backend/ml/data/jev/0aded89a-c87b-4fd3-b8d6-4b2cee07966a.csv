@@ -1,0 +1,5 @@
+node_id,role,label,confidence,structure,structure_confidence
+23:1764,widget,header,0.88,layout_container,0.1
+23:1768,widget,header,0.43,layout_container,0.92
+23:1777,widget,table,1.0,single_widget,0.52
+23:2176,part,pagination,1.0,widget_part,0.49

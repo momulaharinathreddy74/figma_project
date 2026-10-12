@@ -1,0 +1,8 @@
+node_id,label,structure,notes
+23:557,header,single_widget,jev 0.88
+23:561,kpi_card,single_widget,jev 1.0
+23:565,search_bar,single_widget,jev 0.54
+23:567,ranked_list,layout_container,jev 0.55
+23:575,,layout_container,jev ?
+23:576,table,single_widget,jev 1.0
+23:725,table,single_widget,jev 1.0

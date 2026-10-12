@@ -1,0 +1,13 @@
+node_id,label,structure,notes
+4:1578,header,layout_container,jev 0.38
+4:1548,,layout_container,jev ?
+4:1570,header,layout_container,jev 0.99
+4:1584,,layout_container,jev ?
+4:1601,,layout_container,jev ?
+4:1665,table,single_widget,jev 1.0
+4:1585,kpi_card,single_widget,jev 1.0
+4:1589,kpi_card,single_widget,jev 1.0
+4:1593,kpi_card,single_widget,jev 1.0
+4:1597,kpi_card,single_widget,jev 1.0
+4:1602,line_chart,layout_container,jev 0.52
+4:1640,table,layout_container,jev 0.6

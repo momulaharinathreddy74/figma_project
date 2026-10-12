@@ -218,6 +218,9 @@
       <button class="accent" onclick="normalizeDesign()">
         <span class="badge post">POST</span> /designs/{id}/normalize
       </button>
+      <button class="accent" onclick="extractDesign()">
+        <span class="badge post">POST</span> /designs/{id}/extract
+      </button>
       <button class="purple" onclick="classifyDesign()">
         <span class="badge post">POST</span> /designs/{id}/classify
       </button>
@@ -262,9 +265,26 @@
     <details id="gen-raw"><summary>Raw JSON (page + report)</summary><pre id="gen-raw-pre"></pre></details>
   </div>
 
-  <!-- 3. Save design -->
+  <!-- 3. Import from a Figma link -->
   <div class="card">
-    <h2>3. Save New Design <span class="badge post">POST /designs</span></h2>
+    <h2>3. Import from Figma Link <span class="badge post">POST /figma/import</span></h2>
+    <p style="font-size:13px;color:#64748b;">Paste the link of a Figma frame (in Figma: right-click the frame, <em>Copy link to selection</em>).
+      The backend fetches it through the Figma REST API, converts it to the same JSON the plugin saves, and stores it in Supabase.
+      <span id="figma-token-note" style="color:#b91c1c;"></span></p>
+    <label for="figma-url">Figma link:</label>
+    <input type="text" id="figma-url" placeholder="https://www.figma.com/design/&lt;file key&gt;/&lt;name&gt;?node-id=1-2"
+           oninput="figmaHint()" onkeydown="if (event.key === 'Enter') importFigma()" spellcheck="false">
+    <div id="figma-url-hint" style="font-size:12px;color:#64748b;margin:-4px 0 8px;"></div>
+    <label for="figma-name">Design name (optional):</label>
+    <input type="text" id="figma-name" placeholder="defaults to the frame's own name">
+    <button class="accent" id="figma-import-btn" onclick="importFigma()">Import and save to Supabase</button>
+    <span id="figma-msg" style="font-size:13px;"></span>
+    <div id="figma-frames" style="display:none;margin-top:12px;"></div>
+  </div>
+
+  <!-- 4. Save design -->
+  <div class="card">
+    <h2>4. Save New Design <span class="badge post">POST /designs</span></h2>
     <label for="save-name">Design Name:</label>
     <input type="text" id="save-name" placeholder="e.g. Sales Analytics Dashboard" value="Test Dashboard">
     <label for="save-node-id">Figma Node ID:</label>
@@ -291,9 +311,9 @@
     <button onclick="saveDesign()">Save Design</button>
   </div>
 
-  <!-- 4. Health -->
+  <!-- 5. Health -->
   <div class="card">
-    <h2>4. Health Check <span class="badge get">GET /health</span></h2>
+    <h2>5. Health Check <span class="badge get">GET /health</span></h2>
     <button class="secondary" onclick="checkHealth()">Test Connection</button>
     <a href="/docs" target="_blank" style="margin-left:10px;font-size:13px;color:#2563eb;">Open Swagger /docs →</a>
   </div>
@@ -374,6 +394,7 @@
               <button class="secondary" onclick="selectDesign('${esc(id)}')">Select</button>
               <button class="secondary" onclick="quickGet('${esc(id)}')">View</button>
               <button class="accent"    onclick="quickNormalize('${esc(id)}')">Norm</button>
+              <button class="accent"    onclick="selectDesign('${esc(id)}'); extractDesign()">Extract</button>
               <button class="purple"   onclick="quickClassify('${esc(id)}')">Classify</button>
               <button class="gbtn"     onclick="generateDesign('${esc(id)}')">Generate</button>
             </div>
@@ -416,6 +437,12 @@
     async function normalizeDesign() {
       const id = getSelectedId(); if (!id) return;
       await apiRequest(`/designs/${id}/normalize`, { method: "POST" });
+    }
+
+    // Rule-based extractor only (ml/extractor.py): the components it finds, no labels.
+    async function extractDesign() {
+      const id = getSelectedId(); if (!id) return;
+      await apiRequest(`/designs/${id}/extract`, { method: "POST" });
     }
 
     async function classifyDesign() {
@@ -479,7 +506,78 @@
       }
     }
 
-    // 4. Health
+    // 3. Import from a Figma link (POST /figma/frames, /figma/import): the REST API, saved as the plugin saves a design
+    const FIGMA_PATH = /^\/(?:design|file|proto|board|slides|make)\/([A-Za-z0-9]+)(?:\/|$)/;
+    function figmaLink(input) {
+      const s = input.trim();
+      if (!s) return { kind: "empty", text: "" };
+      let u;
+      try { u = new URL(s); } catch (_) { return { kind: "error", text: "That is not a link." }; }
+      const host = u.hostname.toLowerCase();
+      if (!/^https?:$/.test(u.protocol) || !(host === "figma.com" || host.endsWith(".figma.com"))) {
+        return { kind: "error", text: "That is not a Figma link (expected https://www.figma.com/design/...)." };
+      }
+      const m = FIGMA_PATH.exec(u.pathname);
+      if (!m) return { kind: "error", text: "That Figma link does not point at a file (expected .../design/<file key>/...)." };
+      const raw = u.searchParams.get("node-id");
+      const nodeId = raw ? raw.replace(/(\d)-(\d)/g, "$1:$2") : null;
+      return { kind: "ok", nodeId, text: nodeId ? `File ${m[1]}, frame ${nodeId}`
+                                                 : `File ${m[1]}. The link names no frame: press Import to pick one from the file.` };
+    }
+    function figmaHint() {
+      const c = figmaLink(document.getElementById("figma-url").value);
+      const el = document.getElementById("figma-url-hint");
+      el.textContent = c.text; el.style.color = c.kind === "error" ? "#b91c1c" : "#64748b";
+    }
+    function figmaMsg(text, ok) {
+      const el = document.getElementById("figma-msg");
+      el.textContent = text; el.style.color = ok ? "#166534" : "#b91c1c";
+    }
+    async function loadFigmaStatus() {
+      try {
+        const r = await fetch(`${API_BASE}/figma/status`);
+        const d = await r.json();
+        document.getElementById("figma-token-note").textContent = d.token_set ? ""
+          : "The backend has no Figma token: add FIGMA_TOKEN (a personal access token, scope File content: read) to .env and restart it.";
+      } catch (_) { /* the Console shows the failure when Import is pressed */ }
+    }
+    async function importFigma(nodeId) {
+      const url = document.getElementById("figma-url").value.trim();
+      const c = figmaLink(url);
+      if (c.kind !== "ok") { figmaMsg(c.kind === "empty" ? "Paste a Figma link first." : c.text, false); return; }
+      const btn = document.getElementById("figma-import-btn");
+      const frames = document.getElementById("figma-frames");
+      btn.disabled = true; figmaMsg("Working...", true);
+      try {
+        if (!nodeId && !c.nodeId) {                       // a link to a file: list its frames to pick from
+          const res = await apiRequest("/figma/frames", { method: "POST", body: JSON.stringify({ url }) });
+          if (!res.ok) { figmaMsg(res.data?.detail || "Couldn't read the file.", false); return; }
+          const list = res.data.frames || [];
+          frames.style.display = "block";
+          frames.innerHTML = list.length
+            ? `<div style="font-size:13px;color:#475569;margin-bottom:6px;">Frames in <strong>${esc(res.data.file_name)}</strong>:</div>` +
+              list.map((f, i) => `<div style="display:flex;gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid #e2e8f0;">` +
+                `<span style="flex:1;">${esc(f.name)}</span><span style="font-size:12px;color:#64748b;">${esc(f.page)} · ${f.width}×${f.height}</span>` +
+                `<button class="secondary" style="margin:0;" onclick="importFigma(${esc(JSON.stringify(f.id))})">Import</button></div>`).join("")
+            : "This file has no frames on its pages.";
+          figmaMsg(list.length ? "Pick a frame." : "", true);
+          return;
+        }
+        const name = document.getElementById("figma-name").value.trim();
+        const res = await apiRequest("/figma/import", { method: "POST",
+          body: JSON.stringify({ url, node_id: nodeId || undefined, name: name || undefined }) });
+        if (!res.ok) { figmaMsg(res.data?.detail || "Couldn't import the frame.", false); return; }
+        const row = (res.data.data || [])[0] || {};
+        frames.style.display = "none";
+        figmaMsg(res.data.status === "unchanged"
+          ? `Already saved with the same content (${res.data.source.nodes} nodes), so no new row was added.`
+          : `Imported "${row.name || "the frame"}" (${res.data.source.nodes} nodes) and saved it to Supabase.`, true);
+        if (row.id) selectDesign(row.id);
+        fetchAllDesigns();
+      } finally { btn.disabled = false; }
+    }
+
+    // 5. Health
     async function checkHealth() { await apiRequest("/health"); }
 
     // ===== Generator preview =====================================================================
@@ -883,7 +981,7 @@
         .replace(/"/g,"&quot;").replace(/'/g,"&#039;");
     }
 
-    window.addEventListener("DOMContentLoaded", fetchAllDesigns);
+    window.addEventListener("DOMContentLoaded", () => { fetchAllDesigns(); loadFigmaStatus(); });
   </script>
 </body>
 </html>

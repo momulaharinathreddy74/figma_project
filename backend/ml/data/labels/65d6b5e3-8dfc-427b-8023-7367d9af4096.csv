@@ -1,0 +1,26 @@
+node_id,label,structure,notes
+4:6,,layout_container,jev ?
+4:39,header,widget_part,jev 0.7
+4:45,header,layout_container,jev 0.76
+4:51,header,widget_part,jev 0.7
+4:57,header,widget_part,jev 0.75
+4:63,header,widget_part,jev 0.71
+4:69,other,layout_container,jev 0.94
+4:75,other,layout_container,jev 0.96
+4:81,other,layout_container,jev 0.95
+4:87,other,layout_container,jev 0.95
+4:88,other,layout_container,jev 0.95
+4:89,other,layout_container,jev 0.92
+4:90,other,layout_container,jev 0.94
+4:91,other,layout_container,jev 0.93
+4:28,header,layout_container,jev 0.99
+4:94,kpi_strip,layout_container,jev 0.26
+4:105,,layout_container,jev ?
+4:122,,layout_container,jev ?
+4:183,table,single_widget,jev 1.0
+4:106,kpi_card,single_widget,jev 0.96
+4:110,kpi_card,single_widget,jev 1.0
+4:114,kpi_card,single_widget,jev 0.99
+4:118,kpi_card,single_widget,jev 1.0
+4:123,table,layout_container,jev 0.52
+4:160,bar_chart,single_widget,jev 0.96

@@ -9,12 +9,13 @@ from typesafe_sdk import TypeSafeClient, Choice
 
 
 from normalizer import build_jev_state, is_candidate, node_to_jev_state
+from layout_capture import attach_layout, _index_raw  # noqa: F401  (re-exported: layout capture moved out)
 
 
 
 # Part of the classify-cache key (see classify_cache.py).  Bump it whenever the splitter, the
 # normalizer or the Jev prompt/model changes, so cached results are not reused for new behaviour.
-CLASSIFIER_VERSION = "1"
+CLASSIFIER_VERSION = "3"
 
 CONFIDENCE_THRESHOLD = 0.7
 
@@ -37,7 +38,7 @@ CRITERIA = {
 
     "bar_chart":        {"what": "Several bars whose height or length encodes the value, drawn as many rectangles in a parallel or grid arrangement, usually with numeric axis labels (0, 20, 40...) and category labels", "not_for": "Plotted lines, or rows with no bar shapes"},
 
-    "table":            {"what": "A header row of column labels plus repeated rows with three or more values each", "not_for": "Rows with only a label and one value"},
+    "table":            {"what": "A header row of column labels plus repeated rows with three or more values each", "not_for": "Rows with only a label and one value, a filter bar of dropdowns and inputs, or the page numbers under a table"},
 
     "ranked_list":      {"what": "Repeated rows, each with only a label and one value (percentage or number), usually no header row, often with an icon or flag", "not_for": "Rows with three or more values, a header row of column labels, timestamped event rows, or bar shapes whose length encodes the value, or a ring or pie with labelled percentages"},
 
@@ -53,6 +54,10 @@ CRITERIA = {
     "profile_card":     {"what": "A card about one person or account: avatar or photo, name, role or email, and sometimes contact details, stats or action buttons", "not_for": "A table of users, or a small avatar inside a header"},
     "quick_actions":    {"what": "A group of shortcut buttons or action tiles, each with an icon and a short verb label such as Add User or Approve", "not_for": "Navigation menus, or a single button in a header"},
     "promo_card":       {"what": "A banner, report or call-to-action card: a headline, little or no data, and buttons, arrows or carousel dots (several small ellipses), often on a dark or strong background", "not_for": "Cards showing metrics, axis labels or plotted data"},
+    "filter_bar":       {"what": "A row or block of filter controls above or beside a table or chart: labelled dropdowns, select boxes, date-range pickers, toggles, tabs, status badges to pick from, an Apply or Reset button", "not_for": "A table of records, a lone search box, the page header, or the title row inside a card"},
+    "search_bar":       {"what": "A search input with a magnifier icon or placeholder text such as Search, on its own or beside a few buttons", "not_for": "A full-width page header, or a filter bar with several labelled dropdowns"},
+    "pagination":       {"what": "A row of page numbers with previous/next arrows and/or a 'Show 10 results' selector, under a table or list", "not_for": "A table, or a row of metrics"},
+    "badge":            {"what": "A small rounded pill or tag holding one short word or count (a status, a category, a change in percent)", "not_for": "A button group, a card, or a headline metric value"},
     "other":            {"what": "Logo, avatar, icon, button group, or anything that is not a data widget or a page header"},
 
 }
@@ -229,9 +234,55 @@ UNSURE_BELOW = 0.5
 # Page chrome is one component by definition: when Jev itself labels a node as
 # one of these with at least ATOMIC_MIN_CONF, its children are its own content
 # and are not looked at (design 43: top_navbar was split into search box, icons
-# and background).  The decision is Jev's label, not a rule about the design.
-ATOMIC_LABELS = {"header", "sidebar_nav"}
+# and background; a filter bar is its dropdowns, inputs and buttons).  The decision is Jev's label, not a rule about the design.
+ATOMIC_LABELS = {"header", "sidebar_nav", "filter_bar", "search_bar", "pagination"}
 ATOMIC_MIN_CONF = 0.5
+# Page chrome is a strip or a column, never most of the page.  A node covering at least this share of the page
+# frame is a content area whatever Jev calls it (design 01: the 1224 x 1024 main area came back as "header" at
+# exactly 0.5 and was kept whole, hiding every KPI card, chart and table inside it), so the atomic rule does
+# not apply to it, and it is always looked into when it holds several large frames (design 02: the whole content
+# area came back as one "single_widget" at 0.74).  The look-ahead still has to find >= MIN_WIDGET_CHILDREN
+# widget-like children before anything is split.  Needs the raw design for pixel sizes (raw_document);
+# without it both rules are off and the behaviour is the old one.
+PAGE_SIZED_SHARE = 0.5
+LARGE_CHILD_SHARE = 0.04     # a child this large (share of the page) counts as a large frame
+# A table drawn as a stack of strips (heading, header row, one strip per row) is one component, however Jev labels
+# the strips (Test 04: 15 tiles).  After the look-ahead, a committed container that Jev labels with one of
+# STACK_PARENT_LABELS at STACK_PARENT_MIN_CONF or more AND whose children are STACK_MIN_CHILDREN or more strips
+# stacked vertically, touching (gap at most STACK_GAP_PX) and sharing the same left and right edges (within
+# max(STACK_EDGE_MIN_PX, STACK_EDGE_FRAC of the width)) stays one component; its children's text is read through the
+# parent.  Child labels are not used (they changed between two classifications of the same design).  Not applied to a
+# page-sized node (PAGE_SIZED_SHARE): a page whose bands happen to touch is not a table.  ALL FIVE NUMBERS ARE
+# UNCALIBRATED: they rest on one independent design.
+STACK_PARENT_LABELS = {"table"}
+STACK_PARENT_MIN_CONF = 0.5
+STACK_MIN_CHILDREN = 3
+STACK_GAP_PX = 2.0
+STACK_EDGE_MIN_PX = 8.0
+STACK_EDGE_FRAC = 0.02
+
+
+def _is_stacked_strips(kid_boxes: list) -> bool:
+    """kid_boxes: absoluteBoundingBox dicts of a container's candidate children.  True when there are at least
+    STACK_MIN_CHILDREN and, sorted by y, each touches the next (gap within STACK_GAP_PX, overlap too) and has the
+    same left and right edge as the first within max(STACK_EDGE_MIN_PX, STACK_EDGE_FRAC * its width)."""
+    if len(kid_boxes) < STACK_MIN_CHILDREN or not all(kid_boxes):
+        return False
+    bs = sorted(kid_boxes, key=lambda b: b["y"])
+    tol = max(STACK_EDGE_MIN_PX, STACK_EDGE_FRAC * bs[0]["width"])
+    if any(abs(b["x"] - bs[0]["x"]) > tol or abs(b["width"] - bs[0]["width"]) > tol for b in bs):
+        return False
+    return all(abs(b2["y"] - (b1["y"] + b1["height"])) <= STACK_GAP_PX for b1, b2 in zip(bs, bs[1:]))
+
+
+def _keeps_stacked_table(res: dict, kids: list, raw_idx: dict) -> bool:
+    """A committed-container hypothesis that is really one table drawn as stacked strips (see STACK_*).  Reads the
+    raw boxes (raw_idx from _index_raw); without them (no raw design) it is False."""
+    if (res.get("label") not in STACK_PARENT_LABELS
+            or float(res.get("confidence") or 0.0) < STACK_PARENT_MIN_CONF):
+        return False
+    boxes = [(raw_idx.get(k["id"], ({}, None))[0] or {}).get("absoluteBoundingBox") for k in kids]
+    return _is_stacked_strips(boxes)
 
 
 def _owns_surface(node: dict) -> bool:
@@ -249,7 +300,7 @@ def _is_error(result: dict) -> bool:
     return result is None or result.get("label") is None or result.get("structure") is None
 
 
-def _looks_like_container(result: dict, kids: list, depth: int = -1) -> bool:
+def _looks_like_container(result: dict, kids: list, depth: int = -1, page_sized: bool = False) -> bool:
     """Jev's top answer is layout_container.  This is only a hypothesis -- it
     triggers a look-ahead at the children, it never descends by itself.
 
@@ -259,6 +310,8 @@ def _looks_like_container(result: dict, kids: list, depth: int = -1) -> bool:
     loop into KPI cards and announcement rows."""
     if len(kids) < MIN_WIDGET_CHILDREN or _is_error(result):
         return False
+    if page_sized:
+        return True          # a content area: its children are looked at, the look-ahead decides (see PAGE_SIZED_SHARE)
     if depth == 0:
         # Entry point: always look at the children of the first-level nodes.  A
         # page-sized frame is read as one widget on a bad draw (design 36:
@@ -339,6 +392,26 @@ def classify_design(normalized_tree, raw_document=None, classify_fn=None):
     cache = {}          # node id -> Jev result (each node is classified at most once)
     widgets, skeleton, parts = [], [], []
 
+    # pixel sizes from the raw design (the normalized tree keeps only size buckets)
+    raw_idx = _index_raw(raw_document.get("document", raw_document), {}) if raw_document is not None else {}
+    page_box = (raw_document.get("document", raw_document).get("absoluteBoundingBox") or {}) if raw_document is not None else {}
+    page_area = float(page_box.get("width") or 0) * float(page_box.get("height") or 0)
+
+    def area_share(n):
+        """Share of the page frame a node covers (0..1), or None when the raw design or its size is missing."""
+        hit = raw_idx.get(n.get("id"))
+        box = (hit[0].get("absoluteBoundingBox") or {}) if hit else {}
+        if page_area <= 0 or not box:
+            return None
+        return float(box.get("width") or 0) * float(box.get("height") or 0) / page_area
+
+    def is_page_sized(n, kids):
+        """Covers most of the page and holds at least MIN_WIDGET_CHILDREN large frames."""
+        share = area_share(n)
+        if share is None or share < PAGE_SIZED_SHARE:
+            return False
+        return sum(1 for k in kids if (area_share(k) or 0) >= LARGE_CHILD_SHARE) >= MIN_WIDGET_CHILDREN
+
     def classify_nodes(nodes, depth, parent_id):
         todo = [n for n in nodes if n["id"] not in cache]
         if todo:
@@ -387,9 +460,11 @@ def classify_design(normalized_tree, raw_document=None, classify_fn=None):
         for node, depth, _, _ in level:
             res = cache[node["id"]]
             kids = _candidates(node)
-            if _looks_like_container(res, kids, depth) and depth + 1 < MAX_DESCENT:
+            big = is_page_sized(node, kids)
+            if _looks_like_container(res, kids, depth, big) and depth + 1 < MAX_DESCENT:
                 if (res.get("label") in ATOMIC_LABELS
-                        and float(res.get("confidence") or 0.0) >= ATOMIC_MIN_CONF):
+                        and float(res.get("confidence") or 0.0) >= ATOMIC_MIN_CONF
+                        and (area_share(node) or 0.0) < PAGE_SIZED_SHARE):
                     atomic.add(node["id"])
                     continue
                 if (SURFACE_GUARD and node.get("has_visual_surface")
@@ -466,6 +541,14 @@ def classify_design(normalized_tree, raw_document=None, classify_fn=None):
 
             if nid in lookahead:
                 kid_results = [cache[k["id"]] for k in kids]
+                if _keeps_stacked_table(res, kids, raw_idx) and (area_share(node) or 0.0) < PAGE_SIZED_SHARE:
+                    # one table drawn as stacked strips: stay one component, children are read through the parent
+                    res["role"] = "widget"
+                    res["stacked_table"] = (f"{len(kids)} children are strips stacked and touching, same left and "
+                                            f"right edge: kept as one {res.get('label')}")
+                    widgets.append(res)
+                    record(node, "widget", depth, parent_id, index, {"stacked_table": True})
+                    continue
                 widget_kids = [k for k, kr in zip(kids, kid_results) if _is_widget_like(k, kr)]
                 if len(widget_kids) >= MIN_WIDGET_CHILDREN:
                     # COMMIT: this is a container, recurse.
@@ -494,7 +577,7 @@ def classify_design(normalized_tree, raw_document=None, classify_fn=None):
                 continue
 
             # single_widget, leaf, error, or container hypothesis blocked by the depth cap
-            if _looks_like_container(res, kids, depth) and depth + 1 >= MAX_DESCENT:
+            if _looks_like_container(res, kids, depth, is_page_sized(node, kids)) and depth + 1 >= MAX_DESCENT:
                 res["needs_review"] = True
                 res["note"] = "depth cap reached; emitted as one widget"
             res["role"] = "widget"
@@ -521,38 +604,3 @@ def classify_design(normalized_tree, raw_document=None, classify_fn=None):
 def classify_components(normalized_tree, raw_document=None, classify_fn=None):
     """Backward-compatible entry point: returns just the widget list."""
     return classify_design(normalized_tree, raw_document, classify_fn)["widgets"]
-
-
-# ---------------------------------------------------------------------------
-# Layout capture (for reassembly).  Pure lookup by node id, no decisions.
-# ---------------------------------------------------------------------------
-
-def _index_raw(node, out, parent=None):
-    out[node.get("id")] = (node, parent)
-    for c in node.get("children", []) or []:
-        _index_raw(c, out, node)
-    return out
-
-
-def attach_layout(skeleton, raw_document):
-    root = raw_document.get("document", raw_document)
-    idx = _index_raw(root, {})
-    for entry in skeleton:
-        hit = idx.get(entry["id"])
-        if not hit:
-            continue
-        node, parent = hit
-        box = node.get("absoluteBoundingBox") or {}
-        pbox = (parent or {}).get("absoluteBoundingBox") or {}
-        entry["layout"] = {
-            "layout_mode": node.get("layoutMode"),
-            "item_spacing": node.get("itemSpacing"),
-            "padding": [node.get(k) for k in ("paddingLeft", "paddingRight", "paddingTop", "paddingBottom")],
-            "primary_align": node.get("primaryAxisAlignItems"),
-            "counter_align": node.get("counterAxisAlignItems"),
-            "sizing": [node.get("layoutSizingHorizontal"), node.get("layoutSizingVertical")],
-            "size": [box.get("width"), box.get("height")],
-            "offset_in_parent": (
-                [round(box["x"] - pbox["x"], 1), round(box["y"] - pbox["y"], 1)]
-                if box and pbox else None),
-        }

@@ -1,0 +1,13 @@
+node_id,label,structure,notes
+1:6592,kpi_card,single_widget,jev 0.63
+1:6603,table,layout_container,jev 0.41
+1:6679,ranked_list,single_widget,jev 0.44
+1:6690,bar_chart,layout_container,jev 0.99
+1:6723,line_chart,single_widget,jev 0.93
+1:6755,progress_widget,single_widget,jev 0.66
+1:6759,kpi_card,single_widget,jev 0.65
+1:6763,kpi_card,single_widget,jev 0.53
+1:6767,kpi_card,single_widget,jev 0.69
+1:6771,header,layout_container,jev 0.78
+1:6779,header,single_widget,jev 0.92
+1:6783,sidebar_nav,layout_container,jev 0.86

@@ -1254,6 +1254,47 @@ def test_components_and_parts_inside_the_sidebar_leave_with_it():
     assert report["parts_tiled"] == [] and report["parts_not_placed"] == []
 
 
+def _controls_rows(label):
+    return [("header", 0, 0, 1000, 80), ("kpi_card", 0, 100, 1000, 140), (label, 0, 260, 1000, 60),
+            ("table", 0, 340, 1000, 500)]
+
+
+def _controls_result(rows):
+    return {"widgets": [{"id": str(i), "name": r[0], "label": r[0], "confidence": 0.9, "needs_review": False}
+                        for i, r in enumerate(rows)], "parts": [], "skeleton": []}
+
+
+def test_filter_bars_search_and_pagination_are_page_chrome():
+    for label in ("filter_bar", "search_bar", "pagination"):
+        rows = _controls_rows(label)
+        raw = _raw_doc(rows)
+        raw["absoluteBoundingBox"].update(width=1000, height=840)
+        page, report = build_page(_controls_result(rows), raw, slide_id="TS013")
+        assert len(page["tiles"]) == 3 and report["validation_errors"] == []
+        assert [(e["label"], e["reason"]) for e in report["chrome_excluded"]] == [
+            (label, "page chrome excluded: " + label)]
+        kept, _ = build_page(_controls_result(rows), raw, slide_id="TS014", include_chrome=True)
+        assert len(kept["tiles"]) == 4
+
+
+def test_every_taxonomy_label_has_a_widget_family_except_the_documented_gap():
+    from classifier import CRITERIA
+    from generator.mapping import map_label
+    from ml.taxonomy import LABELS
+    assert set(CRITERIA) <= set(LABELS)                    # a label Jev can answer is a label the model can learn
+    unmapped = sorted(l for l in LABELS if not map_label(l)["mapped"])
+    assert unmapped == ["combo_chart"]                     # msCombi2d has no template yet (mapping.py)
+    for label in ("filter_bar", "search_bar", "pagination", "badge"):
+        assert map_label(label) == {"family": "annotation", "vista_type": "column2d", "mapped": True}
+
+
+def test_controls_are_atomic_page_chrome_for_jev_and_the_model():
+    import classifier
+    from ml import pipeline
+    assert {"filter_bar", "search_bar", "pagination"} <= classifier.ATOMIC_LABELS
+    assert classifier.ATOMIC_LABELS == pipeline.ATOMIC_LABELS
+
+
 def _pair_card(i, y):
     return {"id": f"b{i}", "name": f"bars{i}", "type": "FRAME", "visible": True, "opacity": 1,
             "absoluteBoundingBox": {"x": 0, "y": y, "width": 500, "height": 300},

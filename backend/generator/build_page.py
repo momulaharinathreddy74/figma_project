@@ -266,7 +266,7 @@ def build_page(result, raw_document, slide_id="FG001", title=None, description="
     return page, report
 
 
-CHROME_LABELS = {"sidebar_nav"}          # page chrome left out of the tiles unless include_chrome is set
+CHROME_LABELS = {"sidebar_nav", "filter_bar", "search_bar", "pagination"}   # page chrome left out of the tiles unless include_chrome is set
 GENERIC_NAME = re.compile(
     r"^\s*((frame|group|desktop|page|mobile|tablet|artboard|screen|slide|rectangle|section|component|instance|"
     r"layout|container|design)\s*[-_ ]*\d*|untitled\s*\d*|draft\s*\d*|bod(y|i)|div|main content|content|"

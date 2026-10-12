@@ -2,3 +2,8 @@ fastapi
 uvicorn
 supabase
 python-dotenv
+numpy
+scikit-learn
+pandas
+Pillow
+joblib

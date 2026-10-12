@@ -1,0 +1,7 @@
+node_id,role,label,confidence,structure,structure_confidence
+1:3662,part,other,0.79,widget_part,0.22
+1:3666,widget,ranked_list,0.66,single_widget,0.7
+1:3695,widget,bar_chart,0.97,single_widget,0.56
+1:3739,widget,donut_chart,0.78,single_widget,0.66
+1:3762,widget,table,0.59,single_widget,0.86
+1:3819,widget,header,0.88,single_widget,0.22

@@ -1,0 +1,5 @@
+node_id,label,structure,notes
+23:1764,header,layout_container,jev 0.88
+23:1768,header,layout_container,jev 0.43
+23:1777,table,single_widget,jev 1.0
+23:2176,pagination,widget_part,jev 1.0

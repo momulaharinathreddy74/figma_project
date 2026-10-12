@@ -1,0 +1,15 @@
+node_id,label,structure,notes
+1:2393,header,layout_container,jev 0.53
+1:2422,,layout_container,jev ?
+1:2423,header,widget_part,jev 0.94
+1:2430,header,layout_container,jev 0.77
+1:2433,filter_bar,layout_container,jev 0.71
+1:2448,,layout_container,jev ?
+1:2542,,layout_container,jev ?
+1:2619,other,widget_part,jev 0.83
+1:2449,line_chart,single_widget,jev 0.97
+1:2485,donut_chart,single_widget,jev 0.93
+1:2507,ranked_list,single_widget,jev 0.7
+1:2543,table,single_widget,jev 0.86
+1:2565,bar_chart,single_widget,jev 0.99
+1:2609,progress_widget,single_widget,jev 0.91

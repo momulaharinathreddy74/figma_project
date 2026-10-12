@@ -1,0 +1,13 @@
+node_id,role,label,confidence,structure,structure_confidence
+1:6592,widget,kpi_card,0.63,single_widget,0.97
+1:6603,widget,table,0.41,layout_container,0.66
+1:6679,widget,ranked_list,0.44,single_widget,0.56
+1:6690,widget,bar_chart,0.99,layout_container,0.35
+1:6723,widget,line_chart,0.93,single_widget,0.79
+1:6755,widget,progress_widget,0.66,single_widget,0.89
+1:6759,widget,kpi_card,0.65,single_widget,0.8
+1:6763,widget,kpi_card,0.53,single_widget,0.69
+1:6767,widget,kpi_card,0.69,single_widget,0.69
+1:6771,widget,header,0.78,layout_container,0.88
+1:6779,widget,header,0.92,single_widget,0.37
+1:6783,widget,sidebar_nav,0.86,layout_container,0.89

@@ -1,0 +1,16 @@
+node_id,label,structure,notes
+23:2493,header,widget_part,jev 0.72
+23:2497,line_chart,layout_container,jev 0.92
+23:2522,table,single_widget,jev 1.0
+23:2623,,layout_container,jev ?
+23:2624,header,single_widget,jev 0.38
+23:2627,table,single_widget,jev 0.91
+23:2640,,layout_container,jev ?
+23:2668,ranked_list,single_widget,jev 0.66
+23:2681,ranked_list,single_widget,jev 0.61
+23:2694,ranked_list,single_widget,jev 0.48
+23:2707,table,single_widget,jev 0.4
+23:2720,ranked_list,single_widget,jev 0.54
+23:2733,ranked_list,single_widget,jev 0.52
+23:2746,ranked_list,single_widget,jev 0.54
+23:2759,ranked_list,single_widget,jev 0.51

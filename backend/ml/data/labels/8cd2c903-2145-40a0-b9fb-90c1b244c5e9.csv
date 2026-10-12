@@ -1,0 +1,19 @@
+node_id,label,structure,notes
+6:1096,sidebar_nav,layout_container,jev 0.93
+6:1139,,layout_container,jev ?
+6:1140,header,layout_container,jev 0.99
+6:1150,,layout_container,jev ?
+6:1300,header,layout_container,jev 0.34
+6:1307,filter_bar,layout_container,jev 0.95
+6:1316,,layout_container,jev ?
+6:1325,,layout_container,jev ?
+6:1441,table,single_widget,jev 1.0
+6:1625,other,widget_part,jev 0.66
+6:1317,kpi_card,single_widget,jev 1.0
+6:1321,kpi_card,single_widget,jev 1.0
+6:1326,,layout_container,jev ?
+6:1380,,layout_container,jev ?
+6:1327,bar_chart,single_widget,jev 1.0
+6:1351,line_chart,single_widget,jev 0.66
+6:1381,donut_chart,single_widget,jev 0.88
+6:1404,bar_chart,single_widget,jev 0.98

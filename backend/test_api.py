@@ -465,7 +465,8 @@ def test_plain_health_is_unchanged_and_asks_nothing_of_supabase(client):
 def test_deep_health_reports_supabase_the_key_flag_and_the_classifier_version(client):
     r = client.get("/health?deep=true")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "supabase": "ok", "jev_key": True, "classifier_version": main.CLASSIFIER_VERSION}
+    assert r.json() == {"status": "ok", "supabase": "ok", "jev_key": True, "classifier_version": main.CLASSIFIER_VERSION,
+                        "classifier_backend": main.CLASSIFIER_BACKEND, "ml_model": None}   # no model trained here
     assert client.db.calls == [("table", "designs"), ("select", "id"), ("range", 0, 0)]       # one one-row read, nothing else
 
 
@@ -495,7 +496,8 @@ def test_deep_health_reports_a_supabase_error_without_its_reason(client, monkeyp
     monkeypatch.setattr(main, "supabase", Broken())
     r = client.get("/health?deep=true")
     assert r.status_code == 200
-    assert r.json() == {"status": "error", "supabase": "error", "jev_key": True, "classifier_version": main.CLASSIFIER_VERSION}
+    assert r.json() == {"status": "error", "supabase": "error", "jev_key": True, "classifier_version": main.CLASSIFIER_VERSION,
+                        "classifier_backend": main.CLASSIFIER_BACKEND, "ml_model": None}
     assert "secret.example" not in r.text and "abc-123" not in r.text
 
 

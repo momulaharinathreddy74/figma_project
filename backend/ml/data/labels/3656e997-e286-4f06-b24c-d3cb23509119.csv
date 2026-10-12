@@ -1,0 +1,11 @@
+node_id,label,structure,notes
+1:3496,header,layout_container,jev 0.87
+1:3503,,layout_container,jev ?
+1:3524,,layout_container,jev ?
+1:3657,other,widget_part,jev 0.8
+1:3504,kpi_card,single_widget,jev 0.96
+1:3509,kpi_card,single_widget,jev 0.52
+1:3514,kpi_card,single_widget,jev 1.0
+1:3519,kpi_card,single_widget,jev 1.0
+1:3525,ranked_list,single_widget,jev 0.57
+1:3591,table,single_widget,jev 0.58

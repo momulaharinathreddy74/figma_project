@@ -1,7 +1,7 @@
 import { normalizeRow, normalizeRows } from "./designs";
 import type {
-  ClassifyResponse, DeepHealth, DesignList, GenerateResponse, NormalizeResponse, PlanResponse, RawDesignList, RawSaveResponse,
-  RawSavedDesign, SaveResponse, SavedDesign,
+  ClassifyResponse, DeepHealth, DesignList, FigmaFramesResponse, FigmaImportResponse, GenerateResponse, NormalizeResponse,
+  PlanResponse, RawDesignList, RawFigmaImportResponse, RawSaveResponse, RawSavedDesign, SaveResponse, SavedDesign,
 } from "./types";
 
 export class ApiError extends Error {
@@ -86,6 +86,14 @@ export const api = {
   },
   saveDesign: async (body: { name: string; figma_node_id: string; design_json: unknown }): Promise<{ data: SaveResponse; ms: number }> => {
     const { data, ms } = await call<RawSaveResponse>("/designs", json(body));
+    return { data: { ...data, data: normalizeRows(data.data ?? []) }, ms };
+  },
+  // Import from a Figma link through the REST API (needs FIGMA_TOKEN on the backend). The design is saved exactly as the
+  // plugin saves it.
+  figmaStatus: () => call<{ token_set: boolean }>("/figma/status", {}, 5000),
+  figmaFrames: (url: string) => call<FigmaFramesResponse>("/figma/frames", json({ url }), 60000),
+  figmaImport: async (body: { url: string; node_id?: string; name?: string }): Promise<{ data: FigmaImportResponse; ms: number }> => {
+    const { data, ms } = await call<RawFigmaImportResponse>("/figma/import", json(body), 120000);
     return { data: { ...data, data: normalizeRows(data.data ?? []) }, ms };
   },
   normalize: (id: string) => call<NormalizeResponse>(`/designs/${enc(id)}/normalize`, { method: "POST" }),

@@ -23,11 +23,21 @@ LABEL_TO_FAMILY = {
     "profile_card":    ("annotation", "column2d"),
     "quick_actions":   ("annotation", "column2d"),
     "progress_widget": ("annotation", "column2d"),
+    # controls around a table or chart: no guide region.  filter_bar / search_bar / pagination are page chrome
+    # (build_page.CHROME_LABELS) and are left out of the tiles unless include_chrome is set; if kept, or for a
+    # badge (absorbed into the card it sits in), they are drawn as annotation text.
+    "filter_bar":      ("annotation", "column2d"),
+    "search_bar":      ("annotation", "column2d"),
+    "pagination":      ("annotation", "column2d"),
+    "badge":           ("annotation", "column2d"),
     # data charts
+    "chart":           ("image", "image"),        # a chart whose type nobody named: no safe data widget, so a
+                                                  # static image (pipeline.relabel_jev_result also flags it for review)
     "bar_chart":       ("bar", "bar2d"),
     "ranked_list":     ("bar", "bar2d"),
     "line_chart":      ("line", "line"),
     "donut_chart":     ("donut", "doughnut2d"),
+    "pie_chart":       ("donut", "doughnut2d"),   # no pie2d template yet: drawn as a donut
     # tables / text lists
     "table":           ("table", "table"),
     # the company sample renders its comment boxes as annotation text (column2d), which is
@@ -35,10 +45,13 @@ LABEL_TO_FAMILY = {
     # body-text field in the guide or sample.
     "activity_feed":   ("annotation", "column2d"),
     "task_list":       ("annotation", "column2d"),
+    "text_block":      ("annotation", "column2d"),   # the guide's "comment" tile, as annotation text (see above)
     # no Vista data widget: keep the space, show a static image
     "calendar":        ("image", "image"),
     "map":             ("image", "image"),
+    "image":           ("image", "image"),
     "other":           ("image", "image"),
+    # combo_chart (msCombi2d) has no template yet: it is reported as unmapped and shown as an image
 }
 
 DEFAULT = ("image", "image")

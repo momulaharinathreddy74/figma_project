@@ -8,6 +8,7 @@ import { ScoreScreen } from "./components/ScoreScreen";
 import { StatusScreen } from "./components/StatusScreen";
 import { Workspace } from "./components/Workspace";
 import { useAddDesign } from "./hooks/useAddDesign";
+import { useFigmaImport } from "./figma/useFigmaImport";
 import { useBulk } from "./hooks/useBulk";
 import { connDot, connLabel, useConn } from "./hooks/useConn";
 import { usePlan } from "./hooks/usePlan";
@@ -48,6 +49,7 @@ export default function App() {
   useEffect(() => { void loadList(); void testConn(); }, [loadList, testConn]);
 
   const add = useAddDesign(loadList);
+  const figma = useFigmaImport(loadList);
   const { score, run: runScore, stop: stopScore } = useScore(list.designs);
 
   // The ticked designs and where each would go (POST /package/plan, debounced).
@@ -56,7 +58,7 @@ export default function App() {
   const { plan, flush: flushPlan } = usePlan(selectedIds, names, pk, shared);
 
   const find = (id: string): DesignRow | undefined =>
-    list.designs.find(d => d.id === id) ?? (add.state.savedRow?.id === id ? add.state.savedRow : undefined);
+    list.designs.find(d => d.id === id) ?? [add.state.savedRow, figma.state.savedRow].find(r => r?.id === id) ?? undefined;
 
   // One operation on one design, with its row status. `pkg` carries the package values of a generate.
   const exec = useCallback(async (id: string, op: OpName, pkg?: PackageParams, bulk = false) => {
@@ -137,7 +139,7 @@ export default function App() {
         {screen === "workspace" && !ws && (
           <div className="state"><p>This design is no longer in the list.</p><button className="btn" onClick={() => go("designs")}>Back to Designs</button></div>
         )}
-        {screen === "add" && <AddDesignScreen add={add} onOpen={open} />}
+        {screen === "add" && <AddDesignScreen add={add} figma={figma} onOpen={open} />}
         {screen === "score" && <ScoreScreen score={score} designCount={list.designs.length} onRun={runScore} onStop={stopScore} onOpen={open} />}
         {screen === "status" && <StatusScreen conn={conn} onTest={testConn} />}
       </main>

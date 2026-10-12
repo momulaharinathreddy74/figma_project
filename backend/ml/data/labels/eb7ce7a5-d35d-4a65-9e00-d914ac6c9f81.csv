@@ -1,0 +1,9 @@
+node_id,label,structure,notes
+2:63251,header,widget_part,jev 0.98
+2:63258,,layout_container,jev ?
+2:63399,ranked_list,layout_container,jev 0.28
+2:63259,header,widget_part,jev 0.98
+2:66515,progress_widget,single_widget,jev 0.6
+2:66542,progress_widget,single_widget,jev 0.62
+2:63298,bar_chart,single_widget,jev 0.99
+2:63337,table,single_widget,jev 0.96
