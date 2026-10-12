@@ -1,0 +1,256 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Design tokens — reused by the app. One accent (deep teal), amber only for "needs attention". */
+@theme inline {
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-attention: var(--attention);
+  --color-attention-soft: var(--attention-soft);
+  --color-attention-foreground: var(--attention-foreground);
+  --color-placeholder: var(--placeholder);
+  --color-placeholder-foreground: var(--placeholder-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --text-display: clamp(2.25rem, 3.2vw + 0.75rem, 3.75rem);
+  --text-display--line-height: 1.05;
+  --text-h2: clamp(1.75rem, 2.5vw + 0.75rem, 2.75rem);
+  --text-h2--line-height: 1.15;
+  --text-h3: 1.25rem;
+  --text-h3--line-height: 1.35;
+  --text-lede: 1.1875rem;
+  --text-lede--line-height: 1.65;
+}
+
+:root {
+  --radius: 0.5rem;
+  --background: oklch(0.985 0.003 90);
+  --foreground: oklch(0.18 0.01 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.01 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0.01 260);
+  --primary: oklch(0.45 0.08 185);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.955 0.004 90);
+  --secondary-foreground: oklch(0.18 0.01 260);
+  --muted: oklch(0.95 0.004 90);
+  --muted-foreground: oklch(0.46 0.01 260);
+  --accent: oklch(0.94 0.03 185);
+  --accent-foreground: oklch(0.3 0.06 185);
+  --attention: oklch(0.72 0.15 70);
+  --attention-soft: oklch(0.96 0.05 85);
+  --attention-foreground: oklch(0.42 0.1 60);
+  --placeholder: oklch(0.95 0.06 100);
+  --placeholder-foreground: oklch(0.38 0.08 80);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.9 0.005 90);
+  --input: oklch(0.9 0.005 90);
+  --ring: oklch(0.45 0.08 185);
+
+  --space-section: clamp(3.5rem, 7vw, 6rem);
+  /* Sticky header height: h-16 bar + 2px progress line + 1px border (see Shell.tsx). */
+  --header-h: 67px;
+  --reading: 40rem;
+  /* Chart bars (section 05) */
+  --bar-neutral: oklch(0.8 0.022 170);
+  --bar-neutral-hover: oklch(0.7 0.035 170);
+  --bar-ours: var(--primary);
+  --bar-ours-hover: oklch(0.38 0.08 185);
+  --tip-bg: oklch(0.96 0.012 170 / 0.95);
+  --tip-fg: oklch(0.3 0.03 185);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --blink-blur: 4px;
+  --canvas-wide: 88rem;
+  /* Section 04 tiles */
+  --tile-hover: oklch(0.9 0.025 170);
+  --canvas: 72rem;
+}
+
+@layer base {
+  * { border-color: var(--color-border); }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 4px; }
+}
+
+@utility reading { max-width: var(--reading); margin-inline: auto; padding-inline: 1.25rem; }
+@utility canvas { max-width: var(--canvas); margin-inline: auto; padding-inline: 1.25rem; }
+@utility canvas-wide { max-width: var(--canvas-wide); margin-inline: auto; padding-inline: 1.25rem; }
+@utility section-y { padding-block: var(--space-section); }
+@utility eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+@utility fade-left {
+  mask-image: linear-gradient(to right, transparent 40%, black 90%);
+  -webkit-mask-image: linear-gradient(to right, transparent 40%, black 90%);
+}
+
+.reveal { opacity: 0; transform: translateY(12px); transition: opacity 0.7s ease, transform 0.7s ease; }
+.reveal.is-in { opacity: 1; transform: none; }
+
+/* ---------- Pinned scroll-driven sequences ---------- */
+@property --n {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.seq-stage {
+  position: sticky;
+  top: var(--header-h);
+  height: calc(100vh - var(--header-h));
+  overflow: hidden;
+}
+
+@keyframes seq-in {
+  from { opacity: 0; filter: blur(var(--blink-blur)); transform: translate3d(0, 10px, 0) scale(0.995); }
+  to { opacity: 1; filter: blur(0); transform: none; }
+}
+@keyframes seq-out {
+  from { opacity: 1; filter: blur(0); transform: none; }
+  to { opacity: 0; filter: blur(var(--blink-blur)); transform: translate3d(0, -10px, 0) scale(1.005); }
+}
+@keyframes seq-head-move { to { transform: translate3d(var(--head-dx, 0px), var(--head-dy, 0px), 0); } }
+@keyframes seq-title-shrink { to { transform: scale(var(--title-scale, 0.85)); } }
+
+@supports (animation-timeline: view()) {
+  .seq-scope {
+    view-timeline: --seq block;
+    view-timeline-inset: var(--header-h) 0;
+    timeline-scope: --seq;
+  }
+  .seq-layer {
+    animation: seq-in var(--ease-in-out) both;
+    animation-timeline: --seq;
+    will-change: opacity, filter, transform;
+  }
+  .seq-head {
+    animation: seq-head-move var(--ease-in-out) both;
+    animation-timeline: --seq;
+  }
+  .seq-title {
+    animation: seq-title-shrink var(--ease-in-out) both;
+    animation-timeline: --seq;
+  }
+  .seq-para {
+    animation: seq-out var(--ease-in-out) both;
+    animation-timeline: --seq;
+  }
+  .seq-dot,
+  .chart-anim {
+    animation-duration: auto;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: --seq;
+    animation-range: contain 0% contain 100%;
+  }
+}
+
+.seq-dots { position: relative; display: flex; }
+.seq-dot-button { position: relative; flex: 0 0 var(--dot-pitch); }
+.seq-ring {
+  width: 14px; height: 14px; border-radius: 9999px;
+  border: 1.5px solid color-mix(in oklab, var(--muted-foreground) 45%, transparent);
+}
+.seq-dot {
+  pointer-events: none; position: absolute; left: 15px; top: 15px; width: 14px; height: 14px; border-radius: 9999px;
+  background: var(--primary);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 18%, transparent);
+}
+
+/* ---------- Section 05 chart ---------- */
+.chart-track {
+  position: relative; overflow: hidden; border-radius: 9999px;
+  background: var(--muted);
+  transition: transform 0.35s var(--ease-in-out);
+}
+.chart-bar {
+  position: absolute; inset: 0; border-radius: 9999px;
+  counter-reset: n var(--n);
+  background: var(--bar-neutral);
+  transition: background-color 0.35s var(--ease-in-out);
+}
+.chart-bar[data-ours="true"] { background: var(--bar-ours); }
+.chart-bar::after {
+  content: counter(n);
+  position: absolute; right: 0.75rem; top: 50%; translate: 0 -50%;
+  font-family: var(--font-mono); font-size: 0.875rem; font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+.chart-bar[data-ours="true"]::after { color: var(--primary-foreground); }
+.chart-tipline { position: absolute; inset: 0; pointer-events: none; counter-reset: n var(--n); }
+.chart-tip {
+  position: absolute; right: 0; bottom: calc(100% + 6px);
+  white-space: nowrap; border-radius: 6px; padding: 2px 8px;
+  background: var(--tip-bg); color: var(--tip-fg);
+  font-family: var(--font-mono); font-size: 0.72rem; font-variant-numeric: tabular-nums;
+  opacity: 0; translate: 4px 2px;
+  transition: opacity 0.3s var(--ease-in-out), translate 0.3s var(--ease-in-out);
+}
+.chart-tip::after { content: attr(data-name) " · " counter(n); }
+.chart-label { transition: color 0.3s var(--ease-in-out); }
+.chart-row:hover .chart-track, .chart-row:active .chart-track { transform: scale(1.012, 1.08); }
+.chart-row:hover .chart-bar, .chart-row:active .chart-bar { background: var(--bar-neutral-hover); }
+.chart-row:hover .chart-bar[data-ours="true"], .chart-row:active .chart-bar[data-ours="true"] { background: var(--bar-ours-hover); }
+.chart-row:hover .chart-tip, .chart-row:active .chart-tip { opacity: 1; translate: 0 0; }
+.chart-row:hover .chart-label { color: var(--foreground); }
+
+.tile-btn {
+  background: var(--secondary);
+  transition: background-color 0.3s var(--ease-in-out), transform 0.3s var(--ease-in-out), border-color 0.3s var(--ease-in-out);
+}
+.tile-btn:hover, .tile-btn:focus-visible, .tile-btn:active { background: var(--tile-hover); transform: translate3d(0, -1px, 0) scale(1.006); }
+.tile-btn[data-selected="true"] { border-color: var(--primary); background: var(--accent); }
+.tile-btn[data-selected="true"]:hover { background: var(--tile-hover); }
+
+/* Header progress line: driven by the root scroll timeline, no JS. */
+@keyframes progress-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.scroll-progress { transform: scaleX(0); }
+@supports (animation-timeline: scroll()) {
+  .scroll-progress { animation: progress-grow linear both; animation-timeline: scroll(root block); }
+}
+
+@keyframes tile-fill { from { opacity: 0; } to { opacity: 1; } }
+.tile-fill { opacity: 0; animation: tile-fill 1.2s ease forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .tile-fill { animation: none; opacity: 1; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

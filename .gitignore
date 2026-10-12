@@ -38,3 +38,18 @@ frontend/dist/
 # ML classifier: overlays are regenerated, models are rebuilt from dataset.csv
 backend/ml/data/overlays/
 backend/ml/models/
+
+# Node dependencies and build output anywhere (story site, front end, plugin)
+node_modules/
+.output/
+.wrangler/
+.tanstack/
+.nitro/
+
+# Local tool settings and downloaded archives
+.claude/
+*.zip
+
+# Machine-specific
+.env.local
+*.log
