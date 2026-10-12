@@ -1,6 +1,6 @@
 # Figma Report Generator
 
-A full-stack pipeline that extracts Figma design data, classifies dashboard components, and generates a Vista `page.json` (a 12 × 12 grid of tiles holding chart/text widgets) — all without requiring Figma's REST API or a paid integration.
+A full-stack pipeline that extracts Figma design data, classifies dashboard components, and generates a Vista `page.json` (a 12 × 12 grid of tiles holding chart/text widgets) — with no paid integration. Designs come in through the Figma plugin, or by pasting a Figma link (imported through the Figma REST API with a free personal access token).
 
 ---
 
@@ -45,14 +45,18 @@ figma2code/
 │   │   ├── service.py          page + layout + source boxes for the API/UI
 │   │   ├── package.py          page.json at the Vista path; target defaults, duplicate check and zip for several designs
 │   │   └── run_samples.py      batch run over saved designs (offline report)
+│   ├── figma_rest/           Import from a Figma link through the REST API, in the plugin's JSON (see its README)
+│   │   ├── url.py, client.py, convert.py, importer.py, compare.py, cli.py
+│   │   └── tests/              pytest suites (no network)
 │   ├── fixtures/             small synthetic designs used by the tests
 │   ├── test_*.py             pytest suites (normalizer, classifier, generator, API)
 │   ├── static/
 │   │   └── dashboard.html    Backend Manager UI (served at GET /)
-│   └── .env                  SUPABASE_URL, SUPABASE_KEY, JEV_API_KEY (git-ignored)
+│   └── .env                  SUPABASE_URL, SUPABASE_KEY, JEV_API_KEY, FIGMA_TOKEN (git-ignored)
 │
 ├── frontend/                 New front end (React + TypeScript + Vite), served at /app once built (see "4. Front end")
 │   ├── src/                  App, components, API calls, review-report grouping
+│   │   └── figma/              Add design from a Figma link: link check, hook, form
 │   └── dist/                 Build output (git-ignored); node_modules/ is git-ignored too
 │
 └── figma-plugin/
@@ -103,6 +107,16 @@ POST https://<project>.supabase.co/rest/v1/designs
 
 **Key files:** `code.ts`, `ui.html`, `config.local.ts`, `manifest.json`
 
+#### Step 1b — Import from a Figma link (REST API)
+
+The plugin is not the only way in. Paste the link of a frame (in Figma: right-click the frame, **Copy link to selection**) on the front end's **Add design** screen (**From Figma link**), in card 3 (**Import from Figma Link**) of the Backend Manager page at `http://127.0.0.1:8000/`, or call `POST /figma/import`. The backend fetches that frame from the Figma REST API (`GET /v1/files/:key/nodes?ids=…`) and **converts it to the plugin's JSON** (the `backend/figma_rest/` package, `convert.py`; its README has the details), then saves it with the same columns the plugin fills (`name`, `figma_node_id`, `file_name`, `page_name`, `extracted_at`, `raw_json`). Both ways stay: a design from either is the same row, and everything after it (normalize, Jev, the model, the generator) cannot tell them apart.
+
+- **Same output.** The REST API describes a node differently (defaults left out, RGBA colours, the font settings in a `style` object, `visible` and `opacity` missing when default). The converter writes the plugin's keys, per node type, with the defaults spelled out, colour and opacity apart, `x`/`y` absolute, the `POLYGON` type name, "mixed" for text styled in several ways, and the plugin's 50-level depth limit. Checked on the 72 saved designs (22,184 nodes): rewritten the way REST describes them and converted back, every node and key comes back, and the normalizer output and all 134 extractor columns are identical to the plugin's. The property names, value sets and defaults the converter relies on were checked against Figma's published REST API types (`figma/rest-api-spec`); on 30 live frames (7,641 nodes) fetched again through the REST API and compared with their plugin-saved copies, there was no node or key difference and the normalizer output and extractor rows were identical; only the variable-font axes and a "raw" letter-spacing, which REST does not send, differ. `python -m figma_rest compare` repeats this on your own frames. What REST cannot give is not invented: variable-font axes (`fontName.variationSettings`) and the letter-spacing unit label.
+- **Setup.** Create a personal access token in Figma (Settings > Security > Personal access tokens, scope **File content: read**) and put it in `.env` as `FIGMA_TOKEN`. It is sent only to `api.figma.com`, never returned or logged (`GET /figma/status` says only whether it is set).
+- **A link to a file without a frame** (no `?node-id=`) lists the file's frames (`POST /figma/frames`) to pick from. A link to a page is refused.
+- **No duplicates.** If the same frame of the same file is already saved with identical content, no row is added (`"status": "unchanged"`), so a repeated import costs no second Jev run. Content that changed in Figma is saved as a new design, like a plugin save.
+- **Checking it against the plugin on your own file.** Save a frame with the plugin, then: `cd backend && python -m figma_rest compare "<link to the same frame>"`. It fetches the frame through the REST API and diffs it, node by node, with the plugin-saved row of the same node id (keys only one side has, values that differ, nodes missing). `python -m figma_rest frames "<link>"` lists a file's frames.
+
 ---
 
 ### Step 2 — Normalize (`normalizer.py`)
@@ -126,7 +140,7 @@ normalized["texts"] = ["Total Orders", "75", "4% (30 days)"]
 Uses the **Jev model via TypeSafe AI** to semantically classify components.
 The system maps normalizer metrics (like component shape count, dimensions, text content) directly to Jev's required parameters and sends requests asynchronously for fast classification.
 
-Supports 18 labels: `kpi_card`, `kpi_strip`, `line_chart`, `bar_chart`, `table`, `ranked_list`, `sidebar_nav`, `donut_chart`, `header`, `progress_widget`, `activity_feed`, `task_list`, `calendar`, `map`, `profile_card`, `quick_actions`, `promo_card`, `other` (plus a second question per node: single widget, layout container or widget part).
+Supports 22 labels: `kpi_card`, `kpi_strip`, `line_chart`, `bar_chart`, `table`, `ranked_list`, `sidebar_nav`, `donut_chart`, `header`, `progress_widget`, `activity_feed`, `task_list`, `calendar`, `map`, `profile_card`, `quick_actions`, `promo_card`, `filter_bar`, `search_bar`, `pagination`, `badge`, `other` (plus a second question per node: single widget, layout container or widget part). `filter_bar`, `search_bar` and `pagination` are the controls around a table or chart: they exist so a filter bar of dropdowns is not read as a `table`, and Jev treats them like `header` / `sidebar_nav` (one component, children not looked at). `CLASSIFIER_VERSION` is `2`: results cached under version 1 are recomputed by the next classify call.
 
 **Top-down traversal.** Classification walks the tree from the root: each node is classified, then its children are looked at to decide whether to commit the node as one component or descend into it. Key rules:
 
@@ -134,6 +148,7 @@ Supports 18 labels: `kpi_card`, `kpi_strip`, `line_chart`, `bar_chart`, `table`,
 - A container is only split when it has at least two widget-like children (look-ahead).
 - If Jev is unsure of the structure but gives `layout_container` a minimum hint, children are still inspected (e.g. page-sized frames with hidden names).
 - Page chrome labelled by Jev with high confidence (e.g. `top_navbar`) is kept atomic; its children are not split out.
+- A table drawn as a stack of strips stays one component: a container Jev labels `table` (confidence 0.5 or more) whose 3 or more children are stacked vertically, touching (gap of 2 px or less) and share the same left and right edge is not split, however Jev labels the strips; the strips' text is read through the parent. The component carries a `stacked_table` note (and `stacked_table: true` in the skeleton). It does not apply to a page-sized node, and the thresholds (`STACK_*` in `classifier.py`) are uncalibrated. It acts only when a design is classified afresh; a cached result keeps its old split until re-classified (`?reclassify=true`).
 - `attach_layout` captures raw layout data per component by node id, for later reassembly.
 
 Each component result includes:
@@ -157,7 +172,7 @@ Each component result includes:
 
 Turns the classified components and the raw Figma tree into a Vista `page.json`:
 
-1. **Components.** Components labelled `sidebar_nav` are left out unless `include_chrome` is set (top bars and headers stay). Parts that sit inside the page frame but outside the grid (a header strip, say) and carry text or a fill become components; components mostly inside another are absorbed into it (their text is kept); text-only panels with no text are dropped. Loose text and parts are attached by containment first (the component whose box contains them, the largest overlap if several), then to a sibling component under the parent the classifier recorded, and only then to the nearest component; ties are broken by overlap, then the smaller component, then the id, never by tree order. Text nodes the classifier never labels (loose under the frame, or inside a committed container) are read the same way, except that a text lying on a loose filled shape that no tile draws (a header bar, search box, button or badge that holds no component) stays with that shape and is listed as unplaced instead of landing in an unrelated tile, and the largest loose text of at least 16 px that starts in the top quarter of the frame and lies outside every component becomes the page title (a number or a symbol never does).
+1. **Components.** Components labelled `sidebar_nav`, `filter_bar`, `search_bar` or `pagination` (page chrome) are left out unless `include_chrome` is set (top bars and headers stay). Parts that sit inside the page frame but outside the grid (a header strip, say) and carry text or a fill become components; components mostly inside another are absorbed into it (their text is kept); text-only panels with no text are dropped. Loose text and parts are attached by containment first (the component whose box contains them, the largest overlap if several), then to a sibling component under the parent the classifier recorded, and only then to the nearest component; ties are broken by overlap, then the smaller component, then the id, never by tree order. Text nodes the classifier never labels (loose under the frame, or inside a committed container) are read the same way, except that a text lying on a loose filled shape that no tile draws (a header bar, search box, button or badge that holds no component) stays with that shape and is listed as unplaced instead of landing in an unrelated tile, and the largest loose text of at least 16 px that starts in the top quarter of the frame and lies outside every component becomes the page title (a number or a symbol never does).
 2. **Grid.** The page is cut along whitespace gaps (bands first, then columns). Each region's 12 columns/rows are split by pixel size with largest-remainder rounding; near-equal siblings get equal widths. Boxes are clipped to the frame and the bounds are the union of what is tiled. Tiles are emitted in flow order (Vista tiles have no x/y).
 3. **Widgets.** One template per label family: text panels (`column2d` with annotations), `line` / `column2d` / `bar2d` charts, `doughnut2d`, tables, label + bar pairs (`bar2d` 30 % + `msBar2d` 70 %) and image placeholders. A chart template consumes only what it can chart (axis labels, numbers lining up as the tick column, legend entries, donut segments, bar value labels, the title and subtitle); every other text line in the component (a headline value, a trend line, a button, legend text, a stray number) is kept as an annotation text item, left-anchored, in reading order, so a chart tile never drops text silently. A component labelled as a chart where not one line is consumed is not a chart and becomes a text panel. Text, fonts and colours come from the raw tree; chart colours (`paletteColors`) come from the chart's own shapes when they give a clear solid colour (the most common bar fill, the line's stroke, the area's fill, the legend markers or arc fills for donuts), ignoring white, near-white and card/plot backgrounds. Chart values are read where the design contains them: label-and-bar rows use their displayed numbers (`text`); bar charts map bar sizes through a straight line fitted to the axis tick labels (`axis_ticks`), or relative to the tallest bar (`relative`, max = 100) when there are fewer than two usable ticks; donuts read `Name: 45.0%`, `Name (141)` / `Name (45%)` text or name/number pairs when at least two segments sum to about 100, or are plain counts (`text`); line and area charts only have bounding boxes, so they get deterministic placeholder values (`placeholder`); anything else stays `0` (`none`). The source of each chart widget's values is recorded in the report (`value_sources`), shown in the tile details, and counted by `generator.compare`. Axis labels and legends only fill the chart's categories; a legend needs two or more distinct solid markers in a row or column. A chart or bar template that would silently drop all, or more than half, of its component's text lines (axis labels, legend entries, titles and, for a chart with valid axis data, numeric ticks count as used) becomes a text panel that keeps the text, with a needs-attention reason.
 4. **Chart geometry.** For `line_chart` / `bar_chart` labels, the chart's own shapes are checked: regularly spaced, equal-width shapes sharing a baseline and varying in height are bars; a wide continuous vector with no such shapes is a line. A clear disagreement uses the geometry's type and adds a review reason; ambiguous geometry keeps the label. A chart-type label (`ranked_list`, `line_chart`, `bar_chart`, `donut_chart`) with a classifier confidence below 0.5 (`WEAK_LABEL_CONFIDENCE`) does not build a chart by itself: unless the shapes show three or more aligned bars or a wide vector, the component becomes a text panel that keeps all its text, with an info flag ("Label ... has low confidence (...); kept as text instead of a chart."). Clear shapes still build the chart, whatever the label's confidence.
@@ -186,16 +201,191 @@ Known limits:
 
 ---
 
+## ML classifier (Jev picks the components, a model trained on labelled designs names them)
+
+Jev's split decides which nodes of a design are components; a model trained on labelled examples names them, in place of Jev's labels (see "Jev picks the components" below). A rule-based extractor (`ml/extractor.py`) is also available as a second source of components, and its feature code measures every component whichever source picked it. Code: `backend/ml/`, tests: `backend/test_ml.py`.
+
+```
+design JSON ──► ml.extractor ──► candidates (one row per important component, ~120 numeric features)
+                                        │  + screenshot overlay (c01, c02 ... drawn on the design)
+                                        ▼
+                           labelled by Claude / by hand ──► ml/data/labels/<design>.csv
+                                        ▼
+                             ml.dataset merge ──► ml/data/dataset.csv ──► ml.train ──► ml/models/component_clf.joblib
+new design ──► ml.extractor ──► ml.predict ──► label + structure + confidence per component
+```
+
+**Extractor rules** (`ml/extractor.py`, constants at the top):
+- **Visible content only.** The tree is first cut to the page frame and to every ancestor that clips its content. A node with nothing visible is dropped (a scrolling sidebar's items below the fold, a card pushed outside the frame), and a partly visible one keeps only its visible part as its box. A mask cuts the layers above it in its group the same way, and the operand shapes of a boolean operation are cut to its result.
+- **What counts.** A visible frame/group/component/instance whose longest side is over 64 px and shortest at least 24 px, with text, shapes or an image inside (or its own image fill). Also, regardless of size: a badge (rounded, filled or stroked, one text, 16–36 × 24–200 px); a progress bar of any thickness (a track and fill pair at least 40 px wide); a horizontal line of 2–3 texts at least 12 px tall (label + value); an image-filled shape with a 96 px long side; and an avatar from 24 px (a round picture, or a small square frame whose content is one picture; it is one leaf).
+- **Wrappers.** A child whose box overlaps its parent's by IoU ≥ 0.6 is a pass-through wrapper and is skipped in favour of its children, unless it is the drawn card inside an undrawn layout frame. An undrawn frame whose single child repeats its box is a shell, and the child stands in its place.
+- **One component, not its pieces.** A list or table of similar rows is one component: three or more rows up to 64 px tall, or five or more up to 100 px, each at least 2.5 times wider than tall and together filling at least 30% of the node. A table drawn column by column (three or more side-by-side columns, each a stack of three or more rows whose body rows have one height, empty ones such as Actions included) is one component; a row of KPI or chart cards is not, because the label, value and trend (or title, plot and legend) inside a card differ in height. A small KPI card (at most 520 × 200 px, a number, 2–6 texts) keeps its info rows and mini chart inside it. Three or more avatars in a list stay part of the list.
+- **Icon fonts.** Text made only of private-use glyphs (FontAwesome in AdminLTE) counts as an icon, not as text.
+- Up to 6 levels and 400 components. Flat frames are regrouped first (`regroup.py`). Every row has a parent link and a depth.
+
+`python -m ml.lint_extract RAW_DIR [--save snap.json] [--compare snap.json]` runs the extractor over a folder of raw designs and counts the known defects per design: off-frame boxes, near-duplicate nests, table fragments, the share of components inside the largest one, and small parts kept. Run it before and after each extractor change.
+
+`python -m ml.recall_check RAW_DIR [--save/--compare snap.json] [-v]` is the other half: for each design with a truth file in `ml/data/truth/<design id>.json` (the boxes of every real KPI card, chart and table, measured by a person on the screenshot, in page px), it reports per type how many the extractor found as one component, how many it split into pieces, folded into a bigger component or missed, and how many components it nested inside a found widget. `--template` writes an empty truth file for every design that has none.
+
+**Features** are raw numbers, not Jev's buckets: geometry relative to the page, fill/stroke/shadow, child counts, text statistics (numbers, currency, percent, trend, "ago", dates, weekdays/months, status words), text layout (rows, columns, header row, tick column, label row), shape counts (rects, ellipses, arcs, lines, big/small vectors, images, legend markers, buttons, icons), bars and progress pairs, repeated sibling rows, and 0/1 layer-name hints (`name_*`, dropped with `--no-names`).
+
+**One extractor for labelling and prediction.** `EXTRACTOR_VERSION` (top of `ml/extractor.py`) is stamped on every candidate row, dataset row and trained model. Bump it whenever a selection rule, a threshold or a feature changes. Mixing versions is refused: `merge` skips stale candidate files (re-run `extract`; labels are keyed by node id and stay valid), `ml.train` refuses a mixed dataset, and prediction refuses a model from another version (API: `409`).
+
+**Labels** are `ml/taxonomy.py` (the 22 of `classifier.py` plus `chart`, `pie_chart`, `combo_chart`, `text_block` and `image`, and the three structures `single_widget` / `layout_container` / `widget_part`). `label` is required for a single widget; a container or part may leave it blank.
+
+```
+cd backend
+python -m ml.dataset extract design.json --design-id d01 --screenshot d01.png   # or --supabase <id>
+#   write ml/data/labels/d01.csv:  node_id,label,structure,notes
+python -m ml.dataset status          # label counts; reports unlabelled and unknown rows
+python -m ml.dataset merge           # -> ml/data/dataset.csv
+python -m ml.train                   # cross-validated by design, then final fit; add --no-names to ignore layer names
+python -m ml.predict new_design.json --csv out.csv
+```
+
+`ml.train` prints a report for designs the model has not seen (GroupKFold by design). With only a few designs those numbers are noisy: add designs until each label has a dozen or more examples spread over several designs.
+
+### Trying the extractor alone (no model, no labels)
+
+`POST /extract` (paste a `design_json`) and `POST /designs/{id}/extract` return the components the extractor finds, with box, depth, parent and a short feature summary (`?features=true` for all of them). Both show up in the backend docs at `/docs`.
+
+### Jev picks the components, the model names them (the default flow)
+
+Jev's top-down split (`classifier.classify_design`: normalizer, then one Jev call per node for its type and structure) decides **which nodes are components**: widgets, containers and parts. That stays the same before and after training; only where the **labels** come from changes.
+
+```
+before training   design ──► Jev split ──► components + Jev's labels ───────────────────────────► generator
+                                    │
+                                    └─► ml.dataset extract --supabase <id> --jev   (training data)
+                                          candidates = Jev's components, measured by ml/extractor's feature code
+                                          jev/<id>.csv = Jev's answers ──► prefill ──► labels/<id>.csv (check, fix)
+                                          ──► merge ──► ml.train ──► ml/models/component_clf.joblib
+after training    design ──► Jev split (cached) ──► components ──► trained model labels them ──► generator
+```
+
+- `ml.extractor.rows_for_nodes` measures any node with the same ~120 features the rule-based extractor uses, so training rows and prediction rows come from the same code whichever source picked the node.
+- `ml.pipeline.relabel_jev_result(raw, jev_result)` keeps everything Jev decided (which nodes, their structure, the skeleton and roles) and replaces the label of every widget and part with the model's. Jev's answer stays on each entry as `jev_label` / `jev_confidence`, and `label_source` says `ml` or `jev`. A widget the model calls `other` becomes a part to review. A component with nothing visible in the frame cannot be measured: it keeps Jev's label and is marked for review.
+- Only Jev's answer is cached (the classify cache, as before). The model labels the components on every call, so a retrain takes effect without calling Jev again.
+
+Training data from Jev's components:
+
+```
+cd backend
+python -m ml.dataset extract --supabase <id> --design-id <id> --jev      # uses the cached Jev result, else calls Jev
+python -m ml.dataset extract design.json --design-id d01 --jev-result classify.json   # from a saved result
+python -m ml.dataset prefill <id>    # Jev's labels -> labels/<id>.csv for unlabelled components, notes "jev <confidence>"
+#   check and fix labels/<id>.csv against the screenshot (overlays/<id>_dN.png), then:
+python -m ml.dataset merge && python -m ml.train
+```
+
+`prefill` never changes a label that is already there, so it is safe to run again. Rows it adds are marked `jev <confidence>` in `notes`, so checked labels can be told from Jev's guesses; a Jev label outside the taxonomy is left blank to fill in.
+
+### The trained model in use
+
+`ml/models/component_clf.joblib` is the model the `auto` and `jev_ml` backends use (git-ignored; copy a trained file there and the next request picks it up, no restart). The current one was trained in Colab on `ml/data/dataset_clean_v3.csv` (72 designs, 1,224 rows after dropping rows flagged `dup_features`; extractor version 6, 123 features). It has four label classes, `kpi_card`, `chart`, `table` and `other`, and a structure model that is not used after training because Jev decides structure. It was saved with scikit-learn 1.6.1 and loads and predicts identically under 1.9.1 (checked: it reproduces every one of its own training labels); a model file is only guaranteed to load in the scikit-learn version it was saved with, so retrain here if a future version refuses it.
+
+A four-class model cannot name a chart's type or page chrome, which the generator needs, so the labels are **combined**, not replaced (`ml/pipeline.merge_label`):
+
+| Model says | Final label |
+|---|---|
+| `chart` | Jev's chart type if it named one (`bar_chart`, `line_chart`, `donut_chart`, `ranked_list` ...), else `chart` (type unknown, flagged for review, drawn as an image) |
+| `kpi_card`, `table` | that label |
+| `other` | Jev's label if it is finer than the model can judge (`header`, `sidebar_nav`, `filter_bar`, `pagination`, `ranked_list`, `kpi_strip` ...); `other` (a part to review) if Jev said `kpi_card`, `table` or a chart type |
+
+Each entry keeps `jev_label`, `ml_label` and `label_source` (`ml` when the final label is the model's, `jev` when Jev's finer label was kept). A model with more classes than these four (a fine-grained one trained by `ml.train`) replaces Jev's labels outright, as before.
+
+Two rules follow once the labels have changed (`pipeline.relabel_jev_result`). A leaf widget the model calls `other` becomes a part, whatever its structure. And Jev's container decision is made again: Jev committed a container because at least two of its children were widgets, and if the model's labels leave fewer than two (Jev cut a table into one widget per row and the model calls each row `other`), the container is one widget again, labelled by the model, and the pieces below it are dropped, as in Jev's own look-ahead. They are not kept as parts, because the generator draws parts as image placeholders. This runs from the deepest container upwards, so a table split into a header and a body of rows ends as one `table` widget.
+
+Everything after labelling is unchanged: the same `{"widgets", "parts", "skeleton"}` goes to the grid, widget, validation and packaging steps. On the 72 saved designs the pages generated with and without the model (all valid, 0 errors): widgets 885 → 736, `table` widgets 188 → 69 (the over-split rows collapsed into whole tables), image placeholders 38 → 38, tiles 603 → 722. Tiles rise because 15 designs that Jev alone laid out as one 12 × 12 tile holding every widget (overlapping row widgets left no gaps for the grid) now come out as separate tiles. The model was trained on these designs, so this shows the wiring works, not accuracy.
+
+### The model-driven walk and its test on unseen designs (`ml/walk.py`)
+
+`ml/walk.py` is the path that does not use Jev: the rule-based extractor picks the candidate components, the model predicts a label and a structure for each, and the same top-down split as the `ml` backend (`pipeline.resolve`) decides what is one widget, what is a container to open and what is a part. The **final components** are the widgets that are a KPI card, a chart (any type) or a table; everything else is listed apart.
+
+```
+cd backend
+python -m ml.walk --supabase <id>                     # the walk as a tree, then the final components
+python -m ml.walk design.json --csv out.csv --json out.json
+python -m ml.walk evaluate                            # each kit held out in turn (see below)
+python -m ml.walk evaluate --holdout group --value "Dashboard 15" --min-iou 0.6
+```
+
+`evaluate` is the test on designs the model has not seen. It holds out one `family` (the kit a design came from: Design, Dashboard, Health) or one `group` (a design) of `ml/data/dataset_clean_v3.csv`, trains a temporary model on the rest with the `ml.train` recipe (never written to `ml/models/`), and walks the held-out designs. The reference is the cleaned dataset's `kpi_card` / `chart` / `table` rows (Jev's labels after cleaning, matched by box at IoU >= 0.7; there are no hand-measured truth boxes yet). Per class it reports found, wrong class, split, merged, missing, recall, and the walk's components that match no reference widget.
+
+On the 72 saved designs (kits held out in turn, reference widgets found with the right class): `kpi_card` 171 of 230 (74 %), `chart` 109 of 128 (85 %), `table` 58 of 75 (77 %); 21, 33 and 8 components matched nothing.
+
+**How close the extractor's candidates are to Jev's components.** Measured on the 1,224 components in the cleaned dataset (same box, IoU >= 0.7, no model involved): the extractor picks 93 % of Jev's `kpi_card`s, 99 % of its `chart`s and 97 % of its `table`s, 55 % of the rest (`other`: headers, filter bars, sidebar pieces) and 74 % of its containers; it picks about 1.6 times as many nodes as Jev, mostly `other`. An earlier version of the column-table rule took a row of KPI cards (label, value and trend stacked in each card) or of chart cards for a table of columns and listed none of the cards; that was 58 of the 75 missed KPI cards, charts and tables, and fixing it moved the three numbers from 79 / 80 / 96 %. What remains of the walk's misses is mostly the model: the Dashboard kit's KPI cards (54 %) look unlike the other kits', and Jev's own labelling differs from the model's in many "extra" components (a "bar chart card" Jev called `other`, a KPI card Jev called a chart).
+
+### Choosing the backend (`ml/pipeline.py`, `main.py`)
+
+Every backend returns the same `{"widgets", "parts", "skeleton"}` as `classifier.classify_design()`, so the generator, the API and the front end are unchanged.
+
+| Backend | Components from | Labels from | Use |
+|---|---|---|---|
+| `auto` (default) | Jev | the trained model once `ml/models/component_clf.joblib` exists, Jev before | the normal setting |
+| `jev` | Jev | Jev | force Jev's labels |
+| `jev_ml` | Jev | the trained model (low confidence → `needs_review`) | force the model's labels |
+| `ml` | the rule-based extractor | the trained model | comparison with the extractor |
+| `labels` | the rule-based extractor | `ml/data/labels/<design_id>.csv` (confidence 1.0; unlabelled → a part to review) | rule-extracted designs labelled by hand |
+
+Pick the default with `CLASSIFIER_BACKEND=auto|jev|jev_ml|ml|labels` in `.env`, or per request: `POST /designs/{id}/classify?classifier=jev_ml` and `POST /designs/{id}/generate?classifier=jev_ml`. The response's `classifier` field says where the result came from: `cached`, `fresh` or `fresh (cache outdated)` for Jev, with ` + ml` when the model labelled Jev's components; `ml` or `labels` for those two backends. `GET /health?deep=true` reports `classifier_backend` and `ml_model` (`null` until trained). A model from another extractor version → `409`; `jev_ml` with no model → `503` with the command to run. The Jev path needs `JEV_API_KEY` whenever a design has no valid cached Jev result.
+
+`layout_capture.py` (shared layout lookup) is used by both paths.
+
+### Labels and the company's widget types
+
+The company guide asks for five kinds of region and lists 12 widget types; our labels are our own set built on top of them. KPI and header tiles are not separate widget types: they are a hidden `column2d` with the text, lines and rectangles placed on it as annotations. The mapping is `backend/generator/mapping.py`.
+
+| Our label | Guide region | Vista widget | Status |
+|---|---|---|---|
+| `kpi_card`, `kpi_strip`, `progress_widget` | KPI tile | `column2d`, annotation text | built |
+| `header` | Header tile | `column2d`, annotation text | built |
+| `bar_chart` | Chart tile | `bar2d` / `column2d` | built |
+| `ranked_list` | Chart tile | `bar2d` + `msBar2d` pair (label + bar rows) | built, pair unverified |
+| `line_chart` | Chart tile | `line` | built; values are placeholders |
+| `donut_chart` | Chart tile | `doughnut2d` | built |
+| `chart` (ML only) | Chart tile | none, shown as `image` | a chart of unknown type: flagged for review |
+| `pie_chart` (ML only) | Chart tile | drawn as `doughnut2d` | stand-in: `pie2d` not built |
+| `combo_chart` (ML only) | Chart tile | none, shown as `image` | no template: reported as unmapped |
+| `table` | Table tile | `table` | built, format unverified |
+| `text_block` (ML only), `activity_feed`, `task_list` | Comments tile | annotation text in `column2d` | stand-in: `comment` parked |
+| `profile_card`, `promo_card`, `quick_actions` | none | `column2d`, annotation text | our own addition |
+| `sidebar_nav`, `filter_bar`, `search_bar`, `pagination` | none (page chrome) | `column2d` text if kept | left out of the tiles unless `include_chrome` |
+| `badge` | none | `column2d` text | absorbed into the card it sits in |
+| `calendar`, `map`, `image` (ML only), `other` | none | `image` placeholder | built, unverified |
+
+| Vista widget | What it is | Fed by | Status |
+|---|---|---|---|
+| `column2d` | vertical bar; also hosts every KPI, header and text annotation | `bar_chart` and all text-like labels | built |
+| `bar2d` | horizontal bar | `bar_chart`, `ranked_list` | built |
+| `msBar2d` | multi-series horizontal bar | `ranked_list` (the 70 % half of the pair) | built, unverified |
+| `line` | line chart | `line_chart` | built |
+| `doughnut2d` | donut | `donut_chart`, `pie_chart` | built |
+| `table` | data table | `table` | built, unverified |
+| `image` | static image | `calendar`, `map`, `image`, `other` | built, unverified |
+| `msColumn2d` | multi-series vertical bar | none | not built |
+| `msLine` | multi-series line | none | not built |
+| `pie2d` | pie | `pie_chart` (as a donut) | not built |
+| `msCombi2d` | bar + line combination | `combo_chart` | not built, no template |
+| `comment` | insights / text block | none (text goes to annotation instead) | parked: the template exists, no label points at it |
+
+Series count is a feature of a chart, not a label, so multi-series bar and line charts carry the same label as single-series ones. Rings and gauges are labelled `donut_chart` today; whether a single-value ring is a `kpi_card` is not decided.
+
+---
+
 ## API Endpoints
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/` | Backend Manager UI (the old dashboard, unchanged) |
+| `GET` | `/` | Backend Manager UI (the older dashboard; card 3, **Import from Figma Link**, takes a link and stores the design) |
 | `GET` | `/app/` | The new front end, served from `frontend/dist` when that folder exists (see "4. Front end") |
 | `GET` | `/health?deep=` | Health check. Plain: `{status: "ok", message}`. `?deep=true`: `{status, supabase, jev_key, classifier_version}`: `supabase` is `"ok"` or `"error"` (a one-row read of the designs table, given up after 3 seconds; `status` is `"ok"` only when it is `"ok"`), `jev_key` is `true`/`false` (whether `JEV_API_KEY` is set; the key itself is never returned), `classifier_version` is `CLASSIFIER_VERSION`. The classifier is not called, no failure reason is returned, and the answer is always HTTP 200 while the app runs. |
 | `GET` | `/designs?limit=&offset=` | List saved designs (metadata only, paginated, `limit` ≤ 500, newest first). Returns `{success, data, total}`: `data` is the requested page, `total` is the exact number of saved designs (Supabase `count="exact"`), the same on every page. |
 | `POST` | `/designs` | Save a new design |
 | `GET` | `/designs/{id}` | Get raw design JSON |
+| `GET` | `/figma/status` | `{token_set}`: whether `FIGMA_TOKEN` is set (never the token) |
+| `POST` | `/figma/frames` | Body `{url}`: the top-level frames of the file a Figma link points at, `{file_name, node_id, frames: [{id, name, type, page, width, height}]}`. Needs `FIGMA_TOKEN` (`503` without), `422` for a link that is not a Figma file link |
+| `POST` | `/figma/import` | Body `{url, node_id?, name?}`: fetch the frame the link names (or `node_id`, from `/figma/frames`) through the REST API, convert it to the plugin's JSON and save it as a design. `{status: "created" \| "unchanged", data: [row metadata], source: {file_key, node_id, file_name, page_name, nodes}}`. `422` for a link with no frame or one to a page, `403`/`404`/`429` as Figma answers |
 | `POST` | `/designs/{id}/normalize` | Normalize node tree |
 | `POST` | `/designs/{id}/classify?reclassify=` | Classify components. Uses the cached classifier result when valid (see below); `reclassify=true` forces a fresh Jev call and overwrites the cache. |
 | `POST` | `/designs/{id}/generate?reclassify=&include_chrome=` | Normalize → classify → generate. Returns `{page, report, layout, source, flags, unplaced, classifier}`: the `page.json`, the review report, one layout entry per tile (cell position, widget type, title, source node ids, flagged), the classified boxes with the frame size, the flags split into `attention` and `info`, the parts that were not placed, and where the classifier result came from (`cached`, `fresh` or `fresh (cache outdated)`). By default components labelled `sidebar_nav` (and anything nested in them) are left out of the tiles so the grid reflows to the content, and listed as info ("page chrome excluded: sidebar_nav"); `include_chrome=true` keeps them. Responds `422` with a message when the classifier returns no components or the generator produces 0 widgets; such results are not cached. |
@@ -227,6 +417,7 @@ pip install pytest httpx
 echo "SUPABASE_URL=https://your-project.supabase.co" >> .env
 echo "SUPABASE_KEY=your-anon-key" >> .env
 echo "JEV_API_KEY=your-jev-api-key" >> .env
+echo "FIGMA_TOKEN=your-figma-personal-access-token" >> .env     # only for importing from a Figma link
 
 # Run
 uvicorn main:app --reload        # serves on http://127.0.0.1:8000
