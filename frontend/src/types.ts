@@ -1,10 +1,38 @@
 // Shapes of the backend responses this app reads (see README, "API Endpoints").
 
+// What the last generate of a design left behind (backend/run_summary.py): counts and tile rectangles on the 12 x 12 grid.
+export type TileKind = "kpi" | "bar" | "line" | "donut" | "table" | "text" | "other";
+
+export interface RunTile {
+  x: number; // 0-based column
+  y: number; // 0-based row
+  w: number;
+  h: number;
+  kind: TileKind;
+}
+
+export interface RunSummary {
+  design_id: string;
+  ok: boolean;
+  error: string | null;
+  finished_at: string; // UTC ISO
+  duration_ms: number;
+  tile_count: number | null; // null when the run failed
+  attention: number | null;
+  info: number | null;
+  unplaced: number | null;
+  kinds?: Record<string, number>; // items per flag kind, attention and info together (absent in a summary saved before this was recorded)
+  caveats?: { template: string; label: string; count: number }[]; // unverified templates the page uses: facts about Vista, not the design
+  tiles: RunTile[];
+}
+
 export interface DesignRow {
   id: string;
   name: string | null;
   figma_node_id: string | null;
   created_at: string;
+  last_run?: RunSummary | null; // null: never generated. Absent on a row that was just saved.
+  classified?: boolean; // a classifier result is stored for the current classifier version
 }
 
 // A design row as the API sends it. The id is the table's own id: a number in some databases, a uuid string in
@@ -44,8 +72,6 @@ export interface DeepHealth {
   supabase: "ok" | "error";
   jev_key: boolean;
   classifier_version: string;
-  classifier_backend: string; // "auto" | "jev" | "jev_ml" | "ml" | "labels": where components and labels come from by default
-  ml_model: { version: string; trained_at: string; n_rows: number; n_designs: number } | null; // null until trained
 }
 
 export interface SaveResponse {
@@ -85,7 +111,7 @@ export interface NormalizeResponse {
 export interface ClassifyResponse {
   success: boolean;
   design_id: string;
-  classifier: string; // "cached" | "fresh" | "fresh (cache outdated)", each optionally + " + ml"; or "ml" | "labels"
+  classifier: string; // "cached" | "fresh" | "fresh (cache outdated)"
   classifications: unknown[];
   parts: unknown[];
   skeleton: unknown[];
@@ -149,9 +175,10 @@ export interface FlagRow {
   node_ids?: string[];
   where?: string;
   text: string;
-  color?: string;
+  color?: string | null;
   surface?: string;
-  ratio?: number;
+  ratio?: number | null;
+  reason?: string; // contrast rows: the text colour, the colour behind it and where that comes from
 }
 
 export interface Flags {
@@ -171,6 +198,17 @@ export interface UnplacedPart {
   reason: string | null;
 }
 
+// The unverified templates a page uses (the guide and the sample show them, but Vista has not rendered them).
+export interface Caveat {
+  template: string;
+  label: string;
+  count: number;
+}
+
+export interface Caveats {
+  unverified_templates: Caveat[];
+}
+
 export interface GenerateResponse {
   page: Page;
   report: { validation_errors: string[]; unverified_templates: string[]; [key: string]: unknown };
@@ -178,6 +216,7 @@ export interface GenerateResponse {
   source: { frame: { w: number; h: number }; boxes: SourceBox[] };
   flags: Flags;
   unplaced: UnplacedPart[];
+  caveats: Caveats; // facts about Vista, not about this design: shown once, not counted per design
   classifier: string;
   target_path?: string;
 }

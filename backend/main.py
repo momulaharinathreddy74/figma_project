@@ -1,10 +1,11 @@
 import json
 import os
 import threading
+import time
 from typing import Optional
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -13,9 +14,10 @@ import figma_rest
 from normalizer import normalize_figma_document
 import regroup
 import classify_cache
+import run_summary
 from generator.package import (build_zip, plan_entries, plan_problems, relative_target, summary_row,
                                validate_shared, validate_target)
-from classifier import CLASSIFIER_VERSION, classify_design as split_and_classify
+from classifier import CLASSIFIER_VERSION, definitions_hash, classify_design as split_and_classify
 from generator.service import generate as generate_page
 
 load_dotenv()
@@ -27,6 +29,7 @@ load_dotenv()
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
+SUPABASE_TABLE = os.getenv("SUPABASE_TABLE") or "designs"     # the table the designs live in
 
 if not SUPABASE_URL or not SUPABASE_KEY:
     raise RuntimeError("Supabase credentials are missing")
@@ -55,6 +58,14 @@ class DesignData(BaseModel):
     design_json: dict
 
 
+def _with_state(row: dict) -> dict:
+    """A design row plus where it stands: `last_run` (the saved summary of its last generate, or null) and
+    `classified` (a classifier result stored for the current CLASSIFIER_VERSION).  Reads two small files; nothing is
+    classified or generated."""
+    return {**row, "last_run": run_summary.load(row["id"]),
+            "classified": classify_cache.has_current(row["id"], CLASSIFIER_VERSION, definitions_hash())}
+
+
 # -------------------------
 # Static files
 # -------------------------
@@ -66,27 +77,61 @@ app.mount(
 )
 
 
-# The built front end (frontend/, `npm run build`) is served at /app when frontend/dist exists.
-# The old dashboard stays at GET / (below) until it is removed.
+# The built front end (frontend/, `npm run build`): the landing site at / and the Vista UI at /app are one single-page
+# app, so every path that is not an API route or a real file in frontend/dist answers index.html (mount_frontend, called
+# at the very end of this module so it never shadows a route).
 FRONTEND_DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "frontend", "dist")
 
 
+class ApiPrefixMiddleware:
+    """Every route also answers under /api (/api/designs is /designs), the one prefix the front end calls.  The bare
+    paths stay for the old dashboard page and the tests.  A request that came in through /api is flagged so that an
+    unknown /api path is a 404 and never the single-page app's index.html."""
+
+    def __init__(self, application):
+        self.application = application
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] in ("http", "websocket"):
+            path = scope["path"]
+            if path == "/api" or path.startswith("/api/"):
+                scope = dict(scope, path=path[4:] or "/", raw_path=(scope.get("raw_path") or b"")[4:] or b"/", api_prefix=True)
+        await self.application(scope, receive, send)
+
+
+app.add_middleware(ApiPrefixMiddleware)
+
+
 def mount_frontend(application, directory: str = FRONTEND_DIST) -> bool:
-    """Serve the built front end at /app; returns False (and mounts nothing) when the folder is missing."""
+    """Serve the built front end: /assets from dist/assets, and a catch-all that returns the real file under dist/ if
+    there is one (favicon, robots.txt) and index.html otherwise, for the router in the browser to handle.  Returns
+    False (and adds nothing) when the folder is missing."""
     if not os.path.isdir(directory):
         return False
-    application.mount("/app", StaticFiles(directory=directory, html=True), name="app")
+    root = os.path.realpath(directory)
+    index = os.path.join(root, "index.html")
+    if os.path.isdir(os.path.join(root, "assets")):
+        application.mount("/assets", StaticFiles(directory=os.path.join(root, "assets")), name="assets")
+
+    def spa(request: Request, full_path: str = ""):
+        if request.scope.get("api_prefix") or full_path == "api" or full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not Found")
+        candidate = os.path.realpath(os.path.join(root, full_path))
+        if full_path and candidate.startswith(root + os.sep) and os.path.isfile(candidate):
+            return FileResponse(candidate)
+        if os.path.splitext(full_path)[1]:                      # a missing file (.js, .png ...), not a page
+            raise HTTPException(status_code=404, detail="Not Found")
+        return FileResponse(index, media_type="text/html")
+
+    application.add_api_route("/{full_path:path}", spa, methods=["GET", "HEAD"], include_in_schema=False)
     return True
 
 
-mount_frontend(app)
-
-
 # -------------------------
-# Dashboard UI  (GET /)
+# Old dashboard UI  (GET /legacy; the app's own screens replaced it)
 # -------------------------
 
-@app.get("/", response_class=HTMLResponse)
+@app.get("/legacy", response_class=HTMLResponse, include_in_schema=False)
 def home():
     html_path = os.path.join(os.path.dirname(__file__), "static", "dashboard.html")
     return FileResponse(html_path, media_type="text/html")
@@ -106,7 +151,7 @@ def _supabase_reachable() -> bool:
 
     def probe():
         try:
-            supabase.table("designs").select("id").range(0, 0).execute()
+            supabase.table(SUPABASE_TABLE).select("id").range(0, 0).execute()
             outcome["ok"] = True
         except Exception:
             outcome["ok"] = False
@@ -115,6 +160,12 @@ def _supabase_reachable() -> bool:
     t.start()
     t.join(SUPABASE_CHECK_SECONDS)
     return outcome.get("ok", False)
+
+
+@app.on_event("startup")
+def _migrate_classify_cache():
+    """Stamp cache entries written before the definitions were hashed (no Jev calls)."""
+    classify_cache.migrate(definitions_hash())
 
 
 @app.get("/health")
@@ -152,7 +203,7 @@ def save_design(data: DesignData):
 
         response = (
             supabase
-            .table("designs")
+            .table(SUPABASE_TABLE)
             .insert(record)
             .execute()
         )
@@ -232,12 +283,12 @@ def figma_import(body: FigmaUrlBody):
         raise HTTPException(status_code=e.status, detail=str(e))
     record = got["record"]
     try:
-        same = (supabase.table("designs").select("*").eq("figma_node_id", record["figma_node_id"]).execute().data or [])
+        same = (supabase.table(SUPABASE_TABLE).select("*").eq("figma_node_id", record["figma_node_id"]).execute().data or [])
         for row in same:
             if row.get("file_name") == record["file_name"] and _canon(row.get("raw_json")) == _canon(record["raw_json"]):
                 return {"success": True, "status": "unchanged", "source": got["source"],
                         "data": [{k: row.get(k) for k in _ROW_META}]}
-        saved = supabase.table("designs").insert(record).execute().data or []
+        saved = supabase.table(SUPABASE_TABLE).insert(record).execute().data or []
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     return {"success": True, "status": "created", "source": got["source"],
@@ -255,7 +306,7 @@ def get_design(design_id: str):
 
         response = (
             supabase
-            .table("designs")
+            .table(SUPABASE_TABLE)
             .select("*")
             .eq("id", design_id)
             .execute()
@@ -267,9 +318,12 @@ def get_design(design_id: str):
                 detail="Design not found"
             )
 
+        row = response.data[0]
+        if not row.get("design_json") and row.get("raw_json"):
+            row["design_json"] = row["raw_json"]       # the plugin's rows keep the tree in raw_json; the API answers design_json either way
         return {
             "success": True,
-            "data": response.data[0]
+            "data": _with_state(row)
         }
 
     except HTTPException:
@@ -296,7 +350,7 @@ def get_all_designs(limit: int = 100, offset: int = 0):
 
         response = (
             supabase
-            .table("designs")
+            .table(SUPABASE_TABLE)
             .select("id,name,figma_node_id,created_at", count="exact")
             .order("created_at", desc=True)
             .range(offset, offset + limit - 1)
@@ -305,7 +359,7 @@ def get_all_designs(limit: int = 100, offset: int = 0):
 
         return {
             "success": True,
-            "data": response.data,
+            "data": [_with_state(r) for r in response.data],
             "total": response.count          # every saved design, not just this page
         }
 
@@ -335,7 +389,7 @@ def normalize_design(design_id: str):
         # Get design from Supabase
         response = (
             supabase
-            .table("designs")
+            .table(SUPABASE_TABLE)
             .select("*")
             .eq("id", design_id)
             .execute()
@@ -380,7 +434,7 @@ def _fetch_design_row(design_id: str) -> dict:
     """The saved design row (with design_json); 404 when the id is unknown."""
     response = (
         supabase
-        .table("designs")
+        .table(SUPABASE_TABLE)
         .select("*")
         .eq("id", design_id)
         .execute()
@@ -473,7 +527,7 @@ def _jev_cached(design_id: str, raw_json: dict, reclassify: bool = False):
     raw_hash = classify_cache.design_hash(raw_json) + regroup.cache_suffix(info)
     status = "fresh"
     if not reclassify:
-        result, found = classify_cache.load(design_id, raw_hash, CLASSIFIER_VERSION)
+        result, found = classify_cache.load(design_id, raw_hash, CLASSIFIER_VERSION, definitions_hash())
         if result is not None:
             return result, "cached", None
         if found == "outdated":
@@ -484,7 +538,7 @@ def _jev_cached(design_id: str, raw_json: dict, reclassify: bool = False):
 def _remember(token, result: dict) -> None:
     """Store a fresh classifier result.  Called only for results that are worth keeping."""
     if token is not None:
-        classify_cache.store(token[0], token[1], CLASSIFIER_VERSION, result)
+        classify_cache.store(token[0], token[1], CLASSIFIER_VERSION, result, definitions_hash())
 
 
 # -------------------------
@@ -570,7 +624,19 @@ def classify_design(design_id: str, reclassify: bool = False, classifier: Option
 
 def _generate_one(design_id, row, reclassify=False, include_chrome=False, slide_id=None, title=None, backend=None):
     """classify (cached when valid) -> generate for one saved design row; 422 when there is nothing to
-    generate (such results are not cached).  Returns generate()'s result plus "classifier"."""
+    generate (such results are not cached).  Returns generate()'s result plus "classifier".  Whatever the outcome,
+    a summary of the run is saved (run_summary), so the design list can show where each design stands."""
+    started = time.perf_counter()
+    try:
+        out = _generate_one_run(design_id, row, reclassify, include_chrome, slide_id, title, backend)
+    except Exception as e:
+        run_summary.store(run_summary.failure(design_id, getattr(e, "detail", e), (time.perf_counter() - started) * 1000))
+        raise
+    run_summary.store(run_summary.success(design_id, out, (time.perf_counter() - started) * 1000))
+    return out
+
+
+def _generate_one_run(design_id, row, reclassify, include_chrome, slide_id, title, backend=None):
     raw_json = row["design_json"]
     result, status, token = _classify_cached(design_id, raw_json, reclassify, backend)
     if not result["widgets"]:
@@ -700,3 +766,6 @@ def package_zip(req: PackageRequest):
     summary.sort(key=lambda r: order[r["design_id"]])
     return Response(content=build_zip(pages, summary), media_type="application/zip",
                     headers={"Content-Disposition": 'attachment; filename="vista-pages.zip"'})
+
+
+mount_frontend(app)

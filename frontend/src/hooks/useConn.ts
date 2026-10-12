@@ -15,7 +15,7 @@ export const IDLE_CONN: Conn = { status: "idle", ms: null, at: null, msg: "", de
 export function connLabel(c: Conn): string {
   if (c.status === "idle") return "Not checked";
   if (c.status === "running") return "Checking…";
-  if (c.status === "error") return "Unreachable";
+  if (c.status === "error") return "Backend unreachable";
   return c.deep?.supabase === "error" ? "Database error" : "Connected";
 }
 

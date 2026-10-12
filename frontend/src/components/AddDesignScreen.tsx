@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { addErrors, checkJson, withSample } from "../addDesign";
 import { FigmaLinkForm } from "../figma/FigmaLinkForm";
-import type { useAddDesign } from "../hooks/useAddDesign";
 import type { useFigmaImport } from "../figma/useFigmaImport";
+import type { useAddDesign } from "../hooks/useAddDesign";
 import { Spinner } from "./Spinner";
 
 interface Props {
@@ -21,8 +21,8 @@ export function AddDesignScreen({ add, figma, onOpen }: Props) {
         <h1>Add design</h1>
         <p className="sub">Import a frame from a Figma link, or paste a design saved by the Figma plugin. It will appear in Designs.</p>
         <div className="row-actions" role="group" aria-label="Where the design comes from">
-          <button className={`btn btn-sm${source === "link" ? " btn-primary" : ""}`} aria-pressed={source === "link"} onClick={() => setSource("link")}>From Figma link</button>
-          <button className={`btn btn-sm${source === "json" ? " btn-primary" : ""}`} aria-pressed={source === "json"} onClick={() => setSource("json")}>Paste JSON</button>
+          <button type="button" className={`btn btn-sm${source === "link" ? " btn-primary" : ""}`} aria-pressed={source === "link"} onClick={() => setSource("link")}>From Figma link</button>
+          <button type="button" className={`btn btn-sm${source === "json" ? " btn-primary" : ""}`} aria-pressed={source === "json"} onClick={() => setSource("json")}>Paste JSON</button>
         </div>
       </div>
       {source === "link" ? <FigmaLinkForm figma={figma} onOpen={onOpen} /> : <PasteJsonForm add={add} onOpen={onOpen} />}

@@ -1,4 +1,4 @@
-"""Generator service: raw Figma tree + classifier result -> {page, report, layout, source}.
+"""Generator service: raw Figma tree + classifier result -> {page, report, layout, source, flags, unplaced, caveats}.
 
 Used by POST /designs/{id}/generate.  It only reshapes what the generator already produced:
 tile positions come from validate_page.flow_positions (the same flow-order placement the
@@ -8,6 +8,7 @@ import re
 
 import regroup
 from .build_page import build_page_traced
+from .oversized import oversized_widgets
 from .validate_page import flow_positions
 
 LOW_CONFIDENCE = 0.7          # same threshold the classifier uses for needs_review
@@ -97,11 +98,30 @@ def _contrast_summary(report, cid):
     return len(inv), len(low)
 
 
-def build_layout(page, report, trace):
+def _no_fill_count(report, cid):
+    """Texts of one component that have no fill (Figma does not draw them)."""
+    return len(report.get("text_without_fill", {}).get(cid, {"items": []})["items"])
+
+
+def _one_per_cause(items):
+    """One item per (level, kind, cause): the same cause on a tile made of several components (a geometry override they
+    share, say) is reported once.  The cause is the item's text; order is kept."""
+    seen, out = set(), []
+    for it in items:
+        key = (it["level"], it["kind"], it["text"])
+        if key not in seen:
+            seen.add(key)
+            out.append(it)
+    return out
+
+
+def build_layout(page, report, trace, oversized=None):
     """One entry per tile, in page order, with its flow-order cell position.
 
     Each entry carries `items` ({level, kind, text}), the same split as `attention` / `info` string lists,
-    and `flagged` = it has attention items.  `reasons` keeps every reason (attention first)."""
+    and `flagged` = it has attention items.  `reasons` keeps every reason (attention first).  `oversized` is
+    {component id: message} from generator.oversized: a one-widget tile that covers most of the page."""
+    oversized = oversized or {}
     _, _, positions = flow_positions(page["tiles"])
     widgets = {w["widgetId"]: w for w in page["widgets"]}
     comps = {c["id"]: c for c in trace["components"]}
@@ -111,26 +131,35 @@ def build_layout(page, report, trace):
         ws = [widgets[i] for i in tile["widgetIds"] if i in widgets]
         title, lines = describe_widget(ws[0]) if ws else ("", [])
         items = []
+        inv_n = low_n = unk_n = nof_n = 0              # contrast counts are summed over the tile's components
         for cid in sources:
             for text in report["review_reasons"].get(cid, []):
                 level, kind = reason_kind(text)
                 items.append({"level": level, "kind": kind, "text": text})
+            if cid in oversized:
+                items.append({"level": "attention", "kind": "oversized_widget", "text": oversized[cid]})
             c = comps.get(cid, {})
             if c.get("needs_review") and c.get("confidence") is not None and c["confidence"] < LOW_CONFIDENCE:
                 items.append({"level": "attention", "kind": "low_confidence", "text":
                               f"label {c.get('label')} has low confidence ({c['confidence']:.2f} < {LOW_CONFIDENCE})"})
             inv, low = _contrast_summary(report, cid)
-            if inv:
-                items.append({"level": "attention", "kind": "invisible_text",
-                              "text": f"{inv} text item(s) likely invisible against the drawn surface"})
-            if low:
-                items.append({"level": "info", "kind": "low_contrast",
-                              "text": f"{low} low-contrast text item(s) (ratio 1.5-3)"})
-            unk = len(report.get("text_on_unknown_backdrop", {}).get(cid, {"items": []})["items"])
-            if unk:
-                items.append({"level": "info", "kind": "unknown_backdrop",
-                              "text": f"{unk} text item(s) could not be contrast-checked: the page background "
-                                      f"is not in the export (the root frame has no fill)"})
+            inv_n += inv
+            low_n += low
+            nof_n += _no_fill_count(report, cid)
+            unk_n += len(report.get("text_on_unknown_backdrop", {}).get(cid, {"items": []})["items"])
+        if inv_n:
+            items.append({"level": "attention", "kind": "invisible_text",
+                          "text": f"{inv_n} text item(s) likely invisible against the drawn surface"})
+        if nof_n:
+            items.append({"level": "attention", "kind": "text_no_fill",
+                          "text": f"{nof_n} text item(s) have no fill: Figma does not draw them, the page would"})
+        if low_n:
+            items.append({"level": "info", "kind": "low_contrast", "text": f"{low_n} low-contrast text item(s) (ratio 1.5-3)"})
+        if unk_n:
+            items.append({"level": "info", "kind": "unknown_backdrop",
+                          "text": f"{unk_n} text item(s) could not be contrast-checked: the colour behind them is not known "
+                                  f"(the page background is not in the export, or they sit on a gradient or an image)"})
+        items = _one_per_cause(items)
         vsrc = next((report["value_sources"].get(i) for i in tile["widgetIds"] if i in report["value_sources"]), None)
         if vsrc:
             items.append({"level": "info", "kind": "value_source", "text": VALUE_SOURCE_TEXT[vsrc]})
@@ -151,24 +180,25 @@ def build_flags(report, layout, source):
     """The flags split into "attention" (needs a look) and "info" (normalisations), plus counts.
 
     attention: rejected legends, repeated/missing categories, validation errors, invisible text (contrast
-    ratio below 1.5), label/geometry overrides, low label confidence, unverified templates.  info: digit-roll
+    ratio below 1.5), label/geometry overrides, low label confidence.  info: digit-roll
     numbers joined or moved, low-contrast text (ratio 1.5-3), and chart labels too weak to build a chart (kept
     as text).  Counts: attention_tiles = tiles with an attention item."""
     names = {b["node_id"]: f"{b.get('name') or b['node_id']} ({b.get('label')})" for b in source["boxes"]}
     attention, info = [], []
     for t in layout:
         for it in t["items"]:
-            if it["kind"] in ("invisible_text", "low_contrast", "value_source"):
+            if it["kind"] in ("invisible_text", "low_contrast", "text_no_fill", "value_source"):
                 continue                       # contrast: listed per text item below; value source: tile details only
             row = {"kind": it["kind"], "tile_id": t["tile_id"], "node_ids": t["source_node_ids"],
                    "where": ", ".join(names.get(n, n) for n in t["source_node_ids"]), "text": it["text"]}
             (attention if it["level"] == "attention" else info).append(row)
-    for kind, key in (("invisible_text", "light_text_without_dark_surface"), ("low_contrast", "low_contrast_text")):
-        for cid, v in report[key].items():
+    for kind, key in (("invisible_text", "light_text_without_dark_surface"), ("low_contrast", "low_contrast_text"),
+                      ("text_no_fill", "text_without_fill")):
+        for cid, v in report.get(key, {}).items():
             for i in v["items"]:
                 row = {"kind": kind, "node_ids": [i["node_id"]], "where": f"{v['name']} ({cid})",
-                       "text": i["text"], "color": i["color"], "surface": i["surface"], "ratio": i["ratio"]}
-                (attention if kind == "invisible_text" else info).append(row)      # ratio 1.5-3 is info only
+                       "text": i["text"], "color": i["color"], "surface": i["surface"], "ratio": i["ratio"], "reason": i["reason"]}
+                (attention if kind in ("invisible_text", "text_no_fill") else info).append(row)      # ratio 1.5-3 is info only
     for e in report["chrome_excluded"]:
         info.append({"kind": "chrome_excluded", "node_ids": [e["node_id"]],
                      "where": f"{e.get('name') or e['node_id']} ({e.get('label')})", "text": e["reason"]})
@@ -186,8 +216,6 @@ def build_flags(report, layout, source):
                      "where": f"{e.get('name') or e['node_id']} ({e['node_id']})", "text": e["reason"]})
     for e in report["validation_errors"]:
         attention.append({"kind": "validation_error", "text": e})
-    for t in report["unverified_templates"]:
-        attention.append({"kind": "unverified_template", "text": t})
     return {"attention": attention, "info": info,
             "counts": {"attention_tiles": sum(1 for t in layout if t["flagged"]),
                        "attention_items": len(attention), "info_items": len(info)}}
@@ -249,6 +277,17 @@ def regroup_report(rg, classify_result):
             "synthetic_components": len(comps), "synthetic_ids": sorted(ids)}
 
 
+TEMPLATE_LABELS = {"table": "Table", "image": "Image placeholder", "vertical bar chart": "Vertical bar chart",
+                   "bar2d+msBar2d pair": "Bar pair (label and bar rows)"}
+
+
+def build_caveats(report):
+    """Standing caveats: facts about Vista, not about the design, so they are not in the per-design counts.  The unverified
+    templates the page uses ("Vista has not rendered them"), with how many of each: [{template, label, count}]."""
+    return {"unverified_templates": [{"template": c["template"], "label": TEMPLATE_LABELS.get(c["template"], c["template"]), "count": c["count"]}
+                                     for c in report.get("standing_caveats", {}).get("unverified_templates", [])]}
+
+
 def default_slide_id(design_id):
     """The slide id used when none is given: G + the last 4 letters/digits of the design id."""
     return "G" + re.sub(r"[^0-9A-Za-z]", "", str(design_id or "")).upper()[-4:].rjust(4, "0")
@@ -268,7 +307,8 @@ def generate(raw_document, classify_result, design_id=None, name=None, include_c
     if title:
         page["title"] = title                       # an explicit title always wins over the name / header text
     report["regroup"] = regroup_report(rg, classify_result)
-    layout = build_layout(page, report, trace)
+    layout = build_layout(page, report, trace, oversized_widgets(trace["components"], raw_document.get("document", raw_document), trace["page_box"]))
     source = build_source(trace, layout)
     return {"page": page, "report": report, "layout": layout, "source": source,
-            "flags": build_flags(report, layout, source), "unplaced": build_unplaced(report, trace, raw_document)}
+            "flags": build_flags(report, layout, source), "unplaced": build_unplaced(report, trace, raw_document),
+            "caveats": build_caveats(report)}

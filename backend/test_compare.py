@@ -63,7 +63,7 @@ def test_changes_are_printed_and_accept_rewrites_the_baseline(samples, tmp_path)
             w["needs_review"] = False
     p.write_text(json.dumps(data))
     code, lines = _run(samples, tmp_path)
-    assert code == 1 and "design 7: attention items 2 -> 1" in lines
+    assert code == 1 and "design 7: attention items 1 -> 0" in lines  # was 2 -> 1 before unverified templates left the count
     for w in data["classifications"]:
         if w["id"] == "5:1":
             w["label"] = "bar_chart"                                      # the line chart becomes a bar chart
@@ -104,3 +104,27 @@ def test_palette_changes_are_printed(samples, tmp_path):
     path.write_text(json.dumps(data))
     code, lines = _run(samples, tmp_path)
     assert code == 1 and "design 7: chart 0 palette #123456 -> none" in lines
+
+
+def test_the_number_of_background_paths_is_tracked_so_a_surface_change_shows_up(samples, tmp_path, monkeypatch):
+    _run(samples, tmp_path, "--accept")
+    base = json.load(open(tmp_path / ".cache" / "baseline.json"))["designs"]["7"]
+    assert base["background_paths"] >= 1
+    real = compare.generate
+
+    def with_one_more_path(*a, **k):
+        out = real(*a, **k)
+        out["page"]["backgroundPaths"].append({"type": "rectangle", "color": "#007BFF"})     # what a drawn strip adds
+        return out
+    monkeypatch.setattr(compare, "generate", with_one_more_path)
+    code, lines = _run(samples, tmp_path)
+    assert code == 1 and f"design 7: background paths {base['background_paths']} -> {base['background_paths'] + 1}" in lines
+    assert not [l for l in lines if "tile" in l or "attention" in l]                     # nothing else moved
+
+
+def test_a_baseline_from_before_the_metric_is_not_reported_as_a_change():
+    cur = {"7": {"tile_count": 1, "tiles": [[12, 1, "column2d"]], "palettes": [], "value_sources": {}, "attention_items": 0,
+                 "info_items": 0, "background_paths": 3}}
+    old = {"7": {k: v for k, v in cur["7"].items() if k != "background_paths"}}
+    assert compare.diff_metrics(old, cur) == []
+    assert compare.diff_metrics(cur, {"7": {**cur["7"], "background_paths": 4}}) == ["design 7: background paths 3 -> 4"]

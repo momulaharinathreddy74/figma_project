@@ -1,3 +1,5 @@
+import hashlib
+import json
 import os
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -74,6 +76,12 @@ STRUCTURE_CRITERIA = {
 
 }
 
+
+
+def definitions_hash() -> str:
+    """Hash of the label and structure definitions sent to Jev; part of the classify-cache entry (classify_cache.py)."""
+    text = json.dumps({"labels": CRITERIA, "structure": STRUCTURE_CRITERIA}, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def _get_client():
@@ -389,6 +397,7 @@ def classify_design(normalized_tree, raw_document=None, classify_fn=None):
                   lets the config be reassembled in the original arrangement.
     """
     classify = classify_fn or _classify_frontier
+    raw_idx = _index_raw(raw_document.get("document", raw_document), {}) if raw_document is not None else {}
     cache = {}          # node id -> Jev result (each node is classified at most once)
     widgets, skeleton, parts = [], [], []
 

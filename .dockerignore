@@ -1,0 +1,29 @@
+# Secrets and local environments never enter the build context
+**/.env
+**/.env.*
+!**/.env.example
+**/.venv
+**/venv
+
+# Dependencies and build output are rebuilt in the image
+**/node_modules
+frontend/dist
+frontend/openapi.json
+
+# Git, caches, tests data and company data
+.git
+**/__pycache__
+**/.pytest_cache
+backend/.cache
+backend/samples
+backend/ml/data
+backend/ml/models
+*.zip
+
+# Not part of the app
+figma-plugin
+Vista POC UI mockups
+screenshot-sweetheart-studio (1)
+handoff
+.agents
+.claude

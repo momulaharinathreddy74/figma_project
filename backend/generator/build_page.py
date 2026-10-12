@@ -6,10 +6,11 @@
 `report` lists everything a human should look at; the page itself is always returned and
 carries no extra keys beyond the Vista format.
 """
+from collections import Counter
 import re
 import uuid
 
-from .background import behind_of, build_background, contrast_issues, find_surface
+from .background import behind_of, build_background, contrast_issues, find_surface, paint_order
 from .grid import Box, absorb_nested, build_tiles, components_from_result, content_bounds
 from .mapping import map_components
 from .validate_page import validate_page
@@ -431,6 +432,9 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
             widgets.extend(ws)
             widget_ids.extend(w["widgetId"] for w in ws)
             notes_by_comp[cid] = [x for x in notes if x[0] in ("review", "unverified")]
+            if merged and t.get("fitted"):
+                notes_by_comp[cid].append(("review", "shares a tile with other components: more bands than grid "
+                                                     "units, the closest ones were merged to fit"))
             kept_by_comp[cid] = [{"node_id": i, "text": s} for k, v in notes if k == "kept" for i, s in v]
             src = next((x[1] for x in notes if x[0] == "values"), "none")
             for w in ws:                      # where each chart widget's values came from
@@ -462,7 +466,7 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
                              "name": c["name"], "emitted": emitted_by_comp.get(c["id"], set()),
                              "extras": [{"raw": e} for e in extras[c["id"]]],
                              "texts": component_texts(raw or {}, c["box"], extras[c["id"]], c.get("roll_override")),
-                             "ancestors": anc})
+                             "order": paint_order(raw, *extras[c["id"]]), "ancestors": anc})
 
     unit = (page_box.w / 12, page_box.h / 12) if page_box.w > 0 and page_box.h > 0 else None
     paths, drawn, bg_extra = build_background(bg_items, backdrop, unit, page_fill is not None)
@@ -482,11 +486,12 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
         "backgroundPaths": paths,
     }
 
-    light_text, low_contrast, unknown_bd = {}, {}, {}
+    light_text, low_contrast, unknown_bd, no_fill_text = {}, {}, {}, {}
     for it, info in zip(bg_items, drawn):
         issues = contrast_issues(it["texts"], info, backdrop, it["box"], it["shapes"], it["emitted"],
-                                 page_fill is not None)
-        for level, target in (("invisible", light_text), ("low", low_contrast), ("unknown_backdrop", unknown_bd)):
+                                 page_fill is not None, it["order"])
+        for level, target in (("invisible", light_text), ("low", low_contrast), ("unknown_backdrop", unknown_bd),
+                              ("no_fill", no_fill_text)):
             hit = [i for i in issues if i["level"] == level]
             if hit:
                 target[it["cid"]] = {"name": it["name"], "count": len(hit), "items": hit}
@@ -506,6 +511,7 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
     review = {c["id"] for c in comps if c.get("needs_review")}
     review_reasons = {}
     unverified = {c["family"] for c in comps} & UNVERIFIED_FAMILIES
+    used = Counter()                                                           # unverified template -> components that used it
     for cid, notes in notes_by_comp.items():
         for kind, text in notes:
             if kind == "review":
@@ -513,6 +519,8 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
                 review_reasons.setdefault(cid, []).append(text)
             else:
                 unverified.add(text)
+        for text in {text for kind, text in notes if kind == "unverified"}:
+            used[text] += 1                                                    # one per component that used the template
 
     report = {
         "validation_errors": validate_page(page),
@@ -521,9 +529,12 @@ def build_page_traced(result, raw_document, slide_id="FG001", title=None, descri
         "needs_review": sorted(review),
         "review_reasons": review_reasons,
         "unverified_templates": sorted(unverified),
+        # about Vista, not about the design: how many of each unverified template the page uses (not a per-design flag)
+        "standing_caveats": {"unverified_templates": [{"template": t, "count": n} for t, n in sorted(used.items(), key=lambda kv: (-kv[1], kv[0])) if n]},
         "absorbed_into_parent": absorbed,
         "skipped_empty": skipped_empty,
         "light_text_without_dark_surface": light_text,
+        "text_without_fill": no_fill_text,
         "low_contrast_text": low_contrast,
         "text_on_unknown_backdrop": unknown_bd,
         "invalid_categories": invalid_categories,

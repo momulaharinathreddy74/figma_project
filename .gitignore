@@ -53,3 +53,5 @@ node_modules/
 # Machine-specific
 .env.local
 *.log
+frontend/openapi.json
+frontend/dist-landing/

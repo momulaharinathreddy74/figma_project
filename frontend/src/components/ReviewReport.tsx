@@ -47,6 +47,16 @@ export function ReviewReport({ res, onSelect }: Props) {
         <p className="sub" style={{ padding: "var(--space-4) 0", borderTop: "1px solid var(--line)" }}>The report appears after Generate.</p>
       ) : (
         <>
+          {(res.caveats?.unverified_templates.length ?? 0) > 0 && (
+            <div className="caveats" role="note">
+              <strong>Standing caveats</strong>
+              <span>
+                About Vista, not about this design, so they are not counted above. This page uses{" "}
+                {res.caveats.unverified_templates.map(c => `${c.count} × ${c.label.toLowerCase()}`).join(", ")}:
+                templates that follow the guide and the sample page but that Vista has not rendered.
+              </span>
+            </div>
+          )}
           <div className="level attn">
             <h3><span className="sq" aria-hidden="true" />Needs attention<span className="n">{res.flags.counts.attention_items}</span></h3>
             <Groups groups={report.attention} attn onSelect={onSelect} />

@@ -154,9 +154,9 @@ duplicate detection and the zip with `summary.json`.
 
 | | Where | Notes |
 |---|---|---|
-| **React app** | `frontend/`, served at `/app/` | React 19, TypeScript, Vite 8, Vitest. No router and no state library. Fonts bundled. |
-| **Older dashboard** | `backend/static/dashboard.html`, served at `/` | One vanilla-JS page (987 lines) calling the same endpoints. |
-| **Story site** | `screenshot-sweetheart-studio (1)/` (built with Lovable) | TanStack Start, React 19, Tailwind. Four pages (Story, Technicality, Limits, About) whose copy and sample data all live in `src/content.ts`. It makes no API calls yet; its "Open the app" links go to `/app`. `npm run dev` forwards `/app` and the backend's paths to FastAPI (`vite.config.ts`, `BACKEND_URL` to change), so site, app and API answer from one address. A production build is a Cloudflare Worker (server-rendered), not static files, so FastAPI cannot serve it as it is. |
+| **One front end** | `frontend/`, built to `frontend/dist` and served by FastAPI | React 19, TypeScript 5.9, Vite 8, Vitest, `react-router`. The landing site (Story, Technicality, Limits, About) is at `/`, `/technicality`, `/limits`, `/about` (`src/landing/`, Tailwind 4, shadcn `cn()`/`components.json`, copy and data in `src/landing/content.ts`); the Vista UI (hand-written CSS, state-based screens, no state library) is at `/app/*`. Each side is its own lazily loaded chunk with its own CSS, and the links between them are plain `<a href>` page loads, so Tailwind's preflight never reaches the Vista UI. |
+| **Older dashboard** | `backend/static/dashboard.html`, served at `/legacy` | One vanilla-JS page (987 lines) calling the same endpoints (at their bare paths). |
+| **Story site** | merged into `frontend/src/landing/` | The separate Lovable project (TanStack Start, Nitro) was removed; its pages are plain React components now. It makes no API calls yet. |
 
 ---
 
@@ -198,7 +198,10 @@ Base URL `http://127.0.0.1:8000`. Errors are `{"detail": "text"}` (or a list for
 | `POST /package/plan` | targets for a batch | yes |
 | `POST /package/zip` | the zip | yes |
 | `POST /extract` · `POST /designs/{id}/extract` | rule-based extractor output | no |
-| `GET /` · `GET /app/` · `GET /docs` | older dashboard · React app · Swagger | n/a |
+| `GET /` · `GET /app/*` | the single-page app (landing · Vista UI): any path that is not an API route or a file in `dist/` answers `index.html` | n/a |
+| `GET /legacy` · `GET /api/docs` | older dashboard · Swagger | n/a |
+
+Every route is served under **`/api`** (`/api/designs`, `/api/health`, `/api/figma/import` ...), which is the only prefix the front end calls; an unknown `/api/...` path is a 404, never `index.html`. The bare paths (`/designs`) still answer too, for the older dashboard and the tests. `python backend/export_openapi.py` + `npm run gen:api` (in `frontend/`) regenerate `src/api/schema.d.ts` from FastAPI's OpenAPI schema.
 
 The endpoints return plain dictionaries, with no declared response models, so `/docs` shows no response shapes. The real
 contract is `frontend/src/types.ts` (for example `GenerateResponse`, `LayoutEntry`, `Flags`).
@@ -229,9 +232,9 @@ frontend/src/
   *.ts                     pure logic with unit tests: selection, package, review, format, addDesign, figma/figmaUrl
 ```
 
-- All calls use **relative URLs** (`fetch("/designs/...")`), so the app must be served from the same origin as the API, or sit behind a proxy.
-- **Served by the backend (production-like):** `npm run build` writes `frontend/dist`; uvicorn mounts it at `/app/` when it starts. Checked live: `/app/` answers 200, the page loads, the status dot shows "Connected" and the list shows 81 designs.
-- **Dev server:** `npm run dev` serves `http://localhost:5173/app/` and proxies `/designs`, `/health` and `/package` to `127.0.0.1:8000` (`vite.config.ts`).
+- All calls use **relative URLs under `/api`** (`fetch("/api/designs/...")`), so the app must be served from the same origin as the API, or sit behind a proxy.
+- **Served by the backend (production-like):** `npm run build` writes `frontend/dist`; uvicorn serves `dist/assets` at `/assets` and answers every other non-API path with `index.html` (looked for when the backend starts).
+- **Dev server:** `npm run dev` serves `http://localhost:5173/` (landing) and `/app` (Vista) and proxies `/api` to `127.0.0.1:8001` (`vite.config.ts`; `BACKEND_URL` changes it).
 - Tile placement is never computed in the browser; every tile sits where `layout[]` says.
 - 64 unit tests (Vitest) cover the pure logic only; there are no component or browser tests.
 
@@ -251,12 +254,13 @@ frontend/src/
 Run (from the repository root):
 
 ```bash
-cd backend && .venv/bin/uvicorn main:app --reload      # API + /app + / + /docs on :8000
+cd backend && python -m uvicorn main:app --reload --port 8001   # API under /api, landing at /, Vista at /app, docs at /api/docs
 cd frontend && npm run build                           # then restart uvicorn if it started before the first build
-cd frontend && npm run dev                             # optional: dev server on :5173/app/
-cd backend && .venv/bin/python -m pytest               # 442 passed, 3 skipped
-cd frontend && npm test                                # 64 passed
-cd "screenshot-sweetheart-studio (1)" && npm install && npm run dev   # story site; /app and the API are proxied to :8000
+cd frontend && npm run dev                             # optional: dev server on :5173 (landing) and :5173/app
+cd backend && python -m pytest                          # 515 passed, 3 skipped
+cd frontend && npm test                                # 118 passed
+cd frontend && npm run gen:api                        # regenerate src/api/schema.d.ts from the backend's OpenAPI schema
+docker build -t vista-poc . && docker run --rm -p 8000:8000 --env-file backend/.env vista-poc   # one image: Node builds dist, Python serves it
 ```
 
 ---
@@ -280,7 +284,7 @@ backend, or before putting this on a shared server:
 Ordered by how much they matter for connecting a front end.
 
 1. **`POST /designs` writes a column that does not exist.** It inserts `design_json`; the real table has `raw_json` (plus `file_name`, `page_name`, `extracted_at`) and no `design_json`, so saving a pasted JSON from the React app's *Paste JSON* tab would be rejected by Supabase. Plugin and link import are unaffected. The fix is small: write `raw_json`.
-2. **The Vite dev proxy forwards only `/designs`, `/health` and `/package`.** `/figma/*` is not listed, so the Figma link form does not work under `npm run dev` (it works in the built app at `/app`). Add `/figma` (and `/extract` if used).
+2. ~~The Vite dev proxy forwards only some paths~~ Fixed: the proxy forwards everything under `/api`, including `/api/figma/*`.
 3. **No CORS and no authentication** (see section 8).
 4. **`backend/requirements.txt` omits `typesafe-sdk`** (the Jev client; version 0.7.2 is installed in the venv), so `pip install -r requirements.txt` on a clean machine gives an import error in `classifier.py`. The README's install line also omits the ML packages (numpy, scikit-learn, pandas, Pillow, joblib).
 5. **The README's Supabase SQL describes a different table** (`design_json` only, no plugin columns).

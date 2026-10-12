@@ -6,7 +6,7 @@
 Reads the saved designs in backend/samples/ (designs_{id}_*.json, the GET /designs/{id} response) and
 their cached classifier results in backend/samples/classify/.  It never calls Jev: a design without a
 usable cached classification is skipped.  Per design the metrics are the tile count, the ordered list of
-(cols, rows, widget type), the number of chart widgets per value source, each chart's paletteColors (or "none") and the number of attention and
+(cols, rows, widget type), the number of chart widgets per value source, each chart's paletteColors (or "none"), the number of backgroundPaths and the number of attention and
 info items (the same flags the dashboard shows).
 The baseline lives in backend/.cache/baseline.json (git-ignored).
 
@@ -62,7 +62,7 @@ def collect_metrics(samples):
         for src in out["report"]["value_sources"].values():
             sources[src] = sources.get(src, 0) + 1
         metrics[did] = {"tile_count": len(tiles), "tiles": tiles, "value_sources": dict(sorted(sources.items())),
-                        "palettes": palettes,
+                        "palettes": palettes, "background_paths": len(out["page"]["backgroundPaths"]),
                         "attention_items": counts["attention_items"], "info_items": counts["info_items"]}
     return metrics, skipped
 
@@ -92,6 +92,8 @@ def diff_metrics(base, cur):
             n = new_p[i] if i < len(new_p) else "-"
             if o != n:
                 lines.append(f"design {did}: chart {i} palette {o} -> {n}")
+        if "background_paths" in b and b["background_paths"] != c["background_paths"]:      # a baseline from before this metric has none
+            lines.append(f"design {did}: background paths {b['background_paths']} -> {c['background_paths']}")
         if b.get("value_sources", {}) != c["value_sources"]:
             lines.append(f"design {did}: value sources {b.get('value_sources', {})} -> {c['value_sources']}")
         for key in ("attention_items", "info_items"):

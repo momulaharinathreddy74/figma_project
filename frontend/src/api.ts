@@ -4,6 +4,9 @@ import type {
   PlanResponse, RawDesignList, RawFigmaImportResponse, RawSaveResponse, RawSavedDesign, SaveResponse, SavedDesign,
 } from "./types";
 
+// Every backend route is served under /api (the same origin in production, forwarded by the Vite dev server).
+export const API = "/api";
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -38,7 +41,7 @@ async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 0): Pro
   let res: Response;
   let text: string;
   try {
-    res = await fetch(path, { ...init, signal: controller.signal });
+    res = await fetch(API + path, { ...init, signal: controller.signal });
     text = await res.text();
   } catch {
     throw new ApiError(
@@ -114,7 +117,7 @@ export const api = {
     const t0 = performance.now();
     let res: Response;
     try {
-      res = await fetch("/package/zip", json(body));
+      res = await fetch(API + "/package/zip", json(body));
     } catch {
       throw new ApiError("Couldn't reach the server. Check that the backend is running.", 0);
     }

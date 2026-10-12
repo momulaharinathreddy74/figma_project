@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PackageParams } from "../api";
 import { capped, copyText, kb, plural, pretty, saveFile, slug } from "../format";
+import { api } from "../api";
 import { usePlan } from "../hooks/usePlan";
+import { classifyViews, generateViews, normalizeViews, type OpOutputs } from "../outputViews";
 import type { Shared } from "../package";
 import { failText, OP_ING, OP_VERB, runOp, type OpName } from "../ops";
 import { kindTitle, resolveTarget, buildReport, type Target } from "../review";
 import type { DesignRow, GenResult, ReviewItem } from "../types";
 import { GeneratedPanel } from "./GeneratedPanel";
+import { ResultDrawer } from "./ResultDrawer";
 import { anyTyped, emptyPkg, PackageDetails, type PkgFields } from "./PackageDetails";
 import { ReviewReport } from "./ReviewReport";
 import { isLeftOut, SourcePanel } from "./SourcePanel";
@@ -16,6 +19,8 @@ interface Props {
   design: DesignRow;
   shared: Shared; // the subject area and topic of the Designs tab: the defaults shown for this design's path
   result: GenResult | undefined;
+  outputs: OpOutputs; // what Normalize and Classify returned for this design in this session
+  onOutput: (id: string, patch: OpOutputs) => void;
   onResult: (id: string, r: GenResult) => void;
   onBack: () => void;
   onViewJson: () => void;
@@ -32,7 +37,7 @@ interface Detail {
   notes: { level: "attention" | "info"; title: string; text: string; detail: string }[];
 }
 
-export function Workspace({ design, shared, result, onResult, onBack, onViewJson }: Props) {
+export function Workspace({ design, shared, result, outputs, onOutput, onResult, onBack, onViewJson }: Props) {
   const id = design.id;
   const [reclassify, setReclassify] = useState(false);
   const [chrome, setChrome] = useState(false);
@@ -40,6 +45,7 @@ export function Workspace({ design, shared, result, onResult, onBack, onViewJson
   const [msg, setMsg] = useState<Msg>(null);
   const [selected, setSelected] = useState<Target | null>(null);
   const [rawOpen, setRawOpen] = useState(false);
+  const [viewing, setViewing] = useState<OpName | null>(null); // which step's JSON drawer is open
   const [pkgOpen, setPkgOpen] = useState(false);
   const [pkg, setPkg] = useState<PkgFields>(emptyPkg());
   const [copied, setCopied] = useState<string | null>(null);
@@ -77,6 +83,8 @@ export function Workspace({ design, shared, result, onResult, onBack, onViewJson
       const out = await runOp(id, op, { reclassify, includeChrome: chrome, pkg: op === "generate" ? await packageParams() : undefined });
       if (!alive.current) return;
       if (out.result) { onResult(id, out.result); setSelected(null); }
+      if (out.normalized) onOutput(id, { normalize: out.normalized });
+      if (out.classified) onOutput(id, { classify: out.classified });
       setMsg({ kind: "ok", text: out.ws });
     } catch (e) {
       if (!alive.current) return;
@@ -180,6 +188,15 @@ export function Workspace({ design, shared, result, onResult, onBack, onViewJson
           <span className="caret" aria-hidden="true">{pkgOpen ? "−" : "+"}</span>Package details (optional)
         </button>
       </div>
+      <div className="outputs" role="group" aria-label="View what each step returned">
+        <span className="lbl">View output</span>
+        <button className="btn btn-sm" disabled={!outputs.normalize} onClick={() => setViewing("normalize")}
+          title={outputs.normalize ? undefined : "Run Normalize to see its output"}>Normalized JSON</button>
+        <button className="btn btn-sm" disabled={!outputs.classify && !design.classified} onClick={() => setViewing("classify")}
+          title={outputs.classify || design.classified ? undefined : "Run Classify to see its output"}>Classifier JSON</button>
+        <button className="btn btn-sm" disabled={!res} onClick={() => setViewing("generate")}
+          title={res ? undefined : "Run Generate to see its output"}>Generated JSON</button>
+      </div>
       {pkgOpen && <PackageDetails value={pkg} entry={plan.entries[id]} locked={busy !== null} onChange={patch => setPkg(p => ({ ...p, ...patch }))} />}
 
       <div role="status" aria-live="polite">
@@ -266,6 +283,21 @@ export function Workspace({ design, shared, result, onResult, onBack, onViewJson
           </>
         )}
       </section>
+      {viewing === "normalize" && outputs.normalize && (
+        <ResultDrawer key="normalize" label="Normalized output" name={design.name || "Untitled"} meta={`${id} · ${design.figma_node_id ?? "–"}`}
+          views={normalizeViews(outputs.normalize)} onClose={() => setViewing(null)} />
+      )}
+      {viewing === "classify" && (
+        outputs.classify
+          ? <ResultDrawer key="classify" label="Classifier output" name={design.name || "Untitled"} meta={`${id} · ${design.figma_node_id ?? "–"} · ${outputs.classify.classifier}`}
+              views={classifyViews(outputs.classify)} onClose={() => setViewing(null)} />
+          : <ResultDrawer key="classify-stored" label="Classifier output (stored)" name={design.name || "Untitled"} meta={`${id} · ${design.figma_node_id ?? "–"}`}
+              load={() => api.classify(id, false).then(({ data }) => { onOutput(id, { classify: data }); return classifyViews(data); })} onClose={() => setViewing(null)} />
+      )}
+      {viewing === "generate" && res && (
+        <ResultDrawer key="generate" label="Generated output" name={design.name || "Untitled"} meta={`${id} · ${design.figma_node_id ?? "–"} · classifier: ${res.classifier}`}
+          views={generateViews(res)} onClose={() => setViewing(null)} />
+      )}
     </div>
   );
 }

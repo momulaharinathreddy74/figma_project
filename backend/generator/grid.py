@@ -131,23 +131,50 @@ def _equalise(weights, widths):
     return out
 
 
-def _layout(comps, bounds, cell, warnings, out):
-    """bounds = (lo_x, lo_y, hi_x, hi_y) pixels; cell = (col, row, cols, rows) grid units."""
+def _fit_groups(groups, axis, units):
+    """More bands than grid units: repeatedly merge the adjacent pair with the smallest gap (tie: the smallest combined
+    extent) until `units` remain.  -> (groups, number of merges, bands per group)."""
+    groups = [list(g) for g in groups]
+    merges = 0
+    sizes = [1] * len(groups)                       # bands each group is made of
+    while len(groups) > units:
+        lows = [min(_span(c, axis)[0] for c in g) for g in groups]
+        highs = [max(_span(c, axis)[1] for c in g) for g in groups]
+        i = min(range(len(groups) - 1),
+                key=lambda k: (lows[k + 1] - highs[k], max(highs[k], highs[k + 1]) - lows[k]))
+        groups[i:i + 2] = [groups[i] + groups[i + 1]]
+        sizes[i:i + 2] = [sizes[i] + sizes[i + 1]]
+        merges += 1
+    return groups, merges, sizes
+
+
+def _layout(comps, bounds, cell, warnings, out, fitted=False):
+    """bounds = (lo_x, lo_y, hi_x, hi_y) pixels; cell = (col, row, cols, rows) grid units.
+    fitted = this region came out of merging bands to fit the grid; a tile of several components in it carries
+    "fitted": True (build_page turns that into a review note)."""
     col, row, cols, rows = cell
     if len(comps) == 1:
         out.append({"ids": [comps[0]["id"]], "col": col, "row": row, "cols": cols, "rows": rows})
         return
     axis, groups = _cut(comps)
     units = cols if axis == 0 else rows
-    if not groups or len(groups) > units:
-        if groups:
-            warnings.append(f"{len(groups)} blocks do not fit in {units} grid units; merged into one tile: "
-                            + ", ".join(c["id"] for c in comps))
-        else:
-            warnings.append("components overlap with no usable cut; merged into one tile: "
-                            + ", ".join(c["id"] for c in comps))
-        out.append({"ids": [c["id"] for c in comps], "col": col, "row": row,
-                    "cols": cols, "rows": rows, "merged": True})
+    sizes = [1] * len(groups)
+    if groups and len(groups) > units:
+        groups, merges, sizes = _fit_groups(groups, axis, units)
+        warnings.append(f"merged {merges} bands to fit {units} grid units: " + ", ".join(c["id"] for c in comps))
+        fitted = True
+        if len(groups) == 1:
+            out.append({"ids": [c["id"] for c in comps], "col": col, "row": row,
+                        "cols": cols, "rows": rows, "merged": True, "fitted": True})
+            return
+    if not groups:
+        warnings.append("components overlap with no usable cut; merged into one tile: "
+                        + ", ".join(c["id"] for c in comps))
+        t = {"ids": [c["id"] for c in comps], "col": col, "row": row,
+             "cols": cols, "rows": rows, "merged": True}
+        if fitted:
+            t["fitted"] = True
+        out.append(t)
         return
     lo = bounds[axis]
     hi = bounds[axis + 2]
@@ -163,11 +190,16 @@ def _layout(comps, bounds, cell, warnings, out):
         weights = _equalise(weights, [h - l for l, h in zip(lows, highs)])
     spans = _apportion(weights, units)
     pos = 0
-    for g, s, e, n in zip(groups, starts, ends, spans):
-        if axis == 0:
-            _layout(g, (s, bounds[1], e, bounds[3]), (col + pos, row, n, rows), warnings, out)
+    for g, s, e, n, k in zip(groups, starts, ends, spans, sizes):
+        if k > 1 and n == 1:                         # merged bands that got one unit: one tile, no second cut
+            c0, r0 = (col + pos, row) if axis == 0 else (col, row + pos)
+            out.append({"ids": [c["id"] for c in g], "col": c0, "row": r0,
+                        "cols": n if axis == 0 else cols, "rows": rows if axis == 0 else n,
+                        "merged": True, "fitted": True})
+        elif axis == 0:
+            _layout(g, (s, bounds[1], e, bounds[3]), (col + pos, row, n, rows), warnings, out, fitted)
         else:
-            _layout(g, (bounds[0], s, bounds[2], e), (col, row + pos, cols, n), warnings, out)
+            _layout(g, (bounds[0], s, bounds[2], e), (col, row + pos, cols, n), warnings, out, fitted)
         pos += n
 
 

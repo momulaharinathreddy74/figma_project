@@ -68,11 +68,72 @@ def test_overlap_falls_back_without_holes():
     assert _fills_grid(res["tiles"])
 
 
+def _bands(n, gaps=None):
+    """n full-width bands stacked vertically; gaps[i] = pixels between band i and i+1 (default 10)."""
+    gaps = gaps or [10] * (n - 1)
+    y, out = 0, []
+    for i in range(n):
+        out.append({"id": f"b{i}", "box": Box(0, y, 1000, 40)})
+        y += 40 + (gaps[i] if i < n - 1 else 0)
+    return out, Box(0, 0, 1000, y)
+
+
 def test_too_many_blocks_are_merged_with_warning():
     comps = [{"id": str(i), "box": Box(i * 10, 0, 10, 100)} for i in range(14)]
     res = build_tiles(comps, Box(0, 0, 140, 100))
-    assert res["warnings"] and res["tiles"][0].get("merged")
+    assert any("merged 2 bands to fit 12 grid units" in w for w in res["warnings"])
+    assert len(res["tiles"]) == 12 and res["tiles"][0].get("merged") and res["tiles"][0].get("fitted")
     assert _fills_grid(res["tiles"])
+
+
+def test_13_bands_into_12_units_merges_only_the_closest_pair():
+    gaps = [10] * 12
+    gaps[6] = 0                                         # b6 and b7 touch: the closest pair
+    comps, page = _bands(13, gaps)
+    res = build_tiles(comps, page)
+    assert len(res["tiles"]) == 12 and _fills_grid(res["tiles"])
+    shared = [t for t in res["tiles"] if len(t["ids"]) > 1]
+    assert len(shared) == 1 and sorted(shared[0]["ids"]) == ["b6", "b7"] and shared[0]["fitted"]
+    assert all(len(t["ids"]) == 1 and "fitted" not in t for t in res["tiles"] if t is not shared[0])
+    assert res["warnings"] == ["merged 1 bands to fit 12 grid units: " + ", ".join(c["id"] for c in comps)]
+
+
+def test_tie_on_the_gap_merges_the_smaller_pair():
+    comps = [{"id": "a", "box": Box(0, 0, 1000, 100)}, {"id": "b", "box": Box(0, 100, 1000, 100)},
+             {"id": "c", "box": Box(0, 200, 1000, 20)}, {"id": "d", "box": Box(0, 220, 1000, 20)}]
+    from generator.grid import _fit_groups
+    groups, n, _ = _fit_groups([[c] for c in comps], 1, 3)
+    assert n == 1 and [sorted(c["id"] for c in g) for g in groups] == [["a"], ["b"], ["c", "d"]]
+
+
+def test_a_page_that_fits_is_unchanged():
+    comps, page = _bands(12)
+    res = build_tiles(comps, page)
+    assert res["warnings"] == [] and len(res["tiles"]) == 12
+    assert all(len(t["ids"]) == 1 and "fitted" not in t and "merged" not in t for t in res["tiles"])
+
+
+def test_more_bands_than_units_no_longer_collapse_to_one_tile():
+    comps, page = _bands(20)
+    res = build_tiles(comps, page)
+    assert len(res["tiles"]) == 12 and _fills_grid(res["tiles"])
+    assert any("merged 8 bands to fit 12 grid units" in w for w in res["warnings"])
+
+
+def test_fitted_tile_carries_a_review_note_in_the_report():
+    root = {"id": "0:0", "type": "FRAME", "name": "p", "absoluteBoundingBox": {"x": 0, "y": 0, "width": 1000, "height": 2000},
+            "children": [{"id": f"1:{i}", "type": "FRAME", "name": f"c{i}",
+                          "absoluteBoundingBox": {"x": 0, "y": i * 50, "width": 1000, "height": 40},
+                          "children": [{"id": f"2:{i}", "type": "TEXT", "name": "t", "characters": f"Card {i}",
+                                        "absoluteBoundingBox": {"x": 10, "y": i * 50 + 5, "width": 80, "height": 14}}]}
+                         for i in range(13)]}
+    widgets = [{"id": f"1:{i}", "name": f"c{i}", "label": "kpi_card", "confidence": 1.0, "needs_review": False}
+               for i in range(13)]
+    from generator.build_page import build_page_traced
+    page, report, _ = build_page_traced({"widgets": widgets, "parts": [], "skeleton": []}, {"document": root})
+    assert any("merged 1 bands to fit 12 grid units" in w for w in report["grid_warnings"])
+    reasons = [r for rs in report["review_reasons"].values() for r in rs if "closest ones were merged" in r]
+    assert len(reasons) == 2 and len(page["tiles"]) == 12
 
 
 def test_mapping_default_and_report():
@@ -531,8 +592,12 @@ def test_followup1_unbacked_light_text_reports_node_id_and_reason():
     texts = extract_texts(card, box)
     paths, drawn, _ = build_background([_bg_item(card, box, tile, texts)])
     shapes = extract_shapes(card, box)
-    issues = {i["node_id"]: i["reason"] for i in contrast_issues(texts, drawn[0], "#FFFFFF", box, shapes)}
-    assert "image fill" in issues["t1"] and "no fill found" in issues["t2"]
+    found = {i["node_id"]: i for i in contrast_issues(texts, drawn[0], "#FFFFFF", box, shapes)}
+    # text on an image fill: the colour behind it cannot be known (an image is not drawn), so it is not "invisible"
+    assert found["t1"]["level"] == "unknown_backdrop" and "an image fill that cannot be drawn" in found["t1"]["reason"]
+    # text on nothing: the reason names the text colour, the colour behind it and where it comes from
+    assert found["t2"]["level"] == "invisible"
+    assert found["t2"]["reason"].startswith("text #FFFFFF on #FFFFFF (the page background): contrast 1.00:1")
     far = [{**texts[0], "x": 400, "id": "t3"}]
     assert "outside its tile" in contrast_issues(far, drawn[0], "#FFFFFF", box, shapes)[0]["reason"]
 
@@ -1080,7 +1145,11 @@ def test_flags_list_includes_report_level_items_and_text_contrast_rows():
     out = service_generate(raw, result, design_id="1")
     flags = out["flags"]["attention"]
     kinds = [f["kind"] for f in flags]
-    assert "invisible_text" in kinds and "unverified_template" in kinds
+    assert "invisible_text" in kinds
+    assert "unverified_template" not in kinds                                # about Vista, not the design: not in the per-design count
+    assert out["report"]["unverified_templates"] == ["image"]                # the report keeps the names ...
+    images = sum(1 for w in out["page"]["widgets"] if w["type"] == "image")
+    assert images >= 1 and out["caveats"] == {"unverified_templates": [{"template": "image", "label": "Image placeholder", "count": images}]}   # ... and the response the counts
     assert "low_contrast" not in kinds                                       # ratio 1.5-3 is info, not attention
     inv = next(f for f in flags if f["kind"] == "invisible_text")
     assert inv["ratio"] < 1.5 and inv["color"] == "#FFFFFF" and inv["node_ids"]

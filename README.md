@@ -377,8 +377,8 @@ Series count is a feature of a chart, not a label, so multi-series bar and line 
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/` | Backend Manager UI (the older dashboard; card 3, **Import from Figma Link**, takes a link and stores the design) |
-| `GET` | `/app/` | The new front end, served from `frontend/dist` when that folder exists (see "4. Front end") |
+| `GET` | `/legacy` | Backend Manager UI (the older dashboard; card 3, **Import from Figma Link**, takes a link and stores the design) |
+| `GET` | `/` · `/app/*` | The single front end (landing site at `/`, Vista UI at `/app`), served from `frontend/dist` when that folder exists (see "4. Front end"). Every API route below is also served under `/api` (`/api/designs`); the front end calls only `/api`. |
 | `GET` | `/health?deep=` | Health check. Plain: `{status: "ok", message}`. `?deep=true`: `{status, supabase, jev_key, classifier_version}`: `supabase` is `"ok"` or `"error"` (a one-row read of the designs table, given up after 3 seconds; `status` is `"ok"` only when it is `"ok"`), `jev_key` is `true`/`false` (whether `JEV_API_KEY` is set; the key itself is never returned), `classifier_version` is `CLASSIFIER_VERSION`. The classifier is not called, no failure reason is returned, and the answer is always HTTP 200 while the app runs. |
 | `GET` | `/designs?limit=&offset=` | List saved designs (metadata only, paginated, `limit` ≤ 500, newest first). Returns `{success, data, total}`: `data` is the requested page, `total` is the exact number of saved designs (Supabase `count="exact"`), the same on every page. |
 | `POST` | `/designs` | Save a new design |
@@ -485,12 +485,15 @@ A React + TypeScript app built with Vite, replacing the Backend Manager page ste
 ```bash
 cd frontend
 npm install
-npm run dev      # http://localhost:5173/app/ ; API calls are forwarded to http://127.0.0.1:8000 (see vite.config.ts)
-npm run build    # type-checks, then builds to frontend/dist
+npm run dev      # http://localhost:5173/ (landing) and /app (Vista); /api is forwarded to http://127.0.0.1:8001 (BACKEND_URL changes it)
+npm run build    # type-checks, then builds to frontend/dist (landing site + the app, for local use)
+npm run build:landing   # the landing site only, to frontend/dist-landing (the only thing to deploy; see below)
 npm test         # unit tests (Vitest) for the pure logic, no browser
 ```
 
-Start the backend (`uvicorn main:app --reload` in `backend/`) for the dev server to have something to talk to. After `npm run build`, FastAPI serves the built files at `http://127.0.0.1:8000/app/` (the folder is looked for when the backend starts, so restart uvicorn if you built after starting it); the old dashboard stays at `http://127.0.0.1:8000/`. If `npm run build` in Git Bash on Windows reports that `"node"` is not recognized, run it from PowerShell or cmd instead.
+Start the backend (`uvicorn main:app --reload` in `backend/`) for the dev server to have something to talk to. After `npm run build`, FastAPI serves the built files at `http://127.0.0.1:8001/` (landing) and `/app/` (Vista) (the folder is looked for when the backend starts, so restart uvicorn if you built after starting it); the old dashboard stays at `http://127.0.0.1:8000/`. If `npm run build` in Git Bash on Windows reports that `"node"` is not recognized, run it from PowerShell or cmd instead.
+
+**Deploying.** Deploy only the landing site, as a static site: `npm run build:landing` and upload `frontend/dist-landing/`. It has the four pages (`/`, `/technicality`, `/limits`, `/about`), no app and no API; each route has its own `index.html`, and `404.html` and `_redirects` cover hosts that fall back to the home page. Never deploy the backend or the app: they hold the Supabase, Jev and Figma keys, read real designs and have no login.
 
 A design id is an opaque string in the app: the table's own id (a number in some databases, a uuid in the SQL above) is converted once, in `api.ts`, as responses come in, and request bodies are built from strings and carry only what was typed. The list asks for up to 500 designs (`GET /designs?limit=500`) and shows the `total`; search and pagination run in the browser over those. Tile placement is never computed in the front end: every tile sits where `layout[]` says. The unit tests (`npm test`, Vitest, in `frontend/src/*.test.ts`) cover the pure logic only: search filtering and pagination, the selection rules (click, shift-click range, select the page), the node-id and JSON checks of Add design, and the report grouping, including kinds the report does not know. There are no component or browser tests in the repo; the screens were checked by hand and with throw-away Playwright scripts against a fake backend. The backend suite covers the `/app` mount and the sample design.
 

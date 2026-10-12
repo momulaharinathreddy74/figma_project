@@ -13,12 +13,31 @@ describe("report grouping", () => {
   it("puts each known kind in its group", () => {
     const r = buildReport(flags(
       [{ kind: "legend_rejected", text: "a", tile_id: "tile-1" }, { kind: "low_confidence", text: "b", tile_id: "tile-1" },
-       { kind: "validation_error", text: "c" }, { kind: "unverified_template", text: "table" }],
+       { kind: "validation_error", text: "c" }],
       [{ kind: "chrome_excluded", text: "d", node_ids: ["2:1"] }, { kind: "digit_roll", text: "e" }],
     ), boxes);
     expect(titles(r.attention)).toEqual(["Rejected legends / bad categories", "Label / geometry overrides and low label confidence",
-      "Unverified templates", "Validation errors"]);
+      "Validation errors"]);
     expect(titles(r.info)).toEqual(["Page chrome left out", "Digit-roll numbers joined or moved"]);
+  });
+
+  it("shows a text without a fill under its own group, with the reason as the detail", () => {
+    const r = buildReport(flags([{ kind: "text_no_fill", text: "x", where: "Card (2:1)", color: null, ratio: null, reason: "text has no fill (Figma does not draw it)" }], []), boxes);
+    expect(titles(r.attention)).toEqual(["Text without a fill"]);
+    expect(r.attention.find(g => g.id === "nofill")!.items).toEqual([expect.objectContaining({ detail: "text has no fill (Figma does not draw it)" })]);
+    expect(r.attention.find(g => g.id === "other")!.items).toEqual([]);
+  });
+
+  it("a contrast row shows the reason, which names both colours", () => {
+    const r = buildReport(flags([{ kind: "invisible_text", text: "x", where: "Card (2:1)", color: "#FFFFFF", surface: "#F4F6F9", ratio: 1.08,
+      reason: "text #FFFFFF on #F4F6F9 (the drawn tile surface): contrast 1.08:1" }], []), boxes);
+    expect(r.attention.find(g => g.id === "invisible")!.items[0].detail).toBe("text #FFFFFF on #F4F6F9 (the drawn tile surface): contrast 1.08:1");
+  });
+
+  it("groups an oversized widget under its own title and not under Other", () => {
+    const r = buildReport(flags([{ kind: "oversized_widget", text: "covers 80% of the page", tile_id: "tile-1" }], []), boxes);
+    expect(titles(r.attention)).toEqual(["One widget covers most of the page"]);
+    expect(r.attention.find(g => g.id === "other")!.items).toEqual([]);
   });
 
   it("never hides a kind it does not know: it lands in Other, at both levels", () => {
@@ -43,7 +62,7 @@ describe("report grouping", () => {
 
   it("shows the always-on groups even when empty, and the others only when they have items", () => {
     const r = buildReport(flags([], []), boxes);
-    expect(r.attention.filter(g => g.always).map(g => g.id)).toEqual(["legends", "labels", "unverified"]);
+    expect(r.attention.filter(g => g.always).map(g => g.id)).toEqual(["legends", "labels"]);
     expect(r.info.filter(g => g.always).map(g => g.id)).toEqual(["contrast", "chrome"]);
     expect(r.attention.find(g => g.id === "other")!.always).toBe(false);
   });

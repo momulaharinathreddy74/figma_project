@@ -109,7 +109,7 @@ export function useBulk(deps: BulkDeps) {
       const refused = e instanceof ApiError && e.status === 422;
       const text = e instanceof Error ? e.message : String(e);
       setMsg(refused
-        ? { kind: "error", retry: false, text: `The zip was refused. ${text.replace(/[.\s]*$/, ".")} Fix the rows marked with “!”, then download again.` }
+        ? { kind: "error", retry: false, text: `The zip was refused. ${text.replace(/[.\s]*$/, ".")} Fix the designs marked in the Package list, then download again.` }
         : { kind: "error", retry: true, text: `Couldn’t build the zip. ${text}` });
     }
     setBulk(b => ({ ...b, status: "done", phase: null }));

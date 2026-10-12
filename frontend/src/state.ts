@@ -1,11 +1,13 @@
-import type { DesignRow } from "./types";
+import type { DesignState, SortKey } from "./designState";
 import type { OpName } from "./ops";
+import type { DesignRow } from "./types";
 
 export interface ListState {
   designs: DesignRow[];
   total: number | null;
   status: "loading" | "ready" | "refreshing" | "error";
   error: string;
+  unreachable: boolean; // the last request got no answer at all (as opposed to an error answer)
 }
 
 // What the Designs tab remembers while you are in a workspace.
@@ -15,6 +17,8 @@ export interface ViewState {
   pageSize: number;
   selected: Set<string>;
   anchor: string | null; // where a shift-click range starts
+  filter: DesignState | null; // show only designs in this state
+  sort: SortKey;
 }
 
 export interface RowOp {

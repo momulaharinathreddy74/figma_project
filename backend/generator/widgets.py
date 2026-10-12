@@ -170,6 +170,28 @@ def has_image_fill(node):
                for f in node.get("fills") or [])
 
 
+def has_paint(node):
+    """True if the node has a visible fill of any type that paints something.  A text without one is not drawn by Figma."""
+    return any(isinstance(f, dict) and f.get("visible", True) and _num(f.get("opacity", 1), 0.0) > 0 for f in node.get("fills") or [])
+
+
+def fill_alpha(node, inherited=1.0):
+    """Effective alpha (fill opacity x layer opacity x `inherited`) of the fill surface_paint would use for `node`;
+    0 when it paints nothing.  At or above OPAQUE the fill hides what is behind it."""
+    if node.get("isMask"):
+        return 0.0
+    base = inherited * layer_alpha(node)
+    fills = [(f, base * _num(f.get("opacity", 1), 0.0)) for f in node.get("fills") or [] if isinstance(f, dict) and f.get("visible", True)]
+    fills = [(f, a) for f, a in fills if a >= ALPHA_FLOOR]
+    for f, a in fills:
+        if f.get("type", "SOLID") == "SOLID" and _hex(f.get("color")):
+            return a
+    for f, a in fills:
+        if str(f.get("type", "")).startswith("GRADIENT") and any(_hex(st.get("color")) for st in f.get("gradientStops") or []):
+            return a
+    return 0.0
+
+
 def _hidden(n):
     if n.get("visible", True) is False:
         return True
@@ -274,7 +296,8 @@ def _place_rolls_below_labels(out):
 
 
 def extract_texts(raw, box):
-    """TEXT nodes under `raw` -> [{id, text, x, y, w, h, size, font, bold, color, groups, roll}].
+    """TEXT nodes under `raw` -> [{id, text, x, y, w, h, size, font, bold, color, no_fill, groups, roll}]; `no_fill` = the node paints nothing
+    (Figma does not draw it) and `color` is only the default.
 
     x/y are relative to the component box (top-left origin) and may be negative for a text that lies
     outside the box (a loose text attached to the component); emission pins them inside the tile.  Text is cleaned (zero-width
@@ -300,7 +323,7 @@ def extract_texts(raw, box):
                 out.append({"id": n.get("id"), "text": text, "x": round(x - box.x),
                             "y": round(y - box.y), "w": round(w), "h": round(h), "size": size or 12,
                             "font": fam or DEFAULT_FONT, "bold": bold, "color": solid_fill(n) or DEFAULT_COLOR,
-                            "groups": groups, "roll": roll, "moved": False})
+                            "no_fill": not has_paint(n), "groups": groups, "roll": roll, "moved": False})
         for c in n.get("children") or []:
             walk(c, groups)
 
@@ -313,8 +336,9 @@ def extract_texts(raw, box):
 
 def extract_shapes(raw, box, inherited=1.0, behind=NO_BACKDROP):
     """Visible non-text descendants with a size ->
-    [{id,x,y,w,h,type,radius,fill,solid,grad,image,stroke,name,known}]; `fill` is the solid colour or the
-    average of a gradient's stops, `solid` only a true solid fill (used for legend markers).  Translucent
+    [{id,x,y,w,h,type,radius,fill,solid,opaque,grad,image,stroke,name,known}]; `fill` is the solid colour or the
+    average of a gradient's stops, `solid` only a true solid fill (used for legend markers), `opaque` a solid fill
+    that hides what is behind it (effective alpha at or above OPAQUE).  Translucent
     fills are composited over what is behind them (see surface_paint): `inherited` = the opacity of raw's
     ancestors, `behind` = (colour, known) behind raw; `known` False = the colour rests on an unknown backdrop."""
     out = []
@@ -333,6 +357,7 @@ def extract_shapes(raw, box, inherited=1.0, behind=NO_BACKDROP):
                 out.append({"id": n.get("id"), "x": round(x - box.x), "y": round(y - box.y), "w": round(w),
                             "h": round(h), "type": n.get("type"), "radius": r, "fill": fill,
                             "solid": fill if kind == "solid" else None, "grad": kind == "gradient",
+                            "opaque": kind == "solid" and fill_alpha(n, alpha) >= OPAQUE,
                             "image": has_image_fill(n), "known": known if fill else True,
                             "stroke": solid_stroke(n), "name": (n.get("name") or ""), "node": n})
         nb = next_backdrop(n, alpha, bg)

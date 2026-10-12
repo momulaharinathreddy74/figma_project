@@ -100,7 +100,7 @@ def test_generate_response_shape(client):
     r = client.post(f"/designs/{DESIGN_ID}/generate?include_chrome=true")
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"page", "report", "layout", "source", "flags", "unplaced", "classifier"}
+    assert set(body) == {"page", "report", "layout", "source", "flags", "unplaced", "caveats", "classifier"}
     assert body["classifier"] == "fresh" and body["unplaced"] == []
     assert set(body["flags"]) == {"attention", "info", "counts"}
     assert set(body["page"]) == VISTA_KEYS                       # only Vista keys in page.json
@@ -212,6 +212,33 @@ def test_new_classifier_version_is_an_outdated_miss(counted, monkeypatch):
     _gen(counted)
     monkeypatch.setattr(main, "CLASSIFIER_VERSION", "next")
     assert _gen(counted) == "fresh (cache outdated)" and len(counted.calls) == 2
+
+
+def test_same_definitions_hit_and_edited_definitions_miss(counted, monkeypatch):
+    _gen(counted)
+    assert _gen(counted) == "cached" and len(counted.calls) == 1                  # same definitions: hit
+    monkeypatch.setattr(main, "definitions_hash", lambda: "edited")
+    assert _gen(counted) == "fresh (cache outdated)" and len(counted.calls) == 2  # edited definitions: miss
+    assert _gen(counted) == "cached" and len(counted.calls) == 2
+
+
+def test_entry_without_definitions_hash_is_migrated_and_hits(counted):
+    import json
+    _gen(counted)
+    path = classify_cache._path(DESIGN_ID)
+    with open(path, encoding="utf-8") as f:
+        entry = json.load(f)
+    del entry["criteria_hash"]                                                    # an entry from before the hash existed
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(entry, f)
+    assert classify_cache.migrate(main.definitions_hash()) == 1
+    with open(path, encoding="utf-8") as f:
+        assert json.load(f)["criteria_hash"] == main.definitions_hash()
+    assert _gen(counted) == "cached" and len(counted.calls) == 1                  # still a hit, no new call
+    with open(path, "w", encoding="utf-8") as f:                                  # unmigrated: load stamps it too
+        json.dump(entry, f)
+    assert _gen(counted) == "cached" and len(counted.calls) == 1
+    assert classify_cache.migrate(main.definitions_hash()) == 0
 
 
 def test_reclassify_forces_a_fresh_call_and_overwrites_the_cache(counted):
@@ -519,28 +546,80 @@ def test_deep_health_stops_waiting_for_a_hanging_supabase(client, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Front end at /app, old dashboard at /
+# One front end (landing at /, Vista UI at /app), every API route also under /api, old dashboard at /legacy
 # ---------------------------------------------------------------------------
 
-def test_built_front_end_is_served_at_app_only_when_the_folder_exists(tmp_path):
-    from fastapi import FastAPI
+def _built_front_end(tmp_path):
     dist = tmp_path / "dist"
     (dist / "assets").mkdir(parents=True)
     (dist / "index.html").write_text("<title>Vista POC</title>", encoding="utf-8")
+    (dist / "favicon.svg").write_text("<svg/>", encoding="utf-8")
     (dist / "assets" / "a.js").write_text("console.log(1)", encoding="utf-8")
+    return dist
+
+
+def test_built_front_end_is_served_as_a_single_page_app_only_when_the_folder_exists(tmp_path):
+    from fastapi import FastAPI
+    dist = _built_front_end(tmp_path)
     other = FastAPI()
     assert main.mount_frontend(other, str(tmp_path / "missing")) is False
-    assert TestClient(other).get("/app/").status_code == 404                   # nothing mounted without a build
+    assert TestClient(other).get("/").status_code == 404                       # nothing mounted without a build
     assert main.mount_frontend(other, str(dist)) is True
     c = TestClient(other)
-    r = c.get("/app/")
-    assert r.status_code == 200 and "Vista POC" in r.text
-    assert c.get("/app/assets/a.js").text == "console.log(1)"
-    assert c.get("/app", follow_redirects=False).status_code in (307, 308)     # /app goes to /app/
+    for path in ("/", "/app", "/app/", "/technicality", "/some/deep/route"):
+        r = c.get(path)
+        assert r.status_code == 200 and "Vista POC" in r.text, path            # the browser's router takes it from here
+    assert c.get("/assets/a.js").text == "console.log(1)"
+    assert c.get("/favicon.svg").text == "<svg/>"                              # a real file in dist is served as itself
+    assert c.get("/assets/missing.js").status_code == 404
+    assert c.get("/missing.png").status_code == 404                           # a missing file is not a page
+    r = c.get("/%2e%2e/main.py")                                              # never a file outside dist/
+    assert "FastAPI" not in r.text and "import" not in r.text
 
 
-def test_old_dashboard_is_still_served_at_the_root(client):
-    r = client.get("/")
+def test_every_route_answers_under_api_and_an_unknown_api_path_is_404_not_the_app(client):
+    assert client.get("/api/health").json() == client.get("/health").json()
+    r = client.get("/api/designs")
+    assert r.status_code == 200 and r.json()["success"] is True
+    r = client.get("/api/definitely-not-a-route")
+    assert r.status_code == 404 and "text/html" not in r.headers.get("content-type", "")
+
+
+def test_the_spa_catch_all_never_shadows_an_api_route(tmp_path):
+    from fastapi import FastAPI
+    other = FastAPI()
+    other.add_middleware(main.ApiPrefixMiddleware)
+
+    @other.get("/ping")
+    def ping():
+        return {"pong": True}
+
+    main.mount_frontend(other, str(_built_front_end(tmp_path)))
+    c = TestClient(other)
+    assert c.get("/ping").json() == {"pong": True} and c.get("/api/ping").json() == {"pong": True}
+    assert c.get("/api/nope").status_code == 404 and c.get("/api").status_code == 404
+    assert "Vista POC" in c.get("/anything").text
+
+
+def test_get_design_answers_design_json_for_a_row_that_only_has_raw_json(client):
+    """The plugin and the Figma-link import save the tree in raw_json; the front end's "View saved JSON" reads
+    design_json, so GET /designs/{id} must give it (it crashed the drawer when it was missing)."""
+    tree = {"id": "9:9", "name": "Raw only", "type": "FRAME", "children": []}
+    client.db.rows.append({"id": ID_2, "name": "Raw only", "figma_node_id": "9:9", "raw_json": tree})
+    r = client.get(f"/designs/{ID_2}")
+    assert r.status_code == 200
+    data = r.json()["data"]
+    assert data["design_json"] == tree and data["raw_json"] == tree
+    assert client.get(f"/api/designs/{ID_2}").json()["data"]["design_json"] == tree
+
+
+def test_get_design_keeps_design_json_when_the_row_has_it(client):
+    r = client.get(f"/designs/{DESIGN_ID}")
+    assert r.status_code == 200 and r.json()["data"]["design_json"] == client.row["design_json"]
+
+
+def test_old_dashboard_moved_to_legacy(client):
+    r = client.get("/legacy")
     assert r.status_code == 200 and "Backend Manager" in r.text
 
 

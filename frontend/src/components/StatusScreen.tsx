@@ -51,7 +51,7 @@ export function StatusScreen({ conn, onTest }: { conn: Conn; onTest: () => void 
       {deep && !deep.jev_key && (
         <p className="note">Without the classifier key, only designs with a cached classification can be generated.</p>
       )}
-      <a className="api-docs" href="/docs" target="_blank" rel="noreferrer">API docs</a>
+      <a className="api-docs" href="/api/docs" target="_blank" rel="noreferrer">API docs</a>
     </div>
   );
 }

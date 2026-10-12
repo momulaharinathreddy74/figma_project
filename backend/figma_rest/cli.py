@@ -41,7 +41,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(e)
         return 1
     import main as app                         # the backend's Supabase client
-    q = app.supabase.table("designs").select("id,name,file_name,figma_node_id,created_at,raw_json")
+    q = app.supabase.table(app.SUPABASE_TABLE).select("id,name,file_name,figma_node_id,created_at,raw_json")
     rows = q.eq("id", a.row).execute().data if a.row else q.eq("figma_node_id", got["source"]["node_id"]).execute().data
     rows = [r for r in rows if a.row or r.get("file_name") == got["source"]["file_name"]]
     if not rows:

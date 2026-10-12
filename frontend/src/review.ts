@@ -25,8 +25,9 @@ interface Def { id: string; title: string; kinds: string[]; note?: string; alway
 const ATTENTION: Def[] = [
   { id: "legends", title: "Rejected legends / bad categories", kinds: ["legend_rejected", "categories"], always: true },
   { id: "labels", title: "Label / geometry overrides and low label confidence", kinds: ["geometry_override", "low_confidence", "review"], always: true },
-  { id: "unverified", title: "Unverified templates", kinds: ["unverified_template"], always: true },
+  { id: "oversized", title: "One widget covers most of the page", kinds: ["oversized_widget"] },
   { id: "invisible", title: "Likely invisible text", note: "Contrast ratio below 1.5.", kinds: ["invisible_text"] },
+  { id: "nofill", title: "Text without a fill", note: "Figma does not draw it; the page would.", kinds: ["text_no_fill"] },
   { id: "flat", title: "Frame is mostly flat", kinds: ["flat_frame"] },
   { id: "validation", title: "Validation errors", kinds: ["validation_error"] },
 ];
@@ -63,12 +64,15 @@ function toItem(f: FlagRow, boxIds: Set<string>): ReportItem {
     const id = (f.node_ids ?? []).find(n => boxIds.has(n)) ?? boxIdFromWhere(f.where, boxIds);
     if (id) target = { kind: "box", id };
   }
+  if (f.kind === "text_no_fill") {
+    return { widget: f.where ?? "", text: `“${f.text}” has no fill, so Figma does not draw it.`, detail: f.reason ?? f.kind, target };
+  }
   if (CONTRAST.has(f.kind)) {
     const ratio = f.ratio;
     const verdict = f.kind === "invisible_text"
       ? `likely invisible: contrast ratio ${ratio} is below 1.5`
       : `low contrast: ratio ${ratio} (1.5 to 3)`;
-    return { widget: f.where ?? "", text: `“${f.text}” is ${verdict}.`, detail: `${f.color} on ${f.surface}`, target };
+    return { widget: f.where ?? "", text: `“${f.text}” is ${verdict}.`, detail: f.reason ?? `${f.color} on ${f.surface}`, target };
   }
   if (f.kind === "unverified_template") {
     return { widget: f.where ?? "", detail: f.kind, target,

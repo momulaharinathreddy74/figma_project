@@ -5,7 +5,7 @@ export const clock = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-digit
 
 // Displayed JSON is cut here (a design tree can be megabytes); Copy and Download always use the full text.
 export const MAX_SHOW = 150000;
-export const pretty = (value: unknown) => JSON.stringify(value, null, 2);
+export const pretty = (value: unknown) => JSON.stringify(value, null, 2) ?? "";   // undefined (a missing field) is empty text, not a crash
 export function capped(text: string, max = MAX_SHOW) {
   return text.length > max ? { shown: text.slice(0, max), truncated: true } : { shown: text, truncated: false };
 }

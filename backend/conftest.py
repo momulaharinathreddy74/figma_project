@@ -1,7 +1,13 @@
 """Shared test setup."""
+import os
 import sys
 
 import pytest
+
+import run_summary
+
+# main.py reads the table name at import time; the tests use the default whatever backend/.env says.
+os.environ["SUPABASE_TABLE"] = "designs"
 
 
 @pytest.fixture(autouse=True)
@@ -19,3 +25,9 @@ def no_installed_model(monkeypatch):
     main = sys.modules.get("main")
     if main is not None:
         monkeypatch.setattr(main, "_has_model", lambda: False)
+
+
+@pytest.fixture(autouse=True)
+def _runs_dir_in_tmp(tmp_path, monkeypatch):
+    """Generate runs save a summary under .cache/runs; no test may write into the real cache."""
+    monkeypatch.setattr(run_summary, "RUNS_DIR", str(tmp_path / "runs"))

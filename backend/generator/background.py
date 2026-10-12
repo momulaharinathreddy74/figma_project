@@ -12,13 +12,17 @@ stroke) is not drawn.  Small chips (pills, badges, buttons) that hold light text
 surfaces of components/parts absorbed into a tile, get their own `rectangle` path positioned
 inside the tile with pixel margins (the sample does the same).
 
-contrast_issues() checks emitted text against what is actually DRAWN (WCAG contrast ratio) and
-explains, per invisible text, why no suitable surface was drawn behind it.
+Light text also gets the surface it sits on: the nearest opaque, single-colour fill that fully contains the text box,
+of any size (a header strip, a card), is drawn as a rectangle behind it, the same way chips are, unless it is the tile's
+own surface (see surface_shapes).  Gradients and images cannot be drawn: text on them is "unknown" in the check.
+
+contrast_issues() checks emitted text against what is actually DRAWN (WCAG contrast ratio) and names, per flagged text,
+its colour, the colour it was checked against and where that colour comes from.
 """
 import math
 import re
 
-from .widgets import (NO_BACKDROP, chain_alpha, extract_shapes, find_chips, has_image_fill, layer_alpha,
+from .widgets import (NO_BACKDROP, _inside, chain_alpha, extract_shapes, find_chips, has_image_fill, layer_alpha,
                       next_backdrop, solid_stroke, surface_paint)
 
 PAGE_OUTLINE = {"type": "rectangle-leaf", "borderColor": "#000000", "color": "transparent",
@@ -30,6 +34,7 @@ BG_NAME = re.compile(r"background|(^|[^a-z])bg([^a-z]|$)", re.I)
 SHAPE_TYPES = {"RECTANGLE", "FRAME", "VECTOR", "BOOLEAN_OPERATION"}
 LIGHT = 0.6                          # relative luminance at/above this = light text / light surface
 DARK = 0.6                           # a surface at or above this is not dark
+SURFACE_COVER = 0.95                 # a shape covering this much of the tile is the tile's own surface, not a new rectangle
 
 
 def _area(n):
@@ -119,6 +124,63 @@ def light_chips(texts, shapes, box, emitted=None):
         if c["fill"] and any(lum(t["color"]) >= LIGHT for t in inside):
             out.append(c)
     return out
+
+
+def paint_order(*roots):
+    """{node id: position in paint order} over the given raw trees: depth first, so a parent comes before its children
+    and an earlier sibling before a later one (what is later is painted on top)."""
+    order = {}
+
+    def walk(n):
+        order[n.get("id")] = len(order)
+        for c in n.get("children") or []:
+            walk(c)
+    for r in roots:
+        if r:
+            walk(r)
+    return order
+
+
+def _paints(s):
+    """A shape that hides what is behind it: an opaque solid, a gradient or an image."""
+    return bool((s["solid"] and s.get("opaque")) or s["grad"] or s["image"])
+
+
+def innermost_fill(t, shapes, box, order=None):
+    """The nearest fill behind text t: of the shapes that fully contain the text box, sit below it in paint order
+    (`order`, see paint_order; not checked without it) and paint something, the smallest one (the later in paint order
+    when equal).  A shape covering SURFACE_COVER of the tile is the tile's own surface and is left out.  None if none."""
+    tile_area = box.w * box.h if box is not None else 0
+    best = None
+    for s in shapes:
+        if not _paints(s) or not _inside(t, s):
+            continue
+        area = s["w"] * s["h"]
+        if tile_area and area >= SURFACE_COVER * tile_area:
+            continue
+        if order is not None and t.get("id") in order and s.get("id") in order and order[s["id"]] >= order[t["id"]]:
+            continue
+        if best is None or area <= best["w"] * best["h"]:
+            best = s
+    return best
+
+
+def surface_shapes(texts, shapes, box, emitted=None, order=None, tile_fill=None, backdrop="#FFFFFF"):
+    """Shapes to draw behind light text, other than chips: for each emitted light text its nearest fill (innermost_fill),
+    when that is a solid, opaque, single-colour fill of any size (a header strip, a card).  Gradients and images are never
+    drawn.  A fill equal to the colour already behind it (the tile's surface, else the page background) adds nothing and
+    is left out.  Biggest first, so that smaller ones are painted over them."""
+    chips = {id(c) for c in find_chips(shapes, box)}
+    behind = (tile_fill or backdrop or "").upper()
+    picked = {}
+    for t in texts:
+        if (emitted is not None and t["id"] not in emitted) or t.get("no_fill") or lum(t["color"]) < LIGHT:
+            continue
+        s = innermost_fill(t, shapes, box, order)
+        if s is None or id(s) in chips or not (s["solid"] and s.get("opaque")) or s["fill"].upper() == behind:
+            continue
+        picked[id(s)] = s
+    return sorted(picked.values(), key=lambda s: -(s["w"] * s["h"]))
 
 
 def _rect_path(tile, box, r, warnings, label, unit=None):
@@ -245,6 +307,12 @@ def build_background(items, backdrop="#FFFFFF", unit=None, backdrop_known=True):
                     paths.append(p)
                     info["chips"].append(r)
                     margin_shapes.append(_margin_record(it, tile, box, "banner/absorbed surface", r["name"], p, unit))
+        for surf in surface_shapes(it["texts"], it["shapes"], box, it.get("emitted"), it.get("order"), info["surface"], backdrop):
+            p = _rect_path(tile, box, surf, warnings, f"{label} surface behind light text", unit)
+            if p:
+                paths.append(p)
+                info["chips"].append(surf)
+                margin_shapes.append(_margin_record(it, tile, box, "surface behind light text", surf["name"], p, unit))
         for chip in light_chips(it["texts"], it["shapes"], box, it.get("emitted")):
             p = _rect_path(tile, box, chip, warnings, f"{label} chip", unit)
             if p:
@@ -253,31 +321,6 @@ def build_background(items, backdrop="#FFFFFF", unit=None, backdrop_known=True):
                 margin_shapes.append(_margin_record(it, tile, box, "chip/pill/badge", chip["name"], p, unit))
     return paths, drawn, {"tiles_without_surface": no_surface, "background_warnings": warnings,
                           "margin_shapes": margin_shapes}
-
-
-def _why(t, box, shapes, info, backdrop):
-    """Explain why no dark surface was drawn behind light text t."""
-    if t["x"] >= box.w or t["y"] >= box.h:
-        return "text lies outside its tile"
-    cx, cy = t["x"] + t["w"] / 2, t["y"] + t["h"] / 2
-    under = [s for s in shapes if s["x"] <= cx <= s["x"] + s["w"] and s["y"] <= cy <= s["y"] + s["h"]
-             and (s["w"] * s["h"]) < box.w * box.h * 0.95]
-    under.sort(key=lambda s: s["w"] * s["h"])
-    for s in under:
-        if s["image"] and not s["fill"]:
-            return f"shape behind the text ({s['name']!r}) has an image fill, which cannot be drawn"
-        if s["fill"]:
-            if s["grad"]:
-                return f"shape behind the text ({s['name']!r}) is a gradient; its average colour {s['fill']} is light"
-            area = box.w * box.h or 1
-            if s["w"] * s["h"] / area >= 0.15 or s["h"] > 64:
-                return f"shape behind the text ({s['name']!r}) is too large to be a chip and is not the card surface"
-            return f"shape behind the text ({s['name']!r}) is light ({s['fill']})"
-        if s["stroke"] and not s["fill"]:
-            return f"shape behind the text ({s['name']!r}) has no fill"
-    if info.get("surface"):
-        return f"drawn tile surface {info['surface']} is light"
-    return f"no fill found behind the text; page backdrop {backdrop} is light"
 
 
 INVISIBLE_BELOW = 1.5                # WCAG contrast ratio below this: text is likely invisible
@@ -299,17 +342,24 @@ def contrast_ratio(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 
-def contrast_issues(texts, info, backdrop="#FFFFFF", box=None, shapes=(), emitted=None, backdrop_known=True):
+def _rect_area(r):
+    return r["w"] * r["h"]
+
+
+def contrast_issues(texts, info, backdrop="#FFFFFF", box=None, shapes=(), emitted=None, backdrop_known=True, order=None):
     """Emitted text whose WCAG contrast ratio against the drawn surface behind it is poor.
 
-    Behind a text = the last drawn rect containing its centre, else the drawn tile surface, else
-    `backdrop` (the page background).  ratio < 1.5 -> level "invisible"; 1.5 <= ratio < 3 -> level
-    "low".  Returns [{node_id, text, color, surface, ratio, level, reason}].
+    Behind a text = the smallest drawn rect containing its centre (a chip, a strip, a card; the later one when equal),
+    else the drawn tile surface, else `backdrop` (the page background).  ratio < 1.5 -> level "invisible";
+    1.5 <= ratio < 3 -> level "low".  Returns [{node_id, text, color, surface, ratio, level, reason, source}]; the reason
+    names the text colour, the colour behind it and where that colour comes from.
 
-    When the colour behind a text is only assumed (the page frame has no fill and nothing drawn is behind
-    the text, or the drawn surface/chip is a translucent fill with no known colour behind it) an
-    "invisible" result becomes level "unknown_backdrop": the check cannot be trusted, so it is not an
-    attention item (the page background is not in the export).
+    A result whose colour behind the text is only assumed (the page frame has no fill and nothing drawn is behind the
+    text, or the drawn surface is a translucent fill with no known colour behind it) becomes level "unknown_backdrop",
+    and so does an "invisible" text whose nearest fill (see innermost_fill) is a gradient or an image: those cannot be
+    drawn, so the colour really behind the text is unknown.  A text with no fill at all (Figma does not draw it) is not
+    a colour on a surface: where the page's default black would have no contrast it is level "no_fill", reason
+    "text has no fill".
     """
     info = info or {"surface": None, "chips": []}
     out = []
@@ -317,24 +367,39 @@ def contrast_issues(texts, info, backdrop="#FFFFFF", box=None, shapes=(), emitte
         if emitted is not None and t["id"] not in emitted:
             continue
         cx, cy = t["x"] + t["w"] / 2, t["y"] + t["h"] / 2
-        behind, known = None, True
+        inner = None
         for c in info["chips"]:
-            if c["x"] <= cx <= c["x"] + c["w"] and c["y"] <= cy <= c["y"] + c["h"]:
-                behind, known = c["fill"], c.get("known", True)
-        if not behind:
-            behind, known = (info["surface"], info.get("surface_known", True)) if info["surface"] else (backdrop, backdrop_known)
+            if c["x"] <= cx <= c["x"] + c["w"] and c["y"] <= cy <= c["y"] + c["h"] and (inner is None or _rect_area(c) <= _rect_area(inner)):
+                inner = c
+        if inner and inner["fill"]:
+            behind, known, source = inner["fill"], inner.get("known", True), "a shape drawn behind it"
+        elif info["surface"]:
+            behind, known, source = info["surface"], info.get("surface_known", True), "the drawn tile surface"
+        else:
+            behind, known, source = backdrop, backdrop_known, "the page background"
         ratio = contrast_ratio(t["color"], behind)
+        if t.get("no_fill"):
+            if ratio < INVISIBLE_BELOW and known:
+                out.append({"node_id": t.get("id"), "text": t["text"], "color": None, "surface": behind, "ratio": None,
+                            "level": "no_fill", "source": source,
+                            "reason": f"text has no fill (Figma does not draw it); the page would draw it in {t['color']} on {behind}"})
+            continue
         if ratio >= LOW_BELOW:
             continue
         level = "invisible" if ratio < INVISIBLE_BELOW else "low"
+        reason = f"text {t['color']} on {behind} ({source}): contrast {ratio:.2f}:1"
         if level == "invisible" and not known:
             level = "unknown_backdrop"
-        if box is not None and level == "invisible":
-            reason = _why(t, box, shapes, info, backdrop)
-        else:
-            reason = f"{t['color']} on {behind}: contrast {ratio:.2f}:1"
-            if level == "unknown_backdrop":
-                reason += " (colour behind the text is assumed: the page background is not in the export)"
+            reason += " (the colour behind the text is assumed: the page background is not in the export)"
+        elif level == "invisible" and shapes and box is not None:
+            under = innermost_fill(t, shapes, box, order)
+            if under is not None and (under["grad"] or under["image"]) and not (under["solid"] and under["opaque"]):
+                level = "unknown_backdrop"
+                kind = "an image" if under["image"] and not under["grad"] else "a gradient"
+                reason = (f"text {t['color']} sits on {kind} fill that cannot be drawn, so the colour behind it is unknown "
+                          f"(against {behind}, {source}, the contrast is {ratio:.2f}:1)")
+        if box is not None and (t["x"] >= box.w or t["y"] >= box.h):
+            reason += "; the text lies outside its tile"
         out.append({"node_id": t.get("id"), "text": t["text"], "color": t["color"], "surface": behind,
-                    "ratio": round(ratio, 2), "level": level, "reason": reason})
+                    "ratio": round(ratio, 2), "level": level, "reason": reason, "source": source})
     return out
