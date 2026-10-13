@@ -2,8 +2,8 @@
 // Every fact here is taken from the repository's README and code. Numbers are only the ones that can be traced to a
 // script or a saved result; anything else says "not measured yet". The designs shown on these pages are invented.
 
-/** Where "Open the app" goes: the app runs locally, so the button leads to the run steps. */
-export const APP_URL = "/about#run";
+/** Where "Open the app" goes. */
+export const APP_URL = "/app";
 
 export const nav = [
   { to: "/", label: "Story" },
@@ -15,8 +15,8 @@ export const nav = [
 export const site = {
   name: "Vista POC",
   footer: "Vista POC. A proof of concept: Figma dashboard designs to a 12 × 12 tile page.json.",
-  openApp: "Runs locally",
-  openAppHint: "See how to run it",
+  openApp: "Open the app",
+  openAppHint: "Open the app",
 };
 
 export const meta = {

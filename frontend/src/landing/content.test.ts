@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import * as c from "./content";
 
 // The landing pages are public. These checks keep the rules for their content from drifting: no placeholders, no
@@ -12,10 +12,10 @@ describe("landing content", () => {
     expect(everything).not.toMatch(/\bcompany\b/i);
   });
 
-  it("names the four routes and sends “Runs locally” to the run steps", () => {
+  it("names the four routes and sends \u201cOpen the app\u201d to /app", () => {
     expect(c.nav.map(n => n.to)).toEqual(["/", "/technicality", "/limits", "/about"]);
-    expect(c.APP_URL).toBe("/about#run");
-    expect(c.site.openApp).toBe("Runs locally");
+    expect(c.APP_URL).toBe("/app");
+    expect(c.site.openApp).toBe("Open the app");
   });
 
   it("lists the 22 classifier labels once each, and the three structures", () => {
