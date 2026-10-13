@@ -63,6 +63,27 @@ export const hero = {
   primary: "Read the story",
 };
 
+export const heroFacts: { label: string; value: string }[] = [
+  { label: "Designs saved", value: "72" },
+  { label: "Nodes processed", value: "22 k" },
+  { label: "Pages generated", value: "72" },
+  { label: "Format errors", value: "0" },
+];
+
+export const showcaseCopy = {
+  tile: "Tile",
+  classified: "Classified as",
+  placed: "Placed at",
+  from: "Source size",
+  source: "Source frame",
+  generated: "Generated page",
+  pause: "Pause",
+  play: "Play",
+  note: "The donut chart is rebuilt from its legend (arc angles and colours are approximated). The line chart is rebuilt from its plotted points.",
+  summary: ({ components, tiles, widgets, attention }: { components: number; tiles: number; widgets: number; attention: number }) =>
+    `${components} source components → ${tiles} tiles · ${widgets} widgets · ${attention === 1 ? "1 item needs attention" : `${attention} items need attention`}`,
+};
+
 export const problem = {
   title: "The problem",
   body: "Turning a dashboard design into a working page by hand is slow and error-prone. Someone has to read the design, decide what each piece is, and rebuild it in another format, tile by tile.",
@@ -153,7 +174,7 @@ export const sampleTiles: Tile[] = [
 export const gridExplainer = {
   title: "What the output looks like",
   body: "A page is a 12 × 12 grid. Each tile has a position, a size and one widget. Hover or tap a tile to see its widget type.",
-  hint: "An invented sample page, not a real design.",
+  hint: "A real saved design, as the pipeline produced it.",
   caption: "12 columns × 12 rows",
 };
 

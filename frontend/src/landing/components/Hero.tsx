@@ -235,7 +235,7 @@ export function Hero() {
             </Cta>
           </motion.div>
           <motion.dl {...rise(5)} className="mt-10 grid max-w-xl grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
-            {heroFacts.map((f) => (
+            {heroFacts.map((f: { label: string; value: string }) => (
               <div key={f.label} className="flex flex-col-reverse justify-end bg-card/80 p-3 backdrop-blur">
                 <dt className="mt-0.5 text-[11px] leading-tight text-muted-foreground">{f.label}</dt>
                 <dd className="text-2xl font-semibold tracking-tight">{f.value}</dd>
