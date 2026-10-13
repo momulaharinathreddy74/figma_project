@@ -15,6 +15,8 @@ WORKDIR /web
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
+# package.test.ts imports ../../backend/fixtures/package_payloads.json — copy it so tsc can resolve the path
+COPY backend/fixtures/ /backend/fixtures/
 RUN npm run build
 
 # ---- 2. run the backend, serving dist/ --------------------------------------------------------------------------
