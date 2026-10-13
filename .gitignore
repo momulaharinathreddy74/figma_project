@@ -11,9 +11,11 @@ __pycache__/
 # macOS
 .DS_Store
 
-# Figma Plugin build artifacts
+# Figma Plugin build artifacts and local credentials
 figma-plugin/*/node_modules/
 figma-plugin/*/code.js
+figma-plugin/*/config.local.ts
+figma-plugin/*/config.local.js
 
 # Handoff notes from the Claude chat (not part of the repo)
 handoff/

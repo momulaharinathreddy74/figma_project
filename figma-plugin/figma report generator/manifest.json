@@ -1,5 +1,5 @@
 {
-  "name": "figma report generator",
+  "name": "figma report generator - Harinath",
   "id": "1675866478142168217",
   "api": "1.0.0",
   "main": "code.js",
@@ -12,7 +12,7 @@
   "ui": "ui.html",
   "networkAccess": {
     "allowedDomains": [
-      "https://cneinkxrpvjibzcoarxb.supabase.co"
+      "https://limsbrcaeeozjsjnuuzs.supabase.co"
     ]
   }
 }

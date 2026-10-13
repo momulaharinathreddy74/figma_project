@@ -242,7 +242,7 @@ figma.ui.onmessage = async (msg) => {
 
     figma.ui.postMessage({
       type: "perform-save",
-      url: `${SUPABASE_URL}/rest/v1/designs`,
+      url: `${SUPABASE_URL}/rest/v1/designs_new`,
       apikey: SUPABASE_KEY,
       body: {
         name: lastDesignData.name,

@@ -1,0 +1,87 @@
+{
+ "widgets": [
+  {
+   "id": "1:8",
+   "name": "Header",
+   "label": "header",
+   "confidence": 0.95,
+   "needs_review": false,
+   "structure": "single_widget",
+   "role": "widget"
+  },
+  {
+   "id": "1:14",
+   "name": "KPI 0",
+   "label": "kpi_card",
+   "confidence": 0.95,
+   "needs_review": false,
+   "structure": "single_widget",
+   "role": "widget"
+  },
+  {
+   "id": "1:18",
+   "name": "KPI 1",
+   "label": "kpi_card",
+   "confidence": 0.95,
+   "needs_review": false,
+   "structure": "single_widget",
+   "role": "widget"
+  },
+  {
+   "id": "1:22",
+   "name": "KPI 2",
+   "label": "kpi_card",
+   "confidence": 0.95,
+   "needs_review": false,
+   "structure": "single_widget",
+   "role": "widget"
+  },
+  {
+   "id": "1:26",
+   "name": "KPI 3",
+   "label": "kpi_card",
+   "confidence": 0.95,
+   "needs_review": false,
+   "structure": "single_widget",
+   "role": "widget"
+  },
+  {
+   "id": "1:54",
+   "name": "Daily sales",
+   "label": "line_chart",
+   "confidence": 0.95,
+   "needs_review": false,
+   "structure": "single_widget",
+   "role": "widget"
+  },
+  {
+   "id": "1:80",
+   "name": "Sales by drink",
+   "label": "donut_chart",
+   "confidence": 0.95,
+   "needs_review": false,
+   "structure": "single_widget",
+   "role": "widget"
+  },
+  {
+   "id": "1:116",
+   "name": "Top items",
+   "label": "table",
+   "confidence": 0.95,
+   "needs_review": false,
+   "structure": "single_widget",
+   "role": "widget"
+  },
+  {
+   "id": "1:124",
+   "name": "Weekend rush",
+   "label": "promo_card",
+   "confidence": 0.95,
+   "needs_review": false,
+   "structure": "single_widget",
+   "role": "widget"
+  }
+ ],
+ "parts": [],
+ "skeleton": []
+}

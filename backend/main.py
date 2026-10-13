@@ -29,7 +29,7 @@ load_dotenv()
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
-SUPABASE_TABLE = os.getenv("SUPABASE_TABLE") or "designs"     # the table the designs live in
+SUPABASE_TABLE = os.getenv("SUPABASE_TABLE") or "designs_new"     # the table the designs live in
 
 if not SUPABASE_URL or not SUPABASE_KEY:
     raise RuntimeError("Supabase credentials are missing")

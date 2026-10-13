@@ -1,5 +1,5 @@
 -- Vista POC: the `designs` table, as the code actually uses it. To use another name, create the table under that name and set
--- SUPABASE_TABLE in backend/.env (the plugin posts to /rest/v1/designs; change the table name in its code.ts too).
+-- SUPABASE_TABLE in backend/.env (the plugin posts to /rest/v1/designs_new; change the table name in its code.ts too).
 -- Run once in the Supabase SQL Editor of YOUR project. Not applied by anything in this repo.
 --
 -- Writers:  the Figma plugin (POST /rest/v1/designs) and backend POST /figma/import.
