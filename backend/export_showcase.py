@@ -11,7 +11,11 @@ The raw design JSON is not written anywhere; only the drawing and the tile layou
 What the saved layer tree does not carry is rebuilt, and the landing page says so:
   - a donut is saved as stacked full circles with no arc angles; its arcs are rebuilt from the legend's percentages,
     pairing each colour with its legend marker;
-  - a line is saved as a stroke with no path; it is rebuilt as a polyline through the chart's point markers.
+  - a line is saved as a stroke with no path; it is rebuilt as a polyline through the chart's point markers, or, when the
+    chart is saved as one short straight segment per step, as the segments joined end to end (each segment's slope is not
+    saved either, so each one is oriented to meet the end of the one before);
+  - an area fill is saved as a filled shape with no path; it is rebuilt as the area under that chart's line;
+  - a pie is saved like a donut (stacked circles); with no centre label it is rebuilt as a pie.
 Fonts, shadows, strokes, corner radii and colours are taken as saved; gradients, images, masks and clipping are not
 drawn (the chosen design has none)."""
 import json
@@ -95,6 +99,8 @@ def sector(cx, cy, ro, ri, a0, a1):
     (x0, y0), (x1, y1) = pt(a0, ro), pt(a1, ro)
     (x2, y2), (x3, y3) = pt(a1, ri), pt(a0, ri)
     big = 1 if (a1 - a0) > 180 else 0
+    if ri <= 0:                                  # a pie slice: the point is the centre
+        return f"M{x0:.1f} {y0:.1f}A{ro:.1f} {ro:.1f} 0 {big} 1 {x1:.1f} {y1:.1f}L{cx:.1f} {cy:.1f}Z"
     return (f"M{x0:.1f} {y0:.1f}A{ro:.1f} {ro:.1f} 0 {big} 1 {x1:.1f} {y1:.1f}"
             f"L{x2:.1f} {y2:.1f}A{ri:.1f} {ri:.1f} 0 {big} 0 {x3:.1f} {y3:.1f}Z")
 
@@ -191,6 +197,35 @@ class Drawing:
                 shape["w"] = r1(w)
         self.shapes.append(shape)
 
+    def rule(self, node):
+        """A saved straight line (a gridline, a divider)."""
+        stroke = solid(node, "strokes")
+        if not stroke:
+            return
+        x, y, w, h = self.box(node)
+        shape = {"t": "l", "pts": [[r1(x), r1(y)], [r1(x + w), r1(y + h)]], "s": stroke[0], "sw": r1(node.get("strokeWeight") or 1)}
+        if stroke[1] < 1:
+            shape["so"] = stroke[1]
+        self.shapes.append(shape)
+
+    @staticmethod
+    def has_path(node):
+        return bool(node.get("fillGeometry") or node.get("strokeGeometry") or node.get("vectorPaths"))
+
+    def area(self, node, series, op):
+        """The filled area under the line that spans the same width."""
+        x, y, w, h = self.box(node)
+        for _, pts in series:
+            if abs(pts[0][0] - x) < 3 and abs(pts[-1][0] - (x + w)) < 3:
+                top = [f"{a:.1f} {b:.1f}" for a, b in pts]
+                d = f"M{pts[0][0]:.1f} {y + h:.1f}L" + "L".join(top) + f"L{pts[-1][0]:.1f} {y + h:.1f}Z"
+                fill = solid(node)
+                shape = {"t": "p", "d": d, "f": fill[0]}
+                if fill[1] * op < 1:
+                    shape["fo"] = round(fill[1] * op, 3)
+                self.shapes.append(shape)
+                return
+
     def line_vector(self, node, siblings_pool):
         """A saved stroke with no path: a polyline through the chart's point markers (or a straight line)."""
         x, y, w, h = self.box(node)
@@ -209,6 +244,35 @@ class Drawing:
         self.shapes.append({"t": "l", "pts": [[r1(a), r1(b)] for a, b in pts], "s": stroke[0],
                             "sw": r1(node.get("strokeWeight") or 2)})
 
+    def centre_label(self, card, cx, cy, ro):
+        for t in walk(card):
+            if t["type"] == "TEXT" and (t.get("characters") or "").strip():
+                x, y, w, h = self.box(t)
+                if abs(x + w / 2 - cx) < ro * 0.2 and abs(y + h / 2 - cy) < ro * 0.35:
+                    return True
+        return False
+
+    def chain(self, segs):
+        """Short straight segments (one per step of a line chart) joined end to end into one polyline."""
+        segs = sorted(segs, key=lambda k: self.box(k)[0])
+        best = None
+        for first in (0, 1):                         # does the first segment start at the top of its box or the bottom
+            pts, prev, cost = [], None, 0.0
+            for k in segs:
+                x, y, w, h = self.box(k)
+                ends = [(y, y + h), (y + h, y)]      # (left y, right y)
+                if prev is None:
+                    left, right = ends[first]
+                    pts.append((x, left))
+                else:
+                    left, right = min(ends, key=lambda e: abs(e[0] - prev))
+                    cost += abs(left - prev)
+                pts.append((x + w, right))
+                prev = right
+            if best is None or cost < best[0] - 1e-6:
+                best = (cost, pts)
+        return best[1]
+
     def donut(self, group, card):
         """Stacked identical ellipses become the legend's ring sectors (None when there is no legend to read)."""
         rows = []
@@ -216,7 +280,7 @@ class Drawing:
             if frame.get("type") not in ("FRAME", "GROUP"):
                 continue
             kids = frame.get("children") or []
-            marker = [k for k in kids if k["type"] == "ELLIPSE" and k["absoluteBoundingBox"]["width"] <= MARKER_MAX]
+            marker = [k for k in kids if k["type"] in ("ELLIPSE", "RECTANGLE") and k["absoluteBoundingBox"]["width"] <= MARKER_MAX]
             pct = [t for t in kids if t["type"] == "TEXT" and re.search(r"(\d+(?:\.\d+)?)\s*%", t.get("characters", ""))]
             if len(marker) == 1 and pct and solid(marker[0]):
                 value = float(re.search(r"(\d+(?:\.\d+)?)\s*%", pct[0]["characters"]).group(1))
@@ -227,10 +291,11 @@ class Drawing:
         total = sum(v for _, _, v in rows)
         x, y, w, h = self.box(group[0])
         cx, cy, ro = x + w / 2, y + h / 2, w / 2
+        hole = DONUT_HOLE if self.centre_label(card, cx, cy, ro) else 0.0     # a label in the middle means a ring
         angle = 0.0
         for _, color, value in rows:
             sweep = 360.0 * value / total
-            self.shapes.append({"t": "p", "d": sector(cx, cy, ro, ro * DONUT_HOLE, angle, angle + sweep), "f": color})
+            self.shapes.append({"t": "p", "d": sector(cx, cy, ro, ro * hole, angle, angle + sweep), "f": color})
             angle += sweep
         return True
 
@@ -248,6 +313,8 @@ class Drawing:
             self.rect(node, op)
         elif kind == "TEXT":
             self.text(node, op)
+        elif kind == "LINE":
+            self.rule(node)
         if kind not in ("FRAME", "GROUP", "COMPONENT", "INSTANCE", "SECTION"):
             if kind == "ELLIPSE":
                 self.ellipse(node, op)
@@ -256,6 +323,15 @@ class Drawing:
         big = [k for k in kids if k["type"] == "ELLIPSE" and k["absoluteBoundingBox"]["width"] > 60]
         stacked = len(big) >= 3 and all(self.box(k) == self.box(big[0]) for k in big)
         donut_done = False
+        steps = {}                                   # a line chart saved as one short segment per step, by colour
+        for k in kids:
+            if k["type"] == "LINE" and k["absoluteBoundingBox"]["width"] < 100 and solid(k, "strokes"):
+                steps.setdefault((solid(k, "strokes"), k.get("strokeWeight")), []).append(k)
+        series = [(key, self.chain(v)) for key, v in steps.items() if len(v) >= 3]
+        joined = {id(k) for key, v in steps.items() if len(v) >= 3 for k in v}
+        for k in kids:                               # an area fill is drawn under its line
+            if k["type"] == "VECTOR" and solid(k) and not solid(k, "strokes") and not self.has_path(k):
+                self.area(k, series, op)
         for k in kids:
             if stacked and k in big:
                 if not donut_done:
@@ -263,10 +339,19 @@ class Drawing:
                 if not donut_done:
                     self.ellipse(k, op)
                 continue
-            if k["type"] == "VECTOR" and not (k.get("fillGeometry") or k.get("strokeGeometry") or k.get("vectorPaths")):
+            if id(k) in joined:
+                continue
+            if k["type"] == "VECTOR" and not self.has_path(k):
+                if not solid(k, "strokes"):
+                    continue                         # an area fill, drawn above
                 self.line_vector(k, self.markers)
                 continue
             self.draw(k, op, card)
+        for (colour, weight), pts in series:
+            shape = {"t": "l", "pts": [[r1(a), r1(b)] for a, b in pts], "s": colour[0], "sw": r1(weight or 2)}
+            if colour[1] < 1:
+                shape["so"] = colour[1]
+            self.shapes.append(shape)
 
 
 def build_data(name: str, raw: dict, out: dict) -> dict:

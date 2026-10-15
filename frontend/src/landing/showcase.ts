@@ -6,8 +6,8 @@ import data from "./showcase.json";
 export type Shape =
   | { t: "r"; x: number; y: number; w: number; h: number; rx?: number; f?: string; fo?: number; s?: string; sw?: number; sh?: number }
   | { t: "e"; cx: number; cy: number; rx: number; ry: number; f: string; fo?: number }
-  | { t: "p"; d: string; f: string }
-  | { t: "l"; pts: [number, number][]; s: string; sw: number }
+  | { t: "p"; d: string; f: string; fo?: number }
+  | { t: "l"; pts: [number, number][]; s: string; sw: number; so?: number }
   | {
       t: "x"; x: number; y: number; a: "start" | "middle" | "end"; z: number; wt: number; f: string; fam: string;
       fo?: number; ls?: number; s?: string; lines?: string[]; lh?: number; w?: number;

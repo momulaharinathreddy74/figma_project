@@ -27,11 +27,11 @@ function ShapeEl({ s }: { s: Shape }) {
     case "e":
       return <ellipse cx={s.cx} cy={s.cy} rx={s.rx} ry={s.ry} fill={s.f} fillOpacity={s.fo} />;
     case "p":
-      return <path d={s.d} fill={s.f} />;
+      return <path d={s.d} fill={s.f} fillOpacity={s.fo} />;
     case "l":
       return (
         <polyline
-          points={s.pts.map((p) => p.join(",")).join(" ")} fill="none" stroke={s.s} strokeWidth={s.sw}
+          points={s.pts.map((p) => p.join(",")).join(" ")} fill="none" stroke={s.s} strokeOpacity={s.so} strokeWidth={s.sw}
           strokeLinejoin="round" strokeLinecap="round"
         />
       );

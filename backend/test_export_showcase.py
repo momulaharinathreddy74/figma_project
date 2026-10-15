@@ -35,14 +35,15 @@ def text(x, y, w, h, s, size=12):
 PURPLE, PEACH, GREY = (0.46, 0.24, 0.41), (0.95, 0.7, 0.55), (0.85, 0.78, 0.85)
 
 
-def design():
+def design(centre=True):
     legend = []
     for i, (name, pct, color) in enumerate([("Big", "60%", PURPLE), ("Mid", "30%", PEACH), ("Small", "10%", GREY)]):
         legend.append({"type": "FRAME", "id": f"l{i}", **box(300, 160 + i * 30, 120, 24), "fills": [], "children": [
             text(318, 160 + i * 30, 40, 12, name), text(318, 174 + i * 30, 40, 10, f"{pct} · $1k"),
             ellipse(300, 164 + i * 30, 7, color)]})
     donut = {"type": "FRAME", "id": "donut", **box(160, 160, 100, 100), "fills": [], "children": [
-        ellipse(160, 160, 100, GREY), ellipse(160, 160, 100, PEACH), ellipse(160, 160, 100, PURPLE)]}
+        ellipse(160, 160, 100, GREY), ellipse(160, 160, 100, PEACH), ellipse(160, 160, 100, PURPLE),
+        *([text(195, 205, 30, 10, "$1k", 10)] if centre else [])]}
     line = {"type": "VECTOR", "id": "line", **box(140, 290, 100, 20), "fills": [], "strokes": solid(0.2, 0.4, 0.4),
             "strokeWeight": 3}
     markers = [ellipse(137, 307, 6, PURPLE), ellipse(187, 297, 6, PURPLE), ellipse(237, 290, 6, PURPLE)]
@@ -122,3 +123,28 @@ def test_a_design_that_was_never_classified_is_refused_without_calling_jev(monke
     with pytest.raises(SystemExit) as e:
         ex.export("1", "unused.json")
     assert "never calls Jev" in str(e.value)
+
+
+def test_without_a_centre_label_the_stacked_circles_are_a_pie():
+    d = ex.Drawing(design(centre=False))
+    for kid in d.root["children"]:
+        d.draw(kid)
+    paths = [s for s in d.shapes if s["t"] == "p"]
+    assert len(paths) == 3 and "A32.0" not in paths[0]["d"] and paths[0]["d"].endswith("L110.0 110.0Z")
+
+
+def segment(x, y, w, h, i, colour=(0.2, 0.4, 0.4)):
+    return {"type": "LINE", "id": f"s{i}", **box(x, y, w, h), "fills": [], "strokes": solid(*colour), "strokeWeight": 2.5}
+
+
+def test_a_line_saved_as_segments_is_joined_and_an_area_fill_goes_under_it():
+    # heights 20 -> 40 -> 10 -> 50 above the baseline (y is down): the slopes are not saved, only each segment's box
+    segs = [segment(100, 160, 50, 20, 1), segment(150, 160, 50, 30, 2), segment(200, 150, 50, 40, 3)]
+    area = {"type": "VECTOR", "id": "a", "name": "Vector", **box(100, 150, 150, 40), "fills": solid(0.2, 0.4, 0.4), "strokes": []}
+    root = {"type": "FRAME", "id": "root", **box(100, 100, 300, 200), "fills": solid(1, 1, 1),
+            "children": [{"type": "FRAME", "id": "c", **box(100, 100, 300, 200), "fills": [], "children": [*segs, area]}]}
+    d = ex.Drawing(root)
+    d.draw(root["children"][0])
+    line = next(s for s in d.shapes if s["t"] == "l")
+    assert line["pts"] == [[0.0, 80.0], [50.0, 60.0], [100.0, 90.0], [150.0, 50.0]]   # each segment starts where the last ended
+    assert [s["t"] for s in d.shapes].index("p") < [s["t"] for s in d.shapes].index("l")   # the area is drawn first

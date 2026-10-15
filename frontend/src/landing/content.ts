@@ -79,7 +79,7 @@ export const showcaseCopy = {
   generated: "Generated page",
   pause: "Pause",
   play: "Play",
-  note: "The donut chart is rebuilt from its legend (arc angles and colours are approximated). The line chart is rebuilt from its plotted points.",
+  note: "The pie and donut arcs are rebuilt from their legends (arc angles are not saved). The line and area charts are rebuilt from their saved segments, joined end to end.",
   summary: ({ components, tiles, widgets, attention }: { components: number; tiles: number; widgets: number; attention: number }) =>
     `${components} source components → ${tiles} tiles · ${widgets} widgets · ${attention === 1 ? "1 item needs attention" : `${attention} items need attention`}`,
 };
@@ -158,17 +158,18 @@ export const pipeline: Step[] = [
 ];
 
 export type Tile = { x: number; y: number; w: number; h: number; type: string; title: string };
-/** An invented sample page, used only to show what a 12 × 12 page looks like. */
+/** The tiles the generator placed for the design shown in section 04 (Dashboard 11), as it produced them. */
 export const sampleTiles: Tile[] = [
-  { x: 0, y: 0, w: 12, h: 1, type: "text", title: "Page header" },
-  { x: 0, y: 1, w: 3, h: 2, type: "kpi", title: "Orders today" },
-  { x: 3, y: 1, w: 3, h: 2, type: "kpi", title: "Open tickets" },
-  { x: 6, y: 1, w: 3, h: 2, type: "kpi", title: "Avg. response" },
-  { x: 9, y: 1, w: 3, h: 2, type: "kpi", title: "Active regions" },
-  { x: 0, y: 3, w: 8, h: 5, type: "line", title: "Weekly volume" },
-  { x: 8, y: 3, w: 4, h: 5, type: "doughnut2d", title: "Share by channel" },
-  { x: 0, y: 8, w: 5, h: 4, type: "column2d", title: "Monthly totals" },
-  { x: 5, y: 8, w: 7, h: 4, type: "text", title: "Recent activity" },
+  { x: 0, y: 0, w: 12, h: 1, type: "column2d", title: "VERDANT / 11 / CHART ATLAS" },
+  { x: 0, y: 1, w: 4, h: 3, type: "doughnut2d", title: "Channel share" },
+  { x: 4, y: 1, w: 4, h: 3, type: "column2d", title: "Delivery composition" },
+  { x: 8, y: 1, w: 4, h: 3, type: "column2d", title: "Partner comparison" },
+  { x: 0, y: 4, w: 4, h: 3, type: "line", title: "Cumulative demand" },
+  { x: 4, y: 4, w: 4, h: 3, type: "line", title: "Portfolio trajectories" },
+  { x: 8, y: 4, w: 4, h: 3, type: "doughnut2d", title: "Activation mix" },
+  { x: 0, y: 7, w: 4, h: 4, type: "column2d", title: "Cycle throughput" },
+  { x: 4, y: 7, w: 4, h: 4, type: "table", title: "Retention cohorts" },
+  { x: 8, y: 7, w: 4, h: 4, type: "line", title: "Yield trend" },
 ];
 
 export const gridExplainer = {

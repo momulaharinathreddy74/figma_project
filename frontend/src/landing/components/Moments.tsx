@@ -1,5 +1,4 @@
 import { useState, type CSSProperties } from "react";
-import { cn } from "@/lib/utils";
 import {
   approach,
   compare,
@@ -9,6 +8,8 @@ import {
   type StepIllustration as IllusKind,
   type Tile,
 } from "@/landing/content";
+import generatedTiles from "@/landing/assets/generated-tiles.webp";
+import sourceDesign from "@/landing/assets/source-design.webp";
 import { Reveal, Tag } from "./ui";
 import { PinnedSequence, SequenceIntro, usePinnedMode, type PinnedConfig } from "./PinnedSequence";
 
@@ -291,62 +292,26 @@ function SelectedTile({ sel }: { sel: Tile | null }) {
   );
 }
 
-// An invented dashboard, drawn from the sample tiles: the source (loosely placed cards) or the generated page (the same
-// tiles snapped to the 12 x 12 grid, with each widget type named).
-function Mini({ t }: { t: Tile }) {
-  const { x, y, w, h } = { x: t.x * 10, y: t.y * 10, w: t.w * 10, h: t.h * 10 };
-  const ink = "currentColor";
-  if (t.type === "kpi")
-    return (
-      <g>
-        <rect x={x + 6} y={y + 6} width={w * 0.45} height="3" rx="1.5" fill={ink} opacity=".35" />
-        <rect x={x + 6} y={y + 13} width={w * 0.6} height="7" rx="2" fill={ink} opacity=".8" />
-      </g>
-    );
-  if (t.type === "line")
-    return <polyline points={`${x + 8},${y + h - 12} ${x + w * 0.25},${y + h * 0.55} ${x + w * 0.45},${y + h * 0.7} ${x + w * 0.65},${y + h * 0.35} ${x + w - 8},${y + h * 0.45}`} fill="none" stroke={ink} strokeWidth="2" opacity=".8" />;
-  if (t.type === "doughnut2d")
-    return <circle cx={x + w / 2} cy={y + h / 2 + 3} r={Math.min(w, h) * 0.28} fill="none" stroke={ink} strokeWidth="9" strokeDasharray="38 24" opacity=".7" />;
-  if (t.type === "column2d")
-    return (
-      <g>
-        {[0.5, 0.8, 0.6, 0.95, 0.7].map((v, i) => (
-          <rect key={i} x={x + 8 + i * (w - 16) / 5} y={y + h - 8 - (h - 18) * v} width={(w - 16) / 5 - 4} height={(h - 18) * v} fill={ink} opacity=".55" />
-        ))}
-      </g>
-    );
-  return (
-    <g>
-      {[0, 1, 2].map((i) => (
-        <rect key={i} x={x + 6} y={y + 8 + i * 8} width={w - 12 - i * 14} height="3" rx="1.5" fill={ink} opacity=".35" />
-      ))}
-    </g>
-  );
-}
-
-function Slot({ kind, fill }: { kind: "source" | "generated"; fill?: boolean }) {
+// The design and what the generator made of it: the source frame, and the same frame with each tile marked by its widget type.
+// The figure is as tall as its picture.
+function Slot({ kind }: { kind: "source" | "generated" }) {
   const label = kind === "source" ? compare.sourceSlot : compare.generatedSlot;
-  const jitter = (i: number) => (kind === "source" ? ((i * 37) % 7) - 3 : 0); // a loosely placed source vs. snapped tiles
+  const src = kind === "source" ? sourceDesign : generatedTiles;
   return (
-    <figure className={cn("flex flex-col overflow-hidden rounded-xl border bg-card", fill ? "h-full min-h-0" : "aspect-[4/3]")}>
-      <svg viewBox="0 0 120 120" className="min-h-0 flex-1 p-3 text-primary" role="img" aria-label={label}>
-        {sampleTiles.map((t, i) => (
-          <g key={i} transform={`translate(${jitter(i)} ${jitter(i + 3)})`}>
-            <rect x={t.x * 10 + 1} y={t.y * 10 + 1} width={t.w * 10 - 2} height={t.h * 10 - 2} rx="3" fill="currentColor" opacity={kind === "source" ? 0.06 : 0.1} stroke="currentColor" strokeOpacity={kind === "source" ? 0.25 : 0.5} />
-            <Mini t={t} />
-            {kind === "generated" && (
-              <text x={t.x * 10 + 4} y={t.y * 10 + t.h * 10 - 3} fontSize="4.5" fontFamily="monospace" fill="currentColor" opacity=".7">{t.type}</text>
-            )}
-          </g>
-        ))}
-      </svg>
+    <figure className="flex flex-col rounded-xl border bg-card">
+      <a href={src} target="_blank" rel="noreferrer" title="Open full size" className="block p-2">
+        <img
+          src={src} alt={label} width={kind === "source" ? 1440 : 1305} height={kind === "source" ? 1330 : 1205} loading="lazy"
+          draggable={false} className="block h-auto w-full select-none rounded-md"
+        />
+      </a>
       <figcaption className="border-t px-4 py-2 text-center font-mono text-xs text-muted-foreground">{label}</figcaption>
     </figure>
   );
 }
 
 function OutputStage() {
-  const [sel, setSel] = useState<Tile | null>(sampleTiles[5] ?? null);
+  const [sel, setSel] = useState<Tile | null>(sampleTiles[1] ?? null);
   return (
     <div className="grid h-full w-full grid-cols-[minmax(0,1fr)_auto] gap-x-[clamp(1.5rem,3vw,3rem)]">
       <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-6">
@@ -355,9 +320,9 @@ function OutputStage() {
           <span aria-hidden />
           <SelectedTile sel={sel} />
         </div>
-        <div className="grid min-h-0 grid-cols-2 gap-4 pb-8">
-          <Slot kind="source" fill />
-          <Slot kind="generated" fill />
+        <div className="grid min-h-0 grid-cols-2 content-center items-start gap-4 pb-8">
+          <Slot kind="source" />
+          <Slot kind="generated" />
         </div>
       </div>
       <TileGrid sel={sel} onSelect={setSel} pinned />
@@ -366,7 +331,7 @@ function OutputStage() {
 }
 
 function OutputStatic() {
-  const [sel, setSel] = useState<Tile | null>(sampleTiles[5] ?? null);
+  const [sel, setSel] = useState<Tile | null>(sampleTiles[1] ?? null);
   return (
     <>
       <Reveal className="reading">
