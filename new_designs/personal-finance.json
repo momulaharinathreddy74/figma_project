@@ -1,0 +1,6517 @@
+{
+ "type": "FRAME",
+ "id": "1:4151",
+ "name": "Personal finance dashboard",
+ "x": 0,
+ "y": 0,
+ "width": 1440,
+ "height": 1112,
+ "absoluteBoundingBox": {
+  "x": 0,
+  "y": 0,
+  "width": 1440,
+  "height": 1112
+ },
+ "fills": [
+  {
+   "type": "SOLID",
+   "color": {
+    "r": 0.949,
+    "g": 0.969,
+    "b": 0.965
+   },
+   "opacity": 1.0,
+   "visible": true
+  }
+ ],
+ "strokes": [],
+ "opacity": 1,
+ "visible": true,
+ "clipsContent": true,
+ "children": [
+  {
+   "type": "FRAME",
+   "id": "1:4006",
+   "name": "Header",
+   "x": 0,
+   "y": 0,
+   "width": 1440,
+   "height": 72,
+   "absoluteBoundingBox": {
+    "x": 0,
+    "y": 0,
+    "width": 1440,
+    "height": 72
+   },
+   "fills": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 0.06,
+      "g": 0.18,
+      "b": 0.17
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokes": [],
+   "strokeWeight": 1,
+   "opacity": 1,
+   "visible": true,
+   "clipsContent": true,
+   "children": [
+    {
+     "type": "TEXT",
+     "id": "1:4001",
+     "name": "Tidewise",
+     "x": 40,
+     "y": 22,
+     "width": 85,
+     "height": 26,
+     "absoluteBoundingBox": {
+      "x": 40,
+      "y": 22,
+      "width": 85,
+      "height": 26
+     },
+     "characters": "Tidewise",
+     "fontSize": 20,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 1,
+        "g": 1,
+        "b": 1
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4002",
+     "name": "Accounts",
+     "x": 300,
+     "y": 26,
+     "width": 58,
+     "height": 17,
+     "absoluteBoundingBox": {
+      "x": 300,
+      "y": 26,
+      "width": 58,
+      "height": 17
+     },
+     "characters": "Accounts",
+     "fontSize": 13,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 1,
+        "g": 1,
+        "b": 1
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4003",
+     "name": "Spending",
+     "x": 392,
+     "y": 26,
+     "width": 57,
+     "height": 17,
+     "absoluteBoundingBox": {
+      "x": 392,
+      "y": 26,
+      "width": 57,
+      "height": 17
+     },
+     "characters": "Spending",
+     "fontSize": 13,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.7,
+        "g": 0.8,
+        "b": 0.79
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4004",
+     "name": "Goals",
+     "x": 480,
+     "y": 26,
+     "width": 36,
+     "height": 17,
+     "absoluteBoundingBox": {
+      "x": 480,
+      "y": 26,
+      "width": 36,
+      "height": 17
+     },
+     "characters": "Goals",
+     "fontSize": 13,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.7,
+        "g": 0.8,
+        "b": 0.79
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4005",
+     "name": "Jamie Park · demo data",
+     "x": 1260,
+     "y": 26,
+     "width": 140,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 1260,
+      "y": 26,
+      "width": 140,
+      "height": 16
+     },
+     "characters": "Jamie Park · demo data",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.7,
+        "g": 0.8,
+        "b": 0.79
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    }
+   ]
+  },
+  {
+   "type": "TEXT",
+   "id": "1:4007",
+   "name": "Money overview",
+   "x": 40,
+   "y": 104,
+   "width": 213,
+   "height": 36,
+   "absoluteBoundingBox": {
+    "x": 40,
+    "y": 104,
+    "width": 213,
+    "height": 36
+   },
+   "characters": "Money overview",
+   "fontSize": 28,
+   "fontWeight": 600,
+   "fontName": {
+    "family": "Inter",
+    "style": "Regular"
+   },
+   "fills": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 0.06,
+      "g": 0.18,
+      "b": 0.17
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokes": [],
+   "textAlignHorizontal": "LEFT",
+   "textAlignVertical": "TOP",
+   "textCase": "ORIGINAL",
+   "lineHeight": {
+    "unit": "PERCENT",
+    "value": 130
+   },
+   "letterSpacing": {
+    "unit": "PERCENT",
+    "value": 0
+   },
+   "opacity": 1,
+   "visible": true
+  },
+  {
+   "type": "TEXT",
+   "id": "1:4008",
+   "name": "Invented personal financ",
+   "x": 40,
+   "y": 144,
+   "width": 295,
+   "height": 17,
+   "absoluteBoundingBox": {
+    "x": 40,
+    "y": 144,
+    "width": 295,
+    "height": 17
+   },
+   "characters": "Invented personal finance figures, October 2026",
+   "fontSize": 13,
+   "fontWeight": 400,
+   "fontName": {
+    "family": "Inter",
+    "style": "Regular"
+   },
+   "fills": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 0.4,
+      "g": 0.5,
+      "b": 0.49
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokes": [],
+   "textAlignHorizontal": "LEFT",
+   "textAlignVertical": "TOP",
+   "textCase": "ORIGINAL",
+   "lineHeight": {
+    "unit": "PERCENT",
+    "value": 130
+   },
+   "letterSpacing": {
+    "unit": "PERCENT",
+    "value": 0
+   },
+   "opacity": 1,
+   "visible": true
+  },
+  {
+   "type": "FRAME",
+   "id": "1:4015",
+   "name": "Filters",
+   "x": 40,
+   "y": 168,
+   "width": 360,
+   "height": 34,
+   "absoluteBoundingBox": {
+    "x": 40,
+    "y": 168,
+    "width": 360,
+    "height": 34
+   },
+   "fills": [],
+   "strokes": [],
+   "strokeWeight": 1,
+   "opacity": 1,
+   "visible": true,
+   "clipsContent": true,
+   "children": [
+    {
+     "type": "FRAME",
+     "id": "1:4010",
+     "name": "Filter",
+     "x": 40,
+     "y": 168,
+     "width": 113,
+     "height": 34,
+     "absoluteBoundingBox": {
+      "x": 40,
+      "y": 168,
+      "width": 113,
+      "height": 34
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 1,
+        "g": 1,
+        "b": 1
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.86,
+        "g": 0.91,
+        "b": 0.9
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokeWeight": 1,
+     "opacity": 1,
+     "visible": true,
+     "clipsContent": true,
+     "children": [
+      {
+       "type": "TEXT",
+       "id": "1:4009",
+       "name": "October 2026",
+       "x": 56,
+       "y": 178,
+       "width": 79,
+       "height": 16,
+       "absoluteBoundingBox": {
+        "x": 56,
+        "y": 178,
+        "width": 79,
+        "height": 16
+       },
+       "characters": "October 2026",
+       "fontSize": 12,
+       "fontWeight": 500,
+       "fontName": {
+        "family": "Inter",
+        "style": "Regular"
+       },
+       "fills": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 0.06,
+          "g": 0.18,
+          "b": 0.17
+         },
+         "opacity": 1.0,
+         "visible": true
+        }
+       ],
+       "strokes": [],
+       "textAlignHorizontal": "LEFT",
+       "textAlignVertical": "TOP",
+       "textCase": "ORIGINAL",
+       "lineHeight": {
+        "unit": "PERCENT",
+        "value": 130
+       },
+       "letterSpacing": {
+        "unit": "PERCENT",
+        "value": 0
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "cornerRadius": 17
+    },
+    {
+     "type": "FRAME",
+     "id": "1:4012",
+     "name": "Filter",
+     "x": 163,
+     "y": 168,
+     "width": 105,
+     "height": 34,
+     "absoluteBoundingBox": {
+      "x": 163,
+      "y": 168,
+      "width": 105,
+      "height": 34
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 1,
+        "g": 1,
+        "b": 1
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.86,
+        "g": 0.91,
+        "b": 0.9
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokeWeight": 1,
+     "opacity": 1,
+     "visible": true,
+     "clipsContent": true,
+     "children": [
+      {
+       "type": "TEXT",
+       "id": "1:4011",
+       "name": "All accounts",
+       "x": 179,
+       "y": 178,
+       "width": 71,
+       "height": 16,
+       "absoluteBoundingBox": {
+        "x": 179,
+        "y": 178,
+        "width": 71,
+        "height": 16
+       },
+       "characters": "All accounts",
+       "fontSize": 12,
+       "fontWeight": 500,
+       "fontName": {
+        "family": "Inter",
+        "style": "Regular"
+       },
+       "fills": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 0.06,
+          "g": 0.18,
+          "b": 0.17
+         },
+         "opacity": 1.0,
+         "visible": true
+        }
+       ],
+       "strokes": [],
+       "textAlignHorizontal": "LEFT",
+       "textAlignVertical": "TOP",
+       "textCase": "ORIGINAL",
+       "lineHeight": {
+        "unit": "PERCENT",
+        "value": 130
+       },
+       "letterSpacing": {
+        "unit": "PERCENT",
+        "value": 0
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "cornerRadius": 17
+    },
+    {
+     "type": "FRAME",
+     "id": "1:4014",
+     "name": "Filter",
+     "x": 278,
+     "y": 168,
+     "width": 112,
+     "height": 34,
+     "absoluteBoundingBox": {
+      "x": 278,
+      "y": 168,
+      "width": 112,
+      "height": 34
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 1,
+        "g": 1,
+        "b": 1
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.86,
+        "g": 0.91,
+        "b": 0.9
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokeWeight": 1,
+     "opacity": 1,
+     "visible": true,
+     "clipsContent": true,
+     "children": [
+      {
+       "type": "TEXT",
+       "id": "1:4013",
+       "name": "All categories",
+       "x": 294,
+       "y": 178,
+       "width": 78,
+       "height": 16,
+       "absoluteBoundingBox": {
+        "x": 294,
+        "y": 178,
+        "width": 78,
+        "height": 16
+       },
+       "characters": "All categories",
+       "fontSize": 12,
+       "fontWeight": 500,
+       "fontName": {
+        "family": "Inter",
+        "style": "Regular"
+       },
+       "fills": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 0.06,
+          "g": 0.18,
+          "b": 0.17
+         },
+         "opacity": 1.0,
+         "visible": true
+        }
+       ],
+       "strokes": [],
+       "textAlignHorizontal": "LEFT",
+       "textAlignVertical": "TOP",
+       "textCase": "ORIGINAL",
+       "lineHeight": {
+        "unit": "PERCENT",
+        "value": 130
+       },
+       "letterSpacing": {
+        "unit": "PERCENT",
+        "value": 0
+       },
+       "opacity": 1,
+       "visible": true
+      }
+     ],
+     "cornerRadius": 17
+    }
+   ]
+  },
+  {
+   "type": "FRAME",
+   "id": "1:4019",
+   "name": "KPI Total balance",
+   "x": 40,
+   "y": 222,
+   "width": 325,
+   "height": 112,
+   "absoluteBoundingBox": {
+    "x": 40,
+    "y": 222,
+    "width": 325,
+    "height": 112
+   },
+   "fills": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 0.05,
+      "g": 0.5,
+      "b": 0.45
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokes": [],
+   "strokeWeight": 1,
+   "opacity": 1,
+   "visible": true,
+   "clipsContent": true,
+   "children": [
+    {
+     "type": "TEXT",
+     "id": "1:4016",
+     "name": "Total balance",
+     "x": 60,
+     "y": 240,
+     "width": 78,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 60,
+      "y": 240,
+      "width": 78,
+      "height": 16
+     },
+     "characters": "Total balance",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.8,
+        "g": 0.82,
+        "b": 0.86
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4017",
+     "name": "$24,860",
+     "x": 60,
+     "y": 262,
+     "width": 119,
+     "height": 39,
+     "absoluteBoundingBox": {
+      "x": 60,
+      "y": 262,
+      "width": 119,
+      "height": 39
+     },
+     "characters": "$24,860",
+     "fontSize": 30,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 1,
+        "g": 1,
+        "b": 1
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4018",
+     "name": "↑ $1,240 this month",
+     "x": 60,
+     "y": 306,
+     "width": 106,
+     "height": 14,
+     "absoluteBoundingBox": {
+      "x": 60,
+      "y": 306,
+      "width": 106,
+      "height": 14
+     },
+     "characters": "↑ $1,240 this month",
+     "fontSize": 11,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.8,
+        "g": 0.95,
+        "b": 0.92
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    }
+   ],
+   "cornerRadius": 10
+  },
+  {
+   "type": "FRAME",
+   "id": "1:4023",
+   "name": "KPI Income",
+   "x": 385,
+   "y": 222,
+   "width": 325,
+   "height": 112,
+   "absoluteBoundingBox": {
+    "x": 385,
+    "y": 222,
+    "width": 325,
+    "height": 112
+   },
+   "fills": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 1,
+      "g": 1,
+      "b": 1
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokes": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 0.86,
+      "g": 0.91,
+      "b": 0.9
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokeWeight": 1,
+   "opacity": 1,
+   "visible": true,
+   "clipsContent": true,
+   "children": [
+    {
+     "type": "TEXT",
+     "id": "1:4020",
+     "name": "Income",
+     "x": 405,
+     "y": 240,
+     "width": 42,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 405,
+      "y": 240,
+      "width": 42,
+      "height": 16
+     },
+     "characters": "Income",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4021",
+     "name": "$6,400",
+     "x": 405,
+     "y": 262,
+     "width": 101,
+     "height": 39,
+     "absoluteBoundingBox": {
+      "x": 405,
+      "y": 262,
+      "width": 101,
+      "height": 39
+     },
+     "characters": "$6,400",
+     "fontSize": 30,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4022",
+     "name": "On track",
+     "x": 405,
+     "y": 306,
+     "width": 45,
+     "height": 14,
+     "absoluteBoundingBox": {
+      "x": 405,
+      "y": 306,
+      "width": 45,
+      "height": 14
+     },
+     "characters": "On track",
+     "fontSize": 11,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.12,
+        "g": 0.6,
+        "b": 0.4
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    }
+   ],
+   "cornerRadius": 10
+  },
+  {
+   "type": "FRAME",
+   "id": "1:4027",
+   "name": "KPI Spending",
+   "x": 730,
+   "y": 222,
+   "width": 325,
+   "height": 112,
+   "absoluteBoundingBox": {
+    "x": 730,
+    "y": 222,
+    "width": 325,
+    "height": 112
+   },
+   "fills": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 1,
+      "g": 1,
+      "b": 1
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokes": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 0.86,
+      "g": 0.91,
+      "b": 0.9
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokeWeight": 1,
+   "opacity": 1,
+   "visible": true,
+   "clipsContent": true,
+   "children": [
+    {
+     "type": "TEXT",
+     "id": "1:4024",
+     "name": "Spending",
+     "x": 750,
+     "y": 240,
+     "width": 53,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 750,
+      "y": 240,
+      "width": 53,
+      "height": 16
+     },
+     "characters": "Spending",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4025",
+     "name": "$3,975",
+     "x": 750,
+     "y": 262,
+     "width": 101,
+     "height": 39,
+     "absoluteBoundingBox": {
+      "x": 750,
+      "y": 262,
+      "width": 101,
+      "height": 39
+     },
+     "characters": "$3,975",
+     "fontSize": 30,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4026",
+     "name": "↑ 8% vs September",
+     "x": 750,
+     "y": 306,
+     "width": 99,
+     "height": 14,
+     "absoluteBoundingBox": {
+      "x": 750,
+      "y": 306,
+      "width": 99,
+      "height": 14
+     },
+     "characters": "↑ 8% vs September",
+     "fontSize": 11,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.85,
+        "g": 0.3,
+        "b": 0.3
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    }
+   ],
+   "cornerRadius": 10
+  },
+  {
+   "type": "FRAME",
+   "id": "1:4031",
+   "name": "KPI Saved",
+   "x": 1075,
+   "y": 222,
+   "width": 325,
+   "height": 112,
+   "absoluteBoundingBox": {
+    "x": 1075,
+    "y": 222,
+    "width": 325,
+    "height": 112
+   },
+   "fills": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 1,
+      "g": 1,
+      "b": 1
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokes": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 0.86,
+      "g": 0.91,
+      "b": 0.9
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokeWeight": 1,
+   "opacity": 1,
+   "visible": true,
+   "clipsContent": true,
+   "children": [
+    {
+     "type": "TEXT",
+     "id": "1:4028",
+     "name": "Saved",
+     "x": 1095,
+     "y": 240,
+     "width": 37,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 1095,
+      "y": 240,
+      "width": 37,
+      "height": 16
+     },
+     "characters": "Saved",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4029",
+     "name": "$2,425",
+     "x": 1095,
+     "y": 262,
+     "width": 101,
+     "height": 39,
+     "absoluteBoundingBox": {
+      "x": 1095,
+      "y": 262,
+      "width": 101,
+      "height": 39
+     },
+     "characters": "$2,425",
+     "fontSize": 30,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4030",
+     "name": "38% of income",
+     "x": 1095,
+     "y": 306,
+     "width": 76,
+     "height": 14,
+     "absoluteBoundingBox": {
+      "x": 1095,
+      "y": 306,
+      "width": 76,
+      "height": 14
+     },
+     "characters": "38% of income",
+     "fontSize": 11,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.12,
+        "g": 0.6,
+        "b": 0.4
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    }
+   ],
+   "cornerRadius": 10
+  },
+  {
+   "type": "FRAME",
+   "id": "1:4061",
+   "name": "Spending trend",
+   "x": 40,
+   "y": 358,
+   "width": 840,
+   "height": 320,
+   "absoluteBoundingBox": {
+    "x": 40,
+    "y": 358,
+    "width": 840,
+    "height": 320
+   },
+   "fills": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 1,
+      "g": 1,
+      "b": 1
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokes": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 0.86,
+      "g": 0.91,
+      "b": 0.9
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokeWeight": 1,
+   "opacity": 1,
+   "visible": true,
+   "clipsContent": true,
+   "children": [
+    {
+     "type": "TEXT",
+     "id": "1:4032",
+     "name": "Spending trend",
+     "x": 64,
+     "y": 378,
+     "width": 114,
+     "height": 21,
+     "absoluteBoundingBox": {
+      "x": 64,
+      "y": 378,
+      "width": 114,
+      "height": 21
+     },
+     "characters": "Spending trend",
+     "fontSize": 16,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4033",
+     "name": "Dollars per week",
+     "x": 64,
+     "y": 402,
+     "width": 87,
+     "height": 14,
+     "absoluteBoundingBox": {
+      "x": 64,
+      "y": 402,
+      "width": 87,
+      "height": 14
+     },
+     "characters": "Dollars per week",
+     "fontSize": 11,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "RECTANGLE",
+     "id": "1:4034",
+     "name": "Rectangle",
+     "x": 92,
+     "y": 644.0,
+     "width": 760,
+     "height": 1,
+     "absoluteBoundingBox": {
+      "x": 92,
+      "y": 644.0,
+      "width": 760,
+      "height": 1
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.86,
+        "g": 0.91,
+        "b": 0.9
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4035",
+     "name": "0",
+     "x": 74,
+     "y": 637.0,
+     "width": 8,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 74,
+      "y": 637.0,
+      "width": 8,
+      "height": 13
+     },
+     "characters": "0",
+     "fontSize": 10,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "RECTANGLE",
+     "id": "1:4036",
+     "name": "Rectangle",
+     "x": 92,
+     "y": 592.0,
+     "width": 760,
+     "height": 1,
+     "absoluteBoundingBox": {
+      "x": 92,
+      "y": 592.0,
+      "width": 760,
+      "height": 1
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.86,
+        "g": 0.91,
+        "b": 0.9
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4037",
+     "name": "309",
+     "x": 62,
+     "y": 585.0,
+     "width": 20,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 62,
+      "y": 585.0,
+      "width": 20,
+      "height": 13
+     },
+     "characters": "309",
+     "fontSize": 10,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "RECTANGLE",
+     "id": "1:4038",
+     "name": "Rectangle",
+     "x": 92,
+     "y": 540.0,
+     "width": 760,
+     "height": 1,
+     "absoluteBoundingBox": {
+      "x": 92,
+      "y": 540.0,
+      "width": 760,
+      "height": 1
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.86,
+        "g": 0.91,
+        "b": 0.9
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4039",
+     "name": "618",
+     "x": 62,
+     "y": 533.0,
+     "width": 20,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 62,
+      "y": 533.0,
+      "width": 20,
+      "height": 13
+     },
+     "characters": "618",
+     "fontSize": 10,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "RECTANGLE",
+     "id": "1:4040",
+     "name": "Rectangle",
+     "x": 92,
+     "y": 488.0,
+     "width": 760,
+     "height": 1,
+     "absoluteBoundingBox": {
+      "x": 92,
+      "y": 488.0,
+      "width": 760,
+      "height": 1
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.86,
+        "g": 0.91,
+        "b": 0.9
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4041",
+     "name": "927",
+     "x": 62,
+     "y": 481.0,
+     "width": 20,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 62,
+      "y": 481.0,
+      "width": 20,
+      "height": 13
+     },
+     "characters": "927",
+     "fontSize": 10,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "RECTANGLE",
+     "id": "1:4042",
+     "name": "Rectangle",
+     "x": 92,
+     "y": 436.0,
+     "width": 760,
+     "height": 1,
+     "absoluteBoundingBox": {
+      "x": 92,
+      "y": 436.0,
+      "width": 760,
+      "height": 1
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.86,
+        "g": 0.91,
+        "b": 0.9
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4043",
+     "name": "1236",
+     "x": 56,
+     "y": 429.0,
+     "width": 26,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 56,
+      "y": 429.0,
+      "width": 26,
+      "height": 13
+     },
+     "characters": "1236",
+     "fontSize": 10,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4044",
+     "name": "W1",
+     "x": 94.0,
+     "y": 654,
+     "width": 18,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 94.0,
+      "y": 654,
+      "width": 18,
+      "height": 13
+     },
+     "characters": "W1",
+     "fontSize": 10,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4045",
+     "name": "W2",
+     "x": 199.14285714285714,
+     "y": 654,
+     "width": 18,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 199.14285714285714,
+      "y": 654,
+      "width": 18,
+      "height": 13
+     },
+     "characters": "W2",
+     "fontSize": 10,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4046",
+     "name": "W3",
+     "x": 304.2857142857143,
+     "y": 654,
+     "width": 18,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 304.2857142857143,
+      "y": 654,
+      "width": 18,
+      "height": 13
+     },
+     "characters": "W3",
+     "fontSize": 10,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4047",
+     "name": "W4",
+     "x": 409.42857142857144,
+     "y": 654,
+     "width": 18,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 409.42857142857144,
+      "y": 654,
+      "width": 18,
+      "height": 13
+     },
+     "characters": "W4",
+     "fontSize": 10,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4048",
+     "name": "W5",
+     "x": 514.5714285714286,
+     "y": 654,
+     "width": 18,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 514.5714285714286,
+      "y": 654,
+      "width": 18,
+      "height": 13
+     },
+     "characters": "W5",
+     "fontSize": 10,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4049",
+     "name": "W6",
+     "x": 619.7142857142857,
+     "y": 654,
+     "width": 18,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 619.7142857142857,
+      "y": 654,
+      "width": 18,
+      "height": 13
+     },
+     "characters": "W6",
+     "fontSize": 10,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4050",
+     "name": "W7",
+     "x": 724.8571428571429,
+     "y": 654,
+     "width": 18,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 724.8571428571429,
+      "y": 654,
+      "width": 18,
+      "height": 13
+     },
+     "characters": "W7",
+     "fontSize": 10,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4051",
+     "name": "W8",
+     "x": 830.0,
+     "y": 654,
+     "width": 18,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 830.0,
+      "y": 654,
+      "width": 18,
+      "height": 13
+     },
+     "characters": "W8",
+     "fontSize": 10,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "VECTOR",
+     "id": "1:4052",
+     "name": "Line",
+     "x": 104.0,
+     "y": 463.1304347826087,
+     "width": 736.0,
+     "height": 52.9989888776542,
+     "absoluteBoundingBox": {
+      "x": 104.0,
+      "y": 463.1304347826087,
+      "width": 736.0,
+      "height": 52.9989888776542
+     },
+     "fills": [],
+     "strokes": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.05,
+        "g": 0.5,
+        "b": 0.45
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokeWeight": 3,
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "ELLIPSE",
+     "id": "1:4053",
+     "name": "Ellipse",
+     "x": 101.0,
+     "y": 503.03437815975735,
+     "width": 6,
+     "height": 6,
+     "absoluteBoundingBox": {
+      "x": 101.0,
+      "y": 503.03437815975735,
+      "width": 6,
+      "height": 6
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.05,
+        "g": 0.5,
+        "b": 0.45
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "ELLIPSE",
+     "id": "1:4054",
+     "name": "Ellipse",
+     "x": 206.14285714285714,
+     "y": 482.84428715874617,
+     "width": 6,
+     "height": 6,
+     "absoluteBoundingBox": {
+      "x": 206.14285714285714,
+      "y": 482.84428715874617,
+      "width": 6,
+      "height": 6
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.05,
+        "g": 0.5,
+        "b": 0.45
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "ELLIPSE",
+     "id": "1:4055",
+     "name": "Ellipse",
+     "x": 311.2857142857143,
+     "y": 513.1294236602629,
+     "width": 6,
+     "height": 6,
+     "absoluteBoundingBox": {
+      "x": 311.2857142857143,
+      "y": 513.1294236602629,
+      "width": 6,
+      "height": 6
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.05,
+        "g": 0.5,
+        "b": 0.45
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "ELLIPSE",
+     "id": "1:4056",
+     "name": "Ellipse",
+     "x": 416.42857142857144,
+     "y": 469.38422649140546,
+     "width": 6,
+     "height": 6,
+     "absoluteBoundingBox": {
+      "x": 416.42857142857144,
+      "y": 469.38422649140546,
+      "width": 6,
+      "height": 6
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.05,
+        "g": 0.5,
+        "b": 0.45
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "ELLIPSE",
+     "id": "1:4057",
+     "name": "Ellipse",
+     "x": 521.5714285714286,
+     "y": 492.93933265925176,
+     "width": 6,
+     "height": 6,
+     "absoluteBoundingBox": {
+      "x": 521.5714285714286,
+      "y": 492.93933265925176,
+      "width": 6,
+      "height": 6
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.05,
+        "g": 0.5,
+        "b": 0.45
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "ELLIPSE",
+     "id": "1:4058",
+     "name": "Ellipse",
+     "x": 626.7142857142857,
+     "y": 474.4317492416583,
+     "width": 6,
+     "height": 6,
+     "absoluteBoundingBox": {
+      "x": 626.7142857142857,
+      "y": 474.4317492416583,
+      "width": 6,
+      "height": 6
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.05,
+        "g": 0.5,
+        "b": 0.45
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "ELLIPSE",
+     "id": "1:4059",
+     "name": "Ellipse",
+     "x": 731.8571428571429,
+     "y": 487.891809908999,
+     "width": 6,
+     "height": 6,
+     "absoluteBoundingBox": {
+      "x": 731.8571428571429,
+      "y": 487.891809908999,
+      "width": 6,
+      "height": 6
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.05,
+        "g": 0.5,
+        "b": 0.45
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "ELLIPSE",
+     "id": "1:4060",
+     "name": "Ellipse",
+     "x": 837.0,
+     "y": 460.1304347826087,
+     "width": 6,
+     "height": 6,
+     "absoluteBoundingBox": {
+      "x": 837.0,
+      "y": 460.1304347826087,
+      "width": 6,
+      "height": 6
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.05,
+        "g": 0.5,
+        "b": 0.45
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    }
+   ],
+   "cornerRadius": 10
+  },
+  {
+   "type": "FRAME",
+   "id": "1:4083",
+   "name": "By category",
+   "x": 904,
+   "y": 358,
+   "width": 496,
+   "height": 320,
+   "absoluteBoundingBox": {
+    "x": 904,
+    "y": 358,
+    "width": 496,
+    "height": 320
+   },
+   "fills": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 1,
+      "g": 1,
+      "b": 1
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokes": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 0.86,
+      "g": 0.91,
+      "b": 0.9
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokeWeight": 1,
+   "opacity": 1,
+   "visible": true,
+   "clipsContent": true,
+   "children": [
+    {
+     "type": "TEXT",
+     "id": "1:4069",
+     "name": "By category",
+     "x": 928,
+     "y": 378,
+     "width": 91,
+     "height": 21,
+     "absoluteBoundingBox": {
+      "x": 928,
+      "y": 378,
+      "width": 91,
+      "height": 21
+     },
+     "characters": "By category",
+     "fontSize": 16,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4070",
+     "name": "Share of this month",
+     "x": 928,
+     "y": 402,
+     "width": 103,
+     "height": 14,
+     "absoluteBoundingBox": {
+      "x": 928,
+      "y": 402,
+      "width": 103,
+      "height": 14
+     },
+     "characters": "Share of this month",
+     "fontSize": 11,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "FRAME",
+     "id": "1:4068",
+     "name": "Donut",
+     "x": 932,
+     "y": 434,
+     "width": 168,
+     "height": 168,
+     "absoluteBoundingBox": {
+      "x": 932,
+      "y": 434,
+      "width": 168,
+      "height": 168
+     },
+     "fills": [],
+     "strokes": [],
+     "strokeWeight": 1,
+     "opacity": 1,
+     "visible": true,
+     "clipsContent": true,
+     "children": [
+      {
+       "type": "TEXT",
+       "id": "1:4062",
+       "name": "$3.9k",
+       "x": 932,
+       "y": 500.0,
+       "width": 168,
+       "height": 30,
+       "absoluteBoundingBox": {
+        "x": 932,
+        "y": 500.0,
+        "width": 168,
+        "height": 30
+       },
+       "characters": "$3.9k",
+       "fontSize": 24,
+       "fontWeight": 600,
+       "fontName": {
+        "family": "Inter",
+        "style": "Regular"
+       },
+       "fills": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 0.06,
+          "g": 0.18,
+          "b": 0.17
+         },
+         "opacity": 1.0,
+         "visible": true
+        }
+       ],
+       "strokes": [],
+       "textAlignHorizontal": "CENTER",
+       "textAlignVertical": "TOP",
+       "textCase": "ORIGINAL",
+       "lineHeight": {
+        "unit": "PERCENT",
+        "value": 130
+       },
+       "letterSpacing": {
+        "unit": "PERCENT",
+        "value": 0
+       },
+       "opacity": 1,
+       "visible": true
+      },
+      {
+       "type": "TEXT",
+       "id": "1:4063",
+       "name": "total",
+       "x": 932,
+       "y": 530.0,
+       "width": 168,
+       "height": 14,
+       "absoluteBoundingBox": {
+        "x": 932,
+        "y": 530.0,
+        "width": 168,
+        "height": 14
+       },
+       "characters": "total",
+       "fontSize": 10,
+       "fontWeight": 400,
+       "fontName": {
+        "family": "Inter",
+        "style": "Regular"
+       },
+       "fills": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 0.4,
+          "g": 0.5,
+          "b": 0.49
+         },
+         "opacity": 1.0,
+         "visible": true
+        }
+       ],
+       "strokes": [],
+       "textAlignHorizontal": "CENTER",
+       "textAlignVertical": "TOP",
+       "textCase": "ORIGINAL",
+       "lineHeight": {
+        "unit": "PERCENT",
+        "value": 130
+       },
+       "letterSpacing": {
+        "unit": "PERCENT",
+        "value": 0
+       },
+       "opacity": 1,
+       "visible": true
+      },
+      {
+       "type": "ELLIPSE",
+       "id": "1:4064",
+       "name": "Ellipse",
+       "x": 932,
+       "y": 434,
+       "width": 168,
+       "height": 168,
+       "absoluteBoundingBox": {
+        "x": 932,
+        "y": 434,
+        "width": 168,
+        "height": 168
+       },
+       "fills": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 0.8,
+          "g": 0.9,
+          "b": 0.88
+         },
+         "opacity": 1.0,
+         "visible": true
+        }
+       ],
+       "strokes": [],
+       "opacity": 1,
+       "visible": true
+      },
+      {
+       "type": "ELLIPSE",
+       "id": "1:4065",
+       "name": "Ellipse",
+       "x": 932,
+       "y": 434,
+       "width": 168,
+       "height": 168,
+       "absoluteBoundingBox": {
+        "x": 932,
+        "y": 434,
+        "width": 168,
+        "height": 168
+       },
+       "fills": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 0.12,
+          "g": 0.3,
+          "b": 0.3
+         },
+         "opacity": 1.0,
+         "visible": true
+        }
+       ],
+       "strokes": [],
+       "opacity": 1,
+       "visible": true
+      },
+      {
+       "type": "ELLIPSE",
+       "id": "1:4066",
+       "name": "Ellipse",
+       "x": 932,
+       "y": 434,
+       "width": 168,
+       "height": 168,
+       "absoluteBoundingBox": {
+        "x": 932,
+        "y": 434,
+        "width": 168,
+        "height": 168
+       },
+       "fills": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 0.55,
+          "g": 0.8,
+          "b": 0.76
+         },
+         "opacity": 1.0,
+         "visible": true
+        }
+       ],
+       "strokes": [],
+       "opacity": 1,
+       "visible": true
+      },
+      {
+       "type": "ELLIPSE",
+       "id": "1:4067",
+       "name": "Ellipse",
+       "x": 932,
+       "y": 434,
+       "width": 168,
+       "height": 168,
+       "absoluteBoundingBox": {
+        "x": 932,
+        "y": 434,
+        "width": 168,
+        "height": 168
+       },
+       "fills": [
+        {
+         "type": "SOLID",
+         "color": {
+          "r": 0.05,
+          "g": 0.5,
+          "b": 0.45
+         },
+         "opacity": 1.0,
+         "visible": true
+        }
+       ],
+       "strokes": [],
+       "opacity": 1,
+       "visible": true
+      }
+     ]
+    },
+    {
+     "type": "ELLIPSE",
+     "id": "1:4071",
+     "name": "Ellipse",
+     "x": 1124,
+     "y": 445,
+     "width": 8,
+     "height": 8,
+     "absoluteBoundingBox": {
+      "x": 1124,
+      "y": 445,
+      "width": 8,
+      "height": 8
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.05,
+        "g": 0.5,
+        "b": 0.45
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4072",
+     "name": "Housing",
+     "x": 1140,
+     "y": 442,
+     "width": 46,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 1140,
+      "y": 442,
+      "width": 46,
+      "height": 16
+     },
+     "characters": "Housing",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4073",
+     "name": "41%",
+     "x": 1353,
+     "y": 442,
+     "width": 23,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 1353,
+      "y": 442,
+      "width": 23,
+      "height": 16
+     },
+     "characters": "41%",
+     "fontSize": 12,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.165,
+        "g": 0.129,
+        "b": 0.11
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "ELLIPSE",
+     "id": "1:4074",
+     "name": "Ellipse",
+     "x": 1124,
+     "y": 479,
+     "width": 8,
+     "height": 8,
+     "absoluteBoundingBox": {
+      "x": 1124,
+      "y": 479,
+      "width": 8,
+      "height": 8
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.55,
+        "g": 0.8,
+        "b": 0.76
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4075",
+     "name": "Food",
+     "x": 1140,
+     "y": 476,
+     "width": 30,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 1140,
+      "y": 476,
+      "width": 30,
+      "height": 16
+     },
+     "characters": "Food",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4076",
+     "name": "22%",
+     "x": 1353,
+     "y": 476,
+     "width": 23,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 1353,
+      "y": 476,
+      "width": 23,
+      "height": 16
+     },
+     "characters": "22%",
+     "fontSize": 12,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.165,
+        "g": 0.129,
+        "b": 0.11
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "ELLIPSE",
+     "id": "1:4077",
+     "name": "Ellipse",
+     "x": 1124,
+     "y": 513,
+     "width": 8,
+     "height": 8,
+     "absoluteBoundingBox": {
+      "x": 1124,
+      "y": 513,
+      "width": 8,
+      "height": 8
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.12,
+        "g": 0.3,
+        "b": 0.3
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4078",
+     "name": "Transport",
+     "x": 1140,
+     "y": 510,
+     "width": 55,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 1140,
+      "y": 510,
+      "width": 55,
+      "height": 16
+     },
+     "characters": "Transport",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4079",
+     "name": "14%",
+     "x": 1353,
+     "y": 510,
+     "width": 23,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 1353,
+      "y": 510,
+      "width": 23,
+      "height": 16
+     },
+     "characters": "14%",
+     "fontSize": 12,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.165,
+        "g": 0.129,
+        "b": 0.11
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "ELLIPSE",
+     "id": "1:4080",
+     "name": "Ellipse",
+     "x": 1124,
+     "y": 547,
+     "width": 8,
+     "height": 8,
+     "absoluteBoundingBox": {
+      "x": 1124,
+      "y": 547,
+      "width": 8,
+      "height": 8
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.8,
+        "g": 0.9,
+        "b": 0.88
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4081",
+     "name": "Fun",
+     "x": 1140,
+     "y": 544,
+     "width": 23,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 1140,
+      "y": 544,
+      "width": 23,
+      "height": 16
+     },
+     "characters": "Fun",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4082",
+     "name": "23%",
+     "x": 1353,
+     "y": 544,
+     "width": 23,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 1353,
+      "y": 544,
+      "width": 23,
+      "height": 16
+     },
+     "characters": "23%",
+     "fontSize": 12,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.165,
+        "g": 0.129,
+        "b": 0.11
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    }
+   ],
+   "cornerRadius": 10
+  },
+  {
+   "type": "FRAME",
+   "id": "1:4138",
+   "name": "Transactions",
+   "x": 40,
+   "y": 702,
+   "width": 840,
+   "height": 370,
+   "absoluteBoundingBox": {
+    "x": 40,
+    "y": 702,
+    "width": 840,
+    "height": 370
+   },
+   "fills": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 1,
+      "g": 1,
+      "b": 1
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokes": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 0.86,
+      "g": 0.91,
+      "b": 0.9
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokeWeight": 1,
+   "opacity": 1,
+   "visible": true,
+   "clipsContent": true,
+   "children": [
+    {
+     "type": "TEXT",
+     "id": "1:4084",
+     "name": "Transactions",
+     "x": 64,
+     "y": 722,
+     "width": 99,
+     "height": 21,
+     "absoluteBoundingBox": {
+      "x": 64,
+      "y": 722,
+      "width": 99,
+      "height": 21
+     },
+     "characters": "Transactions",
+     "fontSize": 16,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4085",
+     "name": "Latest activity",
+     "x": 64,
+     "y": 746,
+     "width": 77,
+     "height": 14,
+     "absoluteBoundingBox": {
+      "x": 64,
+      "y": 746,
+      "width": 77,
+      "height": 14
+     },
+     "characters": "Latest activity",
+     "fontSize": 11,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "RECTANGLE",
+     "id": "1:4086",
+     "name": "Rectangle",
+     "x": 56,
+     "y": 760,
+     "width": 808,
+     "height": 28,
+     "absoluteBoundingBox": {
+      "x": 56,
+      "y": 760,
+      "width": 808,
+      "height": 28
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.949,
+        "g": 0.969,
+        "b": 0.965
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true,
+     "cornerRadius": 6
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4087",
+     "name": "DATE",
+     "x": 64,
+     "y": 766,
+     "width": 29,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 64,
+      "y": 766,
+      "width": 29,
+      "height": 13
+     },
+     "characters": "DATE",
+     "fontSize": 10,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4088",
+     "name": "MERCHANT",
+     "x": 160,
+     "y": 766,
+     "width": 58,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 160,
+      "y": 766,
+      "width": 58,
+      "height": 13
+     },
+     "characters": "MERCHANT",
+     "fontSize": 10,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4089",
+     "name": "CATEGORY",
+     "x": 420,
+     "y": 766,
+     "width": 56,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 420,
+      "y": 766,
+      "width": 56,
+      "height": 13
+     },
+     "characters": "CATEGORY",
+     "fontSize": 10,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4090",
+     "name": "AMOUNT",
+     "x": 696,
+     "y": 766,
+     "width": 44,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 696,
+      "y": 766,
+      "width": 44,
+      "height": 13
+     },
+     "characters": "AMOUNT",
+     "fontSize": 10,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4091",
+     "name": "STATE",
+     "x": 805,
+     "y": 766,
+     "width": 35,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 805,
+      "y": 766,
+      "width": 35,
+      "height": 13
+     },
+     "characters": "STATE",
+     "fontSize": 10,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4092",
+     "name": "Oct 28",
+     "x": 64,
+     "y": 804,
+     "width": 39,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 64,
+      "y": 804,
+      "width": 39,
+      "height": 16
+     },
+     "characters": "Oct 28",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4093",
+     "name": "Greenleaf Market",
+     "x": 160,
+     "y": 804,
+     "width": 97,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 160,
+      "y": 804,
+      "width": 97,
+      "height": 16
+     },
+     "characters": "Greenleaf Market",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4094",
+     "name": "Food",
+     "x": 420,
+     "y": 804,
+     "width": 30,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 420,
+      "y": 804,
+      "width": 30,
+      "height": 16
+     },
+     "characters": "Food",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4095",
+     "name": "-$84.20",
+     "x": 692,
+     "y": 804,
+     "width": 48,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 692,
+      "y": 804,
+      "width": 48,
+      "height": 16
+     },
+     "characters": "-$84.20",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4096",
+     "name": "Paid",
+     "x": 814,
+     "y": 804,
+     "width": 26,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 814,
+      "y": 804,
+      "width": 26,
+      "height": 16
+     },
+     "characters": "Paid",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.12,
+        "g": 0.6,
+        "b": 0.4
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "RECTANGLE",
+     "id": "1:4097",
+     "name": "Rectangle",
+     "x": 56,
+     "y": 830,
+     "width": 808,
+     "height": 1,
+     "absoluteBoundingBox": {
+      "x": 56,
+      "y": 830,
+      "width": 808,
+      "height": 1
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.86,
+        "g": 0.91,
+        "b": 0.9
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4098",
+     "name": "Oct 27",
+     "x": 64,
+     "y": 840,
+     "width": 39,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 64,
+      "y": 840,
+      "width": 39,
+      "height": 16
+     },
+     "characters": "Oct 27",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4099",
+     "name": "City Transit",
+     "x": 160,
+     "y": 840,
+     "width": 67,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 160,
+      "y": 840,
+      "width": 67,
+      "height": 16
+     },
+     "characters": "City Transit",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4100",
+     "name": "Transport",
+     "x": 420,
+     "y": 840,
+     "width": 55,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 420,
+      "y": 840,
+      "width": 55,
+      "height": 16
+     },
+     "characters": "Transport",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4101",
+     "name": "-$42.00",
+     "x": 692,
+     "y": 840,
+     "width": 48,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 692,
+      "y": 840,
+      "width": 48,
+      "height": 16
+     },
+     "characters": "-$42.00",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4102",
+     "name": "Paid",
+     "x": 814,
+     "y": 840,
+     "width": 26,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 814,
+      "y": 840,
+      "width": 26,
+      "height": 16
+     },
+     "characters": "Paid",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.12,
+        "g": 0.6,
+        "b": 0.4
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "RECTANGLE",
+     "id": "1:4103",
+     "name": "Rectangle",
+     "x": 56,
+     "y": 866,
+     "width": 808,
+     "height": 1,
+     "absoluteBoundingBox": {
+      "x": 56,
+      "y": 866,
+      "width": 808,
+      "height": 1
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.86,
+        "g": 0.91,
+        "b": 0.9
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4104",
+     "name": "Oct 26",
+     "x": 64,
+     "y": 876,
+     "width": 39,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 64,
+      "y": 876,
+      "width": 39,
+      "height": 16
+     },
+     "characters": "Oct 26",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4105",
+     "name": "Harbor Apartments",
+     "x": 160,
+     "y": 876,
+     "width": 106,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 160,
+      "y": 876,
+      "width": 106,
+      "height": 16
+     },
+     "characters": "Harbor Apartments",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4106",
+     "name": "Housing",
+     "x": 420,
+     "y": 876,
+     "width": 46,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 420,
+      "y": 876,
+      "width": 46,
+      "height": 16
+     },
+     "characters": "Housing",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4107",
+     "name": "-$1,640.00",
+     "x": 674,
+     "y": 876,
+     "width": 66,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 674,
+      "y": 876,
+      "width": 66,
+      "height": 16
+     },
+     "characters": "-$1,640.00",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4108",
+     "name": "Paid",
+     "x": 814,
+     "y": 876,
+     "width": 26,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 814,
+      "y": 876,
+      "width": 26,
+      "height": 16
+     },
+     "characters": "Paid",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.12,
+        "g": 0.6,
+        "b": 0.4
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "RECTANGLE",
+     "id": "1:4109",
+     "name": "Rectangle",
+     "x": 56,
+     "y": 902,
+     "width": 808,
+     "height": 1,
+     "absoluteBoundingBox": {
+      "x": 56,
+      "y": 902,
+      "width": 808,
+      "height": 1
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.86,
+        "g": 0.91,
+        "b": 0.9
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4110",
+     "name": "Oct 25",
+     "x": 64,
+     "y": 912,
+     "width": 39,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 64,
+      "y": 912,
+      "width": 39,
+      "height": 16
+     },
+     "characters": "Oct 25",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4111",
+     "name": "Cinema Nova",
+     "x": 160,
+     "y": 912,
+     "width": 76,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 160,
+      "y": 912,
+      "width": 76,
+      "height": 16
+     },
+     "characters": "Cinema Nova",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4112",
+     "name": "Fun",
+     "x": 420,
+     "y": 912,
+     "width": 23,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 420,
+      "y": 912,
+      "width": 23,
+      "height": 16
+     },
+     "characters": "Fun",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4113",
+     "name": "-$36.50",
+     "x": 692,
+     "y": 912,
+     "width": 48,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 692,
+      "y": 912,
+      "width": 48,
+      "height": 16
+     },
+     "characters": "-$36.50",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4114",
+     "name": "Paid",
+     "x": 814,
+     "y": 912,
+     "width": 26,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 814,
+      "y": 912,
+      "width": 26,
+      "height": 16
+     },
+     "characters": "Paid",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.12,
+        "g": 0.6,
+        "b": 0.4
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "RECTANGLE",
+     "id": "1:4115",
+     "name": "Rectangle",
+     "x": 56,
+     "y": 938,
+     "width": 808,
+     "height": 1,
+     "absoluteBoundingBox": {
+      "x": 56,
+      "y": 938,
+      "width": 808,
+      "height": 1
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.86,
+        "g": 0.91,
+        "b": 0.9
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4116",
+     "name": "Oct 24",
+     "x": 64,
+     "y": 948,
+     "width": 39,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 64,
+      "y": 948,
+      "width": 39,
+      "height": 16
+     },
+     "characters": "Oct 24",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4117",
+     "name": "Utility Co.",
+     "x": 160,
+     "y": 948,
+     "width": 56,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 160,
+      "y": 948,
+      "width": 56,
+      "height": 16
+     },
+     "characters": "Utility Co.",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4118",
+     "name": "Housing",
+     "x": 420,
+     "y": 948,
+     "width": 46,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 420,
+      "y": 948,
+      "width": 46,
+      "height": 16
+     },
+     "characters": "Housing",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4119",
+     "name": "-$118.90",
+     "x": 685,
+     "y": 948,
+     "width": 55,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 685,
+      "y": 948,
+      "width": 55,
+      "height": 16
+     },
+     "characters": "-$118.90",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4120",
+     "name": "Overdue",
+     "x": 793,
+     "y": 948,
+     "width": 47,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 793,
+      "y": 948,
+      "width": 47,
+      "height": 16
+     },
+     "characters": "Overdue",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.85,
+        "g": 0.3,
+        "b": 0.3
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "RECTANGLE",
+     "id": "1:4121",
+     "name": "Rectangle",
+     "x": 56,
+     "y": 974,
+     "width": 808,
+     "height": 1,
+     "absoluteBoundingBox": {
+      "x": 56,
+      "y": 974,
+      "width": 808,
+      "height": 1
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.86,
+        "g": 0.91,
+        "b": 0.9
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4122",
+     "name": "Oct 23",
+     "x": 64,
+     "y": 984,
+     "width": 39,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 64,
+      "y": 984,
+      "width": 39,
+      "height": 16
+     },
+     "characters": "Oct 23",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4123",
+     "name": "Corner Bakery",
+     "x": 160,
+     "y": 984,
+     "width": 81,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 160,
+      "y": 984,
+      "width": 81,
+      "height": 16
+     },
+     "characters": "Corner Bakery",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4124",
+     "name": "Food",
+     "x": 420,
+     "y": 984,
+     "width": 30,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 420,
+      "y": 984,
+      "width": 30,
+      "height": 16
+     },
+     "characters": "Food",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4125",
+     "name": "-$12.40",
+     "x": 692,
+     "y": 984,
+     "width": 48,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 692,
+      "y": 984,
+      "width": 48,
+      "height": 16
+     },
+     "characters": "-$12.40",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4126",
+     "name": "Paid",
+     "x": 814,
+     "y": 984,
+     "width": 26,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 814,
+      "y": 984,
+      "width": 26,
+      "height": 16
+     },
+     "characters": "Paid",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.12,
+        "g": 0.6,
+        "b": 0.4
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4127",
+     "name": "Showing 1-6 of 87",
+     "x": 64,
+     "y": 1038,
+     "width": 99,
+     "height": 14,
+     "absoluteBoundingBox": {
+      "x": 64,
+      "y": 1038,
+      "width": 99,
+      "height": 14
+     },
+     "characters": "Showing 1-6 of 87",
+     "fontSize": 11,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "FRAME",
+     "id": "1:4128",
+     "name": "Page",
+     "x": 686,
+     "y": 1032,
+     "width": 28,
+     "height": 28,
+     "absoluteBoundingBox": {
+      "x": 686,
+      "y": 1032,
+      "width": 28,
+      "height": 28
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.05,
+        "g": 0.5,
+        "b": 0.45
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "strokeWeight": 1,
+     "opacity": 1,
+     "visible": true,
+     "clipsContent": true,
+     "children": [],
+     "cornerRadius": 6
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4129",
+     "name": "1",
+     "x": 694,
+     "y": 1039,
+     "width": 9,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 694,
+      "y": 1039,
+      "width": 9,
+      "height": 16
+     },
+     "characters": "1",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 1,
+        "g": 1,
+        "b": 1
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "FRAME",
+     "id": "1:4130",
+     "name": "Page",
+     "x": 720,
+     "y": 1032,
+     "width": 28,
+     "height": 28,
+     "absoluteBoundingBox": {
+      "x": 720,
+      "y": 1032,
+      "width": 28,
+      "height": 28
+     },
+     "fills": [],
+     "strokes": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.86,
+        "g": 0.91,
+        "b": 0.9
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokeWeight": 1,
+     "opacity": 1,
+     "visible": true,
+     "clipsContent": true,
+     "children": [],
+     "cornerRadius": 6
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4131",
+     "name": "2",
+     "x": 728,
+     "y": 1039,
+     "width": 9,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 728,
+      "y": 1039,
+      "width": 9,
+      "height": 16
+     },
+     "characters": "2",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "FRAME",
+     "id": "1:4132",
+     "name": "Page",
+     "x": 754,
+     "y": 1032,
+     "width": 28,
+     "height": 28,
+     "absoluteBoundingBox": {
+      "x": 754,
+      "y": 1032,
+      "width": 28,
+      "height": 28
+     },
+     "fills": [],
+     "strokes": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.86,
+        "g": 0.91,
+        "b": 0.9
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokeWeight": 1,
+     "opacity": 1,
+     "visible": true,
+     "clipsContent": true,
+     "children": [],
+     "cornerRadius": 6
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4133",
+     "name": "3",
+     "x": 762,
+     "y": 1039,
+     "width": 9,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 762,
+      "y": 1039,
+      "width": 9,
+      "height": 16
+     },
+     "characters": "3",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "FRAME",
+     "id": "1:4134",
+     "name": "Page",
+     "x": 788,
+     "y": 1032,
+     "width": 28,
+     "height": 28,
+     "absoluteBoundingBox": {
+      "x": 788,
+      "y": 1032,
+      "width": 28,
+      "height": 28
+     },
+     "fills": [],
+     "strokes": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.86,
+        "g": 0.91,
+        "b": 0.9
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokeWeight": 1,
+     "opacity": 1,
+     "visible": true,
+     "clipsContent": true,
+     "children": [],
+     "cornerRadius": 6
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4135",
+     "name": "…",
+     "x": 796,
+     "y": 1039,
+     "width": 8,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 796,
+      "y": 1039,
+      "width": 8,
+      "height": 16
+     },
+     "characters": "…",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "FRAME",
+     "id": "1:4136",
+     "name": "Page",
+     "x": 822,
+     "y": 1032,
+     "width": 28,
+     "height": 28,
+     "absoluteBoundingBox": {
+      "x": 822,
+      "y": 1032,
+      "width": 28,
+      "height": 28
+     },
+     "fills": [],
+     "strokes": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.86,
+        "g": 0.91,
+        "b": 0.9
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokeWeight": 1,
+     "opacity": 1,
+     "visible": true,
+     "clipsContent": true,
+     "children": [],
+     "cornerRadius": 6
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4137",
+     "name": "15",
+     "x": 830,
+     "y": 1039,
+     "width": 16,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 830,
+      "y": 1039,
+      "width": 16,
+      "height": 16
+     },
+     "characters": "15",
+     "fontSize": 12,
+     "fontWeight": 500,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    }
+   ],
+   "cornerRadius": 10
+  },
+  {
+   "type": "FRAME",
+   "id": "1:4146",
+   "name": "Savings goal",
+   "x": 904,
+   "y": 702,
+   "width": 496,
+   "height": 230,
+   "absoluteBoundingBox": {
+    "x": 904,
+    "y": 702,
+    "width": 496,
+    "height": 230
+   },
+   "fills": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 0.05,
+      "g": 0.5,
+      "b": 0.45
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokes": [],
+   "strokeWeight": 1,
+   "opacity": 1,
+   "visible": true,
+   "clipsContent": true,
+   "children": [
+    {
+     "type": "TEXT",
+     "id": "1:4139",
+     "name": "SAVINGS GOAL",
+     "x": 936,
+     "y": 730,
+     "width": 76,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 936,
+      "y": 730,
+      "width": 76,
+      "height": 13
+     },
+     "characters": "SAVINGS GOAL",
+     "fontSize": 10,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.8,
+        "g": 0.95,
+        "b": 0.92
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 8
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4140",
+     "name": "Emergency fund",
+     "x": 936,
+     "y": 758,
+     "width": 184,
+     "height": 31,
+     "absoluteBoundingBox": {
+      "x": 936,
+      "y": 758,
+      "width": 184,
+      "height": 31
+     },
+     "characters": "Emergency fund",
+     "fontSize": 24,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 1,
+        "g": 1,
+        "b": 1
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4141",
+     "name": "$7,300 of $10,000",
+     "x": 936,
+     "y": 800,
+     "width": 116,
+     "height": 17,
+     "absoluteBoundingBox": {
+      "x": 936,
+      "y": 800,
+      "width": 116,
+      "height": 17
+     },
+     "characters": "$7,300 of $10,000",
+     "fontSize": 13,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.85,
+        "g": 0.96,
+        "b": 0.94
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4142",
+     "name": "73%",
+     "x": 1320,
+     "y": 760,
+     "width": 48,
+     "height": 34,
+     "absoluteBoundingBox": {
+      "x": 1320,
+      "y": 760,
+      "width": 48,
+      "height": 34
+     },
+     "characters": "73%",
+     "fontSize": 26,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 1,
+        "g": 1,
+        "b": 1
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "RIGHT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "RECTANGLE",
+     "id": "1:4143",
+     "name": "Rectangle",
+     "x": 936,
+     "y": 850,
+     "width": 432,
+     "height": 10,
+     "absoluteBoundingBox": {
+      "x": 936,
+      "y": 850,
+      "width": 432,
+      "height": 10
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 1,
+        "g": 1,
+        "b": 1
+       },
+       "opacity": 0.3,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true,
+     "cornerRadius": 5
+    },
+    {
+     "type": "RECTANGLE",
+     "id": "1:4144",
+     "name": "Rectangle",
+     "x": 936,
+     "y": 850,
+     "width": 315.36,
+     "height": 10,
+     "absoluteBoundingBox": {
+      "x": 936,
+      "y": 850,
+      "width": 315.36,
+      "height": 10
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 1,
+        "g": 1,
+        "b": 1
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "opacity": 1,
+     "visible": true,
+     "cornerRadius": 5
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4145",
+     "name": "At this pace you reach i",
+     "x": 936,
+     "y": 880,
+     "width": 214,
+     "height": 16,
+     "absoluteBoundingBox": {
+      "x": 936,
+      "y": 880,
+      "width": 214,
+      "height": 16
+     },
+     "characters": "At this pace you reach it in 5 months.",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.85,
+        "g": 0.96,
+        "b": 0.94
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    }
+   ],
+   "cornerRadius": 10
+  },
+  {
+   "type": "FRAME",
+   "id": "1:4150",
+   "name": "Dining out is up",
+   "x": 904,
+   "y": 956,
+   "width": 496,
+   "height": 140,
+   "absoluteBoundingBox": {
+    "x": 904,
+    "y": 956,
+    "width": 496,
+    "height": 140
+   },
+   "fills": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 1,
+      "g": 1,
+      "b": 1
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokes": [
+    {
+     "type": "SOLID",
+     "color": {
+      "r": 0.86,
+      "g": 0.91,
+      "b": 0.9
+     },
+     "opacity": 1.0,
+     "visible": true
+    }
+   ],
+   "strokeWeight": 1,
+   "opacity": 1,
+   "visible": true,
+   "clipsContent": true,
+   "children": [
+    {
+     "type": "TEXT",
+     "id": "1:4147",
+     "name": "TIP",
+     "x": 928,
+     "y": 978,
+     "width": 18,
+     "height": 13,
+     "absoluteBoundingBox": {
+      "x": 928,
+      "y": 978,
+      "width": 18,
+      "height": 13
+     },
+     "characters": "TIP",
+     "fontSize": 10,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.05,
+        "g": 0.5,
+        "b": 0.45
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 8
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4148",
+     "name": "Dining out is up",
+     "x": 928,
+     "y": 998,
+     "width": 118,
+     "height": 21,
+     "absoluteBoundingBox": {
+      "x": 928,
+      "y": 998,
+      "width": 118,
+      "height": 21
+     },
+     "characters": "Dining out is up",
+     "fontSize": 16,
+     "fontWeight": 600,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.06,
+        "g": 0.18,
+        "b": 0.17
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    },
+    {
+     "type": "TEXT",
+     "id": "1:4149",
+     "name": "You spent 22% more on fo",
+     "x": 928,
+     "y": 1030,
+     "width": 448,
+     "height": 32,
+     "absoluteBoundingBox": {
+      "x": 928,
+      "y": 1030,
+      "width": 448,
+      "height": 32
+     },
+     "characters": "You spent 22% more on food this month, mostly on weekday lunches. Cooking twice a week would save about $90.",
+     "fontSize": 12,
+     "fontWeight": 400,
+     "fontName": {
+      "family": "Inter",
+      "style": "Regular"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "color": {
+        "r": 0.4,
+        "g": 0.5,
+        "b": 0.49
+       },
+       "opacity": 1.0,
+       "visible": true
+      }
+     ],
+     "strokes": [],
+     "textAlignHorizontal": "LEFT",
+     "textAlignVertical": "TOP",
+     "textCase": "ORIGINAL",
+     "lineHeight": {
+      "unit": "PERCENT",
+      "value": 130
+     },
+     "letterSpacing": {
+      "unit": "PERCENT",
+      "value": 0
+     },
+     "opacity": 1,
+     "visible": true
+    }
+   ],
+   "cornerRadius": 10
+  }
+ ]
+}
