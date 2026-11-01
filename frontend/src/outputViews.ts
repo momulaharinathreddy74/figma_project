@@ -1,5 +1,5 @@
 // What the output drawers show: one or more named JSON views of what Normalize, Classify and Generate returned.
-import type { ClassifyResponse, GenerateResponse, NormalizeResponse } from "./types";
+import type { CatalogExport, ClassifyResponse, GenerateResponse, NormalizeResponse } from "./types";
 
 export interface JsonView {
   key: string;
@@ -29,4 +29,9 @@ export const generateViews = (r: GenerateResponse): JsonView[] => [
   { key: "page", label: "page.json", file: "page", value: r.page },
   { key: "page-report", label: "Page + report", file: "page-and-report", value: { page: r.page, report: r.report } },
   { key: "full", label: "Full response", file: "generate-response", value: r },
+];
+
+// The catalog export as delivered: components with all their text and the generated tile and widget ids.
+export const catalogViews = (c: CatalogExport): JsonView[] => [
+  { key: "catalog", label: "Catalog", file: "catalog", value: c },
 ];

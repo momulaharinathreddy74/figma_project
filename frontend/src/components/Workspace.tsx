@@ -3,14 +3,18 @@ import type { PackageParams } from "../api";
 import { capped, copyText, kb, plural, pretty, saveFile, slug } from "../format";
 import { api } from "../api";
 import { usePlan } from "../hooks/usePlan";
-import { classifyViews, generateViews, normalizeViews, type OpOutputs } from "../outputViews";
+import { catalogViews, classifyViews, generateViews, normalizeViews, type OpOutputs } from "../outputViews";
 import type { Shared } from "../package";
 import { failText, OP_ING, OP_VERB, runOp, type OpName } from "../ops";
 import { kindTitle, resolveTarget, buildReport, type Target } from "../review";
-import type { DesignRow, GenResult, ReviewItem } from "../types";
+import { outcomeText, progressText } from "../tileReview";
+import type { DesignRow, GenResult, ReviewItem, ReviewState } from "../types";
+import { DesignTrainingRows } from "./DesignTrainingRows";
 import { GeneratedPanel } from "./GeneratedPanel";
 import { ResultDrawer } from "./ResultDrawer";
 import { anyTyped, emptyPkg, PackageDetails, type PkgFields } from "./PackageDetails";
+import { LabelReview } from "./LabelReview";
+import { ReviewQueue } from "./ReviewQueue";
 import { ReviewReport } from "./ReviewReport";
 import { isLeftOut, SourcePanel } from "./SourcePanel";
 import { Spinner } from "./Spinner";
@@ -46,14 +50,54 @@ export function Workspace({ design, shared, result, outputs, onOutput, onResult,
   const [selected, setSelected] = useState<Target | null>(null);
   const [rawOpen, setRawOpen] = useState(false);
   const [viewing, setViewing] = useState<OpName | null>(null); // which step's JSON drawer is open
+  const [catalogOpen, setCatalogOpen] = useState(false); // the catalog JSON drawer
   const [pkgOpen, setPkgOpen] = useState(false);
   const [pkg, setPkg] = useState<PkgFields>(emptyPkg());
   const [copied, setCopied] = useState<string | null>(null);
+  const [review, setReview] = useState<ReviewState | null>(null); // the components a person must decide, and their decisions
+  const [reviewTile, setReviewTile] = useState<string | null>(null); // the tile whose review control is open
+  const [savingNode, setSavingNode] = useState<string | null>(null);
+  const [reviewError, setReviewError] = useState("");
+  const [reviewNote, setReviewNote] = useState("");
+  const [rowsKey, setRowsKey] = useState(0); // changes when the design's training rows may have changed
   const panelsRef = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   const res = result?.data ?? null;
+
+  // The review of this design: read from the stored classification (it never calls Jev), so it is asked for once a page exists.
+  const loadReview = useMemo(() => () => api.review(id).then(
+    ({ data }) => { if (alive.current) { setReview(data); setRowsKey(k => k + 1); } },
+    () => { if (alive.current) setReview(null); }), [id]);
+  useEffect(() => { setReviewTile(null); setReviewNote(""); if (res) void loadReview(); else setReview(null); }, [res, loadReview]);
+
+  const choose = async (nodeId: string, label: string) => {
+    setSavingNode(nodeId);
+    setReviewError("");
+    try {
+      const { data } = await api.saveChoice(id, nodeId, label);
+      if (!alive.current) return;
+      if (data.review?.error) setReviewError(data.review.error);
+      if (data.review?.outcome && (data.review.outcome.status !== "skipped" || data.review.complete)) setReviewNote(outcomeText(data.review.outcome));
+      await loadReview();
+    } catch (e) {
+      if (alive.current) setReviewError(e instanceof Error ? e.message : String(e));
+    } finally {
+      if (alive.current) setSavingNode(null);
+    }
+  };
+
+  // A design with nothing to review, or one that was put aside, is stored by an explicit click.
+  const addToBatch = async () => {
+    setReviewError("");
+    try {
+      const { data } = await api.completeReview(id);
+      if (alive.current) { setReviewNote(outcomeText(data)); await loadReview(); }
+    } catch (e) {
+      if (alive.current) setReviewError(e instanceof Error ? e.message : String(e));
+    }
+  };
 
   // The backend's answer for the typed package values: defaults, the path, and what is wrong with them.
   const { plan, flush } = usePlan([id], { [id]: design.name },
@@ -196,6 +240,8 @@ export function Workspace({ design, shared, result, outputs, onOutput, onResult,
           title={outputs.classify || design.classified ? undefined : "Run Classify to see its output"}>Classifier JSON</button>
         <button className="btn btn-sm" disabled={!res} onClick={() => setViewing("generate")}
           title={res ? undefined : "Run Generate to see its output"}>Generated JSON</button>
+        <button className="btn btn-sm" disabled={!outputs.classify && !design.classified && !res} onClick={() => setCatalogOpen(true)}
+          title={outputs.classify || design.classified || res ? "Every component with all its text and the generated tile and widget ids (placeholder values)" : "Run Classify to see the catalog"}>Catalog JSON</button>
       </div>
       {pkgOpen && <PackageDetails value={pkg} entry={plan.entries[id]} locked={busy !== null} onChange={patch => setPkg(p => ({ ...p, ...patch }))} />}
 
@@ -225,9 +271,25 @@ export function Workspace({ design, shared, result, outputs, onOutput, onResult,
       </div>
       {res?.target_path && <p className="target-path">Target path <code>{res.target_path}</code></p>}
 
+      {review && (
+        <div className="rv-bar" role="status" aria-label="Review progress">
+          <span className={review.progress.flagged > 0 && !review.complete ? "attn" : undefined}>{progressText(review.progress)}</span>
+          {review.batch && <span>· in batch {review.batch.id} ({review.batch.n_rows} rows)</span>}
+          {review.complete && !review.batch && <button className="btn btn-sm" onClick={() => void addToBatch()}>Add to batch</button>}
+          {reviewNote && <span className="sub">{reviewNote}</span>}
+          {reviewError && !reviewTile && <span className="attn" role="alert">{reviewError}</span>}
+          {review.stale.length > 0 && (
+            <ul className="rv-stale" aria-label="Labels that no longer match">
+              {review.stale.map((s, i) => <li key={i}>{s.node_id ? `${s.node_id}: ` : ""}{s.reason}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
+
       <div className="panels" ref={panelsRef}>
-        <SourcePanel res={res} selected={selected} onSelect={t => select(t)} />
-        <GeneratedPanel res={res} busy={busy === "generate"} selected={selected} onSelect={t => select(t)} />
+        <SourcePanel res={res} selected={selected} onSelect={t => select(t)} designId={design.id} />
+        <GeneratedPanel res={res} busy={busy === "generate"} selected={selected} onSelect={t => select(t)} designId={design.id}
+          review={review} reviewTile={reviewTile} saving={savingNode} reviewError={reviewError} onReviewTile={setReviewTile} onChoose={(n, l) => void choose(n, l)} />
       </div>
 
       {detail && shownDetail && (
@@ -263,6 +325,10 @@ export function Workspace({ design, shared, result, outputs, onOutput, onResult,
 
       <ReviewReport res={res} onSelect={t => select(t, true)} />
 
+      <LabelReview id={id} classified={outputs.classify} onClassified={c => onOutput(id, { classify: c })} onSaved={() => void loadReview()} />
+      {review?.batch && <DesignTrainingRows id={id} batch={review.batch} reloadKey={rowsKey} />}
+      <ReviewQueue id={id} />
+
       <section className="raw">
         <div className="raw-bar">
           <button className="btn btn-sm btn-ghost" aria-expanded={rawOpen} aria-controls="raw-json" onClick={() => setRawOpen(o => !o)}>
@@ -293,6 +359,10 @@ export function Workspace({ design, shared, result, outputs, onOutput, onResult,
               views={classifyViews(outputs.classify)} onClose={() => setViewing(null)} />
           : <ResultDrawer key="classify-stored" label="Classifier output (stored)" name={design.name || "Untitled"} meta={`${id} · ${design.figma_node_id ?? "–"}`}
               load={() => api.classify(id, false).then(({ data }) => { onOutput(id, { classify: data }); return classifyViews(data); })} onClose={() => setViewing(null)} />
+      )}
+      {catalogOpen && (
+        <ResultDrawer key="catalog" label="Catalog export" name={design.name || "Untitled"} meta={`${id} · ${design.figma_node_id ?? "–"} · all numbers are placeholders`}
+          load={() => api.catalog(id).then(({ data }) => catalogViews(data))} onClose={() => setCatalogOpen(false)} />
       )}
       {viewing === "generate" && res && (
         <ResultDrawer key="generate" label="Generated output" name={design.name || "Untitled"} meta={`${id} · ${design.figma_node_id ?? "–"} · classifier: ${res.classifier}`}

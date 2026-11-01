@@ -1,7 +1,9 @@
 import { normalizeRow, normalizeRows } from "./designs";
 import type {
-  ClassifyResponse, DeepHealth, DesignList, FigmaFramesResponse, FigmaImportResponse, GenerateResponse, NormalizeResponse,
-  PlanResponse, RawDesignList, RawFigmaImportResponse, RawSaveResponse, RawSavedDesign, SaveResponse, SavedDesign,
+  CatalogExport, ClassifyResponse, DeepHealth, DesignList, FigmaFramesResponse, FigmaImportResponse, GenerateResponse, LabelItem, LabelsResponse,
+  NormalizeResponse,
+  FeedbackStatus, QueueItem,
+  Batch, BatchesState, BatchPlan, ComponentInfo, PlanResponse, RawDesignList, RawFigmaImportResponse, RawSaveResponse, RawSavedDesign, RetrainState, ReviewOutcome, ReviewState, SaveLabelsResponse, SaveResponse, SavedDesign, TrainingRowsPage,
 } from "./types";
 
 // Every backend route is served under /api (the same origin in production, forwarded by the Vite dev server).
@@ -99,6 +101,9 @@ export const api = {
     const { data, ms } = await call<RawFigmaImportResponse>("/figma/import", json(body), 120000);
     return { data: { ...data, data: normalizeRows(data.data ?? []) }, ms };
   },
+  // The catalog of a classified design: every component with all its text and the generated tile / widget ids. Reads the stored
+  // classification only (422 until the design has been classified); every number in it is a design placeholder.
+  catalog: (id: string) => call<CatalogExport>(`/designs/${enc(id)}/catalog`, {}, 60000),
   normalize: (id: string) => call<NormalizeResponse>(`/designs/${enc(id)}/normalize`, { method: "POST" }),
   classify: (id: string, reclassify: boolean) =>
     call<ClassifyResponse>(`/designs/${enc(id)}/classify${reclassify ? "?reclassify=true" : ""}`, { method: "POST" }),
@@ -110,6 +115,44 @@ export const api = {
     const query = q.toString();
     return call<GenerateResponse>(`/designs/${enc(id)}/generate${query ? "?" + query : ""}`, { method: "POST" });
   },
+  // Corrected labels feed the model: the reviewer's labels are saved, and a retrain runs once enough designs are reviewed.
+  // Review queue: the model's unsure components go to a person; their labels feed an automatic, gated retrain.
+  queueDesign: (id: string) => call<{ added: QueueItem[]; pending: number }>(`/designs/${enc(id)}/review-queue`, { method: "POST" }, 120000),
+  reviewQueue: (id: string) => call<{ items: QueueItem[] }>(`/review-queue?design_id=${enc(id)}`),
+  labelQueueItem: (item_id: string, label: string, reviewer: string) =>
+    call<{ label: string; rows_added: number; retrain_started: boolean; feedback: FeedbackStatus }>("/review-queue/label", json({ item_id, label, reviewer })),
+  feedbackStatus: () => call<FeedbackStatus>("/feedback/status", {}, 8000),
+  feedbackRetrain: () => call<{ started: boolean }>("/feedback/retrain", json({ force: true })),
+  getLabels: (id: string) => call<LabelsResponse>(`/designs/${enc(id)}/labels`),
+  saveLabels: (id: string, labels: LabelItem[]) =>
+    call<SaveLabelsResponse>(`/designs/${enc(id)}/labels`, { ...json({ labels, confirm_rest: true }), method: "PUT" }),
+  // One tile decision from the generated page: saved through the label save, without confirming the rest of the design.
+  saveChoice: (id: string, nodeId: string, label: string) =>
+    call<SaveLabelsResponse>(`/designs/${enc(id)}/labels`,
+      { ...json({ labels: [{ node_id: nodeId, label, structure: "single_widget" }], confirm_rest: false }), method: "PUT" }),
+  review: (id: string) => call<ReviewState>(`/designs/${enc(id)}/review`, {}, 15000),
+  completeReview: (id: string) => call<ReviewOutcome>(`/designs/${enc(id)}/review/complete`, json({ readd: true }), 60000),
+  // Training CSVs: a batch's reviewed rows, the base dataset (read-only), and one design's rows.
+  trainingRows: (source: string | number, q: string) => call<TrainingRowsPage>(`/training-data/${source}/rows?${q}`, {}, 20000),
+  designTrainingRows: (id: string, q: string) => call<TrainingRowsPage>(`/designs/${enc(id)}/training-rows?${q}`, {}, 20000),
+  editRowLabel: (source: string | number, designId: string, nodeId: string, label: string) =>
+    call<{ changed: boolean; old: string; label: string }>(`/training-data/${source}/rows/label`,
+      { ...json({ design_id: designId, node_id: nodeId, label }), method: "PUT" }),
+  trainingCsvUrl: (source: string | number) => `${API}/training-data/${source}/download`,
+  retrainState: () => call<RetrainState>("/ml/retrain", {}, 8000),
+  startRetrain: (force: boolean) => call<{ started: boolean }>("/ml/retrain", json({ force })),
+  // More about one component of a design, for the hover popover: facts from the saved JSON, optionally with Claude's explanation.
+  componentInfo: (designId: string, nodeId: string, ai: boolean) =>
+    call<ComponentInfo>(`/designs/${enc(designId)}/components/${enc(nodeId)}${ai ? "?ai=true" : ""}`, {}, ai ? 60000 : 15000),
+  // Batches: a person reviews designs, adds them to the open batch or removes them; a closed batch is trained with replay.
+  batches: () => call<BatchesState>("/batches", {}, 8000),
+  addToBatch: (designId: string) => call<Batch>("/batches/designs", json({ design_id: designId })),
+  removeFromBatch: (designId: string, reason: string) =>
+    call<Batch>(`/batches/designs/${enc(designId)}`, { ...json({ reason }), method: "DELETE" }),
+  setDroppedRows: (designId: string, nodeIds: string[]) =>
+    call<Batch>(`/batches/designs/${enc(designId)}/dropped-rows`, { ...json({ node_ids: nodeIds }), method: "PUT" }),
+  batchPlan: (batchId: number) => call<BatchPlan>(`/batches/${batchId}/plan`),
+  trainBatch: (batchId: number, force = false) => call<{ started: boolean }>(`/batches/${batchId}/train`, json({ force })),
   packagePlan: (body: PackageBody) => call<PlanResponse>("/package/plan", json(body)),
 
   // The zip is built by the backend (company layout + summary.json); this only downloads it.

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, type PackageParams } from "./api";
 import { AddDesignScreen } from "./components/AddDesignScreen";
+import { BatchesScreen } from "./components/BatchesScreen";
 import { DesignsScreen } from "./components/DesignsScreen";
 import { JsonDrawer } from "./components/JsonDrawer";
 import { Logo } from "./components/Logo";
@@ -24,12 +25,12 @@ import { noSelection, selectedInOrder } from "./selection";
 import { loadPageSize, type ListState, type RowOp, type ViewState } from "./state";
 import type { DesignRow, GenResult } from "./types";
 
-type Screen = "designs" | "workspace" | "add" | "score" | "status";
+type Screen = "designs" | "workspace" | "add" | "score" | "batches" | "status";
 
 const TABS: [Exclude<Screen, "workspace">, string][] = [
-  ["designs", "Designs"], ["add", "Add design"], ["score", "Score all"], ["status", "Status"],
+  ["designs", "Designs"], ["add", "Add design"], ["score", "Score all"], ["batches", "Batches"], ["status", "Status"],
 ];
-const SCREEN_TITLE: Record<Exclude<Screen, "workspace">, string> = { designs: "Designs", add: "Add design", score: "Score all", status: "Status" };
+const SCREEN_TITLE: Record<Exclude<Screen, "workspace">, string> = { designs: "Designs", add: "Add design", score: "Score all", batches: "Batches", status: "Status" };
 const PAST: Record<OpName, string> = { normalize: "Normalized", classify: "Classified", generate: "Generated" };
 
 // An operation that finished is shown as "Updating…" until the list has been read again; then the row speaks for itself.
@@ -199,6 +200,7 @@ export default function App() {
         )}
         {screen === "add" && <AddDesignScreen add={add} figma={figma} onOpen={open} />}
         {screen === "score" && <ScoreScreen score={score} designCount={list.designs.length} onRun={runScore} onStop={stopScore} onOpen={open} />}
+        {screen === "batches" && <BatchesScreen designs={list.designs} onOpen={open} />}
         {screen === "status" && <StatusScreen conn={conn} onTest={testConn} />}
       </main>
 

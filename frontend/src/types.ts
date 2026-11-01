@@ -260,3 +260,260 @@ export interface RawFigmaImportResponse {
 export interface FigmaImportResponse extends Omit<RawFigmaImportResponse, "data"> {
   data: DesignRow[];
 }
+
+// Corrected labels and retraining (backend ml/labels.py, ml/retrain.py).
+export interface StoredLabel {
+  node_id: string;
+  label: string;
+  structure: string;
+  notes: string;
+  reviewed: boolean;
+}
+
+export interface LabelsResponse {
+  design_id: string;
+  labels: StoredLabel[];
+  taxonomy: { labels: string[]; structures: string[] };
+}
+
+export interface LabelItem {
+  node_id: string;
+  label: string;
+  structure: string;
+}
+
+export interface RetrainStatus {
+  reviewed_designs: number;
+  pending_designs: string[];
+  n_pending: number;
+  min_new: number;
+  ready: boolean;
+  live_model: { cv_label_f1: number | null; trained_at: string | null; n_rows: number | null; n_designs: number | null };
+  last_run: { status: string; message: string; at: string } | null;
+}
+
+export interface RetrainState extends RetrainStatus {
+  running: boolean;
+  last_result: { status: string; message: string } | null;
+}
+
+export interface SaveLabelsResponse {
+  design_id: string;
+  saved: number;
+  confirmed: number;
+  total: number;
+  retrain: RetrainStatus;
+  review?: ReviewSaved; // what saving did to the design's review (backend ml/review.py)
+}
+
+// Review from the generated page (GET /designs/{id}/review): the components the classifier is unsure about.
+export interface ReviewComponent {
+  node_id: string;
+  name: string;
+  label: string; // what the pipeline answered
+  confidence: number | null;
+  jev_label: string; // what Jev answered
+  jev_confidence: number | null;
+  structure_confidence: number | null;
+  note: string;
+  model: boolean; // true when a trained model relabelled it: `label` is the model's, `jev_label` Jev's
+  decision: string | null; // the reviewer's class (chart, kpi_card, table, other)
+  decided: boolean;
+}
+
+export interface ReviewProgress {
+  flagged: number;
+  decided: number;
+}
+
+export interface ReviewStale {
+  node_id: string;
+  label: string;
+  reason: string;
+}
+
+export interface ReviewState {
+  design_id: string;
+  flagged: ReviewComponent[];
+  progress: ReviewProgress;
+  complete: boolean;
+  stale: ReviewStale[]; // labels that no longer match the design's components: not reused
+  batch: { id: number; status: BatchStatus; n_rows: number } | null; // the batch holding this design's training rows
+}
+
+export interface ReviewOutcome {
+  status: "added" | "updated" | "skipped";
+  reason: string;
+  batch_id: number | null;
+  n_rows: number;
+  batch_closed: boolean;
+}
+
+export interface ReviewSaved {
+  progress?: ReviewProgress;
+  complete?: boolean;
+  stale?: ReviewStale[];
+  outcome?: ReviewOutcome;
+  error?: string;
+}
+
+// A page of a training CSV (GET /training-data/{base|batch}/rows, GET /designs/{id}/training-rows).
+export type TrainingRow = { design_id: string; node_id: string; changed: boolean } & Record<string, string | number | boolean>;
+
+export interface TrainingRowsPage {
+  columns: string[];
+  rows: TrainingRow[];
+  total: number; // rows matching the filters
+  n_changed: number;
+  page: number;
+  pages: number;
+  page_size: number;
+  source: "base" | "batch";
+  batch_id: number | null;
+  status: BatchStatus | null;
+  editable: boolean;
+  reason: string; // why it is read-only
+  n_rows_file: number;
+}
+
+// Batch-wise retraining (GET /batches, see backend ml/batches.py): reviewed designs are added to a batch, which closes at
+// batch_size designs and is then trained together with a few old designs.
+export type BatchStatus = "open" | "closed" | "trained";
+
+export interface BatchResult {
+  status: string;
+  message?: string;
+  at?: string;
+  new_cv_label_f1?: number | null;
+  old_cv_label_f1?: number | null;
+  new_holdout_f1?: number | null;
+  old_holdout_f1?: number | null;
+  replay?: string[];
+  weak_classes?: string[];
+}
+
+export interface Batch {
+  id: number;
+  status: BatchStatus;
+  created_at: string;
+  closed_at: string | null;
+  included: string[];
+  excluded: Record<string, string>;
+  dropped_rows: Record<string, string[]>;
+  last_result: BatchResult | null;
+  n_included: number;
+  format?: "clean"; // a batch of the review flow: its rows are in its own CSV file
+  n_rows?: number | null; // rows in that file
+}
+
+export interface BatchesState {
+  batch_size: number;
+  holdout: string[];
+  legacy: string[];       // designs that were already labelled when batches started (never offered for a batch)
+  n_legacy: number;
+  n_trained: number;
+  excluded: Record<string, string>;
+  holdout_f1: number | null;
+  open_batch: number | null;
+  batches: Batch[];
+  running: boolean;
+  last_result: BatchResult | null;
+}
+
+export interface BatchPlan {
+  batch_id: number;
+  included: string[];
+  replay: string[];
+  holdout: string[];
+  n_train_rows: number;
+  class_rows: Record<string, number>;
+  weak_classes: string[];
+  problems: string[];
+}
+
+// One component of a design (GET /designs/{id}/components/{node_id}): facts from the extracted JSON and the stored
+// classification, and optionally an explanation written by Claude (backend component_info.py).
+export interface ComponentClassification {
+  label: string | null;
+  confidence: number | null;
+  structure: string | null;
+  structure_confidence: number | null;
+  role: string | null;
+  needs_review: boolean;
+  alternatives: [string, number][];
+  notes: string[];
+}
+
+export interface ComponentInfo {
+  design_id: string;
+  node_id: string;
+  name: string | null;
+  type: string | null;
+  geometry: { x: number | null; y: number | null; w: number | null; h: number | null; rel_x: number | null; rel_y: number | null; share: number | null };
+  content: { n_text: number; texts: string[]; numbers: string[]; font_sizes: [number, number] | null; fonts: string[]; text_colors: string[] };
+  structure: {
+    n_children: number; n_descendants: number; types: Record<string, number>; fill: string | null; has_stroke: boolean;
+    layout: { mode: string; spacing: number | null; padding: (number | null)[] } | null;
+  };
+  classification: ComponentClassification | null;
+  summary: string[];
+  ai: { status: "off" | "ok" | "unavailable" | "error"; text?: string; message?: string };
+}
+
+// Human-in-the-loop review queue (backend feedback/): components the model is unsure about, and the retrain state.
+export interface QueueItem {
+  id: string;
+  status: "pending" | "done";
+  reason: "flagged" | "sample";
+  design_id: string;
+  node_id: string;
+  name: string;
+  text_sample: string;
+  box: { x: number; y: number; w: number; h: number };
+  model_label: string;
+  model_conf: number;
+  structure: string;
+}
+
+export interface FeedbackLogEntry {
+  at: string;
+  status: string;
+  promoted: boolean;
+  reason: string;
+  train_rows?: number;
+  old_scores?: Record<string, number> | null;
+  new_scores?: Record<string, number> | null;
+}
+
+export interface FeedbackStatus {
+  human_decisions: number;
+  new_since_retrain: number;
+  retrain_after: number;
+  due: boolean;
+  running: boolean;
+  heldout_designs: number;
+  log: FeedbackLogEntry[];
+  queue: { pending: number; done: number };
+  labels: string[];
+}
+
+// GET /designs/{id}/catalog: what each classified component contains, tied to the generated page (backend catalog_export.py).
+export interface CatalogExport {
+  schema_version: string;
+  design_id: string;
+  design_name: string | null;
+  frame: { node_id: string | null; width: number; height: number };
+  source: string;
+  extracted_at: string;
+  classification: { backend: string; classifier_version: string };
+  notice: string; // every number in the export is a design placeholder
+  components: {
+    node_id: string;
+    label: string | null;
+    confidence: number | null;
+    tile_id: string | null;
+    widget_id: string | null;
+    metric_name: string | null;
+    texts: { node_id: string; text: string; is_sample: boolean; count?: number }[];
+  }[];
+}
