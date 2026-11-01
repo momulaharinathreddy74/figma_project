@@ -244,6 +244,27 @@ def _canon(value) -> str:
 _ROW_META = ("id", "name", "figma_node_id", "file_name", "page_name", "created_at")
 
 
+def _insert_design(record: dict, file_key: Optional[str]) -> list:
+    """Insert a design row, with the optional `file_key` (the Figma file the frame came from, used later to read its text
+    through the REST API).  If the table has no file_key column yet (backend/add_file_key.sql not run) the row is saved
+    without it."""
+    if file_key:
+        try:
+            return supabase.table(SUPABASE_TABLE).insert({**record, "file_key": file_key}).execute().data or []
+        except Exception as e:
+            if "file_key" not in str(e):
+                raise
+    return supabase.table(SUPABASE_TABLE).insert(record).execute().data or []
+
+
+def _remember_file_key(row_id, file_key: str) -> None:
+    """Fill file_key on a row that was saved before the column existed.  Best effort: a missing column is ignored."""
+    try:
+        supabase.table(SUPABASE_TABLE).update({"file_key": file_key}).eq("id", row_id).execute()
+    except Exception:
+        pass
+
+
 @app.get("/figma/status")
 def figma_status():
     """Whether FIGMA_TOKEN is set (true / false, never the token): the URL import needs it."""
@@ -282,13 +303,16 @@ def figma_import(body: FigmaUrlBody):
     except figma_rest.FigmaError as e:
         raise HTTPException(status_code=e.status, detail=str(e))
     record = got["record"]
+    file_key = (got["source"] or {}).get("file_key")
     try:
         same = (supabase.table(SUPABASE_TABLE).select("*").eq("figma_node_id", record["figma_node_id"]).execute().data or [])
         for row in same:
             if row.get("file_name") == record["file_name"] and _canon(row.get("raw_json")) == _canon(record["raw_json"]):
+                if file_key and not row.get("file_key"):
+                    _remember_file_key(row.get("id"), file_key)
                 return {"success": True, "status": "unchanged", "source": got["source"],
                         "data": [{k: row.get(k) for k in _ROW_META}]}
-        saved = supabase.table(SUPABASE_TABLE).insert(record).execute().data or []
+        saved = _insert_design(record, file_key)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     return {"success": True, "status": "created", "source": got["source"],
@@ -616,6 +640,495 @@ def classify_design(design_id: str, reclassify: bool = False, classifier: Option
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# -------------------------
+# One component: facts from the extracted JSON, optionally explained by Claude (component_info.py)
+# -------------------------
+
+def _stored_classification(design_id: str, raw_json: dict, backend: Optional[str] = None) -> Optional[dict]:
+    """The classification the app already holds for this design.  Reads the cache only: hovering over a component never
+    calls Jev.  None when nothing is stored (the design was never classified)."""
+    backend = _backend(backend)
+    if backend in ("jev", "jev_ml"):
+        prepared, info = regroup.prepare(raw_json)
+        raw_hash = classify_cache.design_hash(raw_json) + regroup.cache_suffix(info)
+        result, _found = classify_cache.load(design_id, raw_hash, CLASSIFIER_VERSION, definitions_hash())
+        if result is None:
+            return None
+        if backend == "jev_ml":
+            try:
+                result = _ml_errors(lambda p: p.relabel_jev_result(raw_json, result, design_id=design_id))
+            except HTTPException:
+                pass                                     # no usable model: Jev's own labels are what is stored
+        return result
+    return _classify_extracted(backend, design_id, raw_json)
+
+
+def _component_entry(result: Optional[dict], node_id: str) -> Optional[dict]:
+    """The classifier's entry for a node (a widget or a part), with the skeleton's role and notes merged in."""
+    if not result:
+        return None
+    entry = next((e for key in ("widgets", "parts") for e in result.get(key, []) if e.get("id") == node_id), None)
+    skeleton = next((e for e in result.get("skeleton", []) if e.get("id") == node_id), None)
+    if entry is None and skeleton is None:
+        return None
+    return {**(skeleton or {}), **(entry or {})}
+
+
+@app.get("/designs/{design_id}/components/{node_id}")
+def get_component_info(design_id: str, node_id: str, ai: bool = False):
+    """Facts about one component, read from the saved design JSON and the stored classification.  With ?ai=true the
+    answer also carries a plain-language explanation written by Claude; `ai` then says how that went (the facts are
+    returned either way)."""
+    import component_info
+    raw_json = _fetch_design_row(design_id)["design_json"]
+    try:
+        facts = component_info.component_facts(raw_json, node_id, _component_entry(_stored_classification(design_id, raw_json), node_id))
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Component not found in this design")
+    status = {"status": "off"}
+    if ai:
+        try:
+            status = {"status": "ok", "text": component_info.explain(facts)}
+        except component_info.AIUnavailable as e:
+            status = {"status": "unavailable", "message": str(e)}
+        except component_info.AIError as e:
+            status = {"status": "error", "message": str(e)}
+    return {"design_id": design_id, **facts, "ai": status}
+
+
+# -------------------------
+# Catalog export: what each component of a design contains, tied to the generated page (catalog_export.py)
+# -------------------------
+
+@app.get("/designs/{design_id}/catalog")
+def get_design_catalog(design_id: str, classifier: Optional[str] = None):
+    """Every classified widget of a design (page chrome included) with ALL the visible text of its subtree, unchanged, and the
+    tile_id / widget_id of the page the generator builds from it.  Reads the saved design and the STORED classification only:
+    it never calls Jev or Figma, and a design that was never classified answers 422.  Every number in it is a design
+    placeholder (is_sample = the string contains a digit).  See PROJECT.md, "Catalog export"."""
+    import catalog_export
+    try:
+        row = _fetch_design_row(design_id)
+        raw_json = row["design_json"]
+        backend = _backend(classifier)
+        result = _stored_classification(design_id, raw_json, backend)
+        if result is None or not result.get("widgets"):
+            raise HTTPException(status_code=422, detail="This design has not been classified yet: classify it first "
+                                "(the catalog never calls the classifier).")
+        try:                                  # in memory only: the generator's own ids; no file, no run summary
+            generated = generate_page(raw_json, result, design_id=design_id, name=row.get("name"))
+        except Exception:
+            generated = None
+        return catalog_export.build_catalog(design_id, row.get("name"), raw_json, result, generated, backend, CLASSIFIER_VERSION)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# -------------------------
+# Corrected labels and retraining (ml/labels.py, ml/retrain.py)
+# -------------------------
+
+class LabelItem(BaseModel):
+    node_id: str
+    label: Optional[str] = ""
+    structure: Optional[str] = ""
+
+
+class LabelsBody(BaseModel):
+    labels: list[LabelItem]
+    confirm_rest: bool = True        # the reviewer looked at the whole design: its other rows count as reviewed too
+
+
+@app.get("/designs/{design_id}/labels")
+def get_design_labels(design_id: str):
+    """The labels stored for this design (reviewed ones are marked), plus the taxonomy the UI offers."""
+    from ml import labels as ml_labels
+    from ml.taxonomy import LABELS, STRUCTURES
+    _fetch_design_row(design_id)
+    return {"design_id": design_id, "labels": ml_labels.load_labels(design_id),
+            "taxonomy": {"labels": list(LABELS), "structures": list(STRUCTURES)}}
+
+
+@app.put("/designs/{design_id}/labels")
+def put_design_labels(design_id: str, body: LabelsBody):
+    """Store a person's corrections.  The components are Jev's (cached when valid), so the node ids are the ones
+    /classify returns.  Saved rows are marked reviewed; enough reviewed designs make a retrain due."""
+    from ml import labels as ml_labels
+    from ml import retrain as ml_retrain
+    row = _fetch_design_row(design_id)
+    raw_json = row["design_json"]
+    jev_result, _status, token = _jev_cached(design_id, raw_json)
+    if jev_result["widgets"]:
+        _remember(token, jev_result)
+    try:
+        saved = ml_labels.save_reviewed_labels(design_id, raw_json, jev_result, [i.model_dump() for i in body.labels],
+                                               str(row.get("name") or ""), body.confirm_rest)
+    except ml_labels.LabelError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    return {**saved, "retrain": ml_retrain.status(),
+            "review": _after_labels_saved(design_id, row, raw_json, jev_result, [i.model_dump() for i in body.labels])}
+
+
+def _after_labels_saved(design_id, row, raw_json, jev_result, items) -> dict:
+    """The saved labels are the reviewer's decisions; if that was the last flagged component, the design is stored as training
+    rows and joins the open batch.  Never fails the save: a problem is reported in the answer."""
+    from ml import review as ml_review
+    try:
+        try:
+            displayed = _stored_classification(design_id, raw_json) or jev_result
+        except HTTPException:                           # no usable model for the displayed backend: Jev's own answer is shown
+            displayed = jev_result
+        ml_review.record_from_labels(design_id, displayed, jev_result, items)
+        outcome = ml_review.complete_design(design_id, str(row.get("name") or ""), raw_json, displayed, jev_result)
+        st = ml_review.review_state(design_id, displayed, jev_result)
+        return {"progress": st["progress"], "complete": st["complete"], "stale": st["stale"], "outcome": outcome}
+    except Exception as e:
+        return {"error": str(e)}
+
+
+# -------------------------
+# Review from the generated page, and the training rows it produces (ml/review.py, ml/batch_data.py)
+# -------------------------
+
+def _review_inputs(design_id: str, classifier: Optional[str] = None):
+    """(row, raw design, Jev's stored result, the displayed classification).  Reads the cache only: it never calls Jev."""
+    row = _fetch_design_row(design_id)
+    raw_json = row["design_json"]
+    jev = _stored_classification(design_id, raw_json, "jev")
+    if jev is None or not jev.get("widgets"):
+        raise HTTPException(status_code=422, detail="This design has not been classified yet: classify it first.")
+    try:
+        displayed = _stored_classification(design_id, raw_json, classifier) or jev
+    except HTTPException:
+        displayed = jev
+    return row, raw_json, jev, displayed
+
+
+@app.get("/designs/{design_id}/review")
+def get_design_review(design_id: str, classifier: Optional[str] = None):
+    """The components of this design the classifier is unsure about (needs_review), each with what the pipeline and Jev answered and
+    the reviewer's decision if there is one; the progress; labels that no longer match the components (stale); and the batch the
+    design's training rows are in."""
+    from ml import review as ml_review
+    _row, _raw, jev, displayed = _review_inputs(design_id, classifier)
+    return ml_review.review_state(design_id, displayed, jev)
+
+
+class ReviewCompleteBody(BaseModel):
+    readd: bool = True            # a design a person removed from a batch may be put back
+
+
+@app.post("/designs/{design_id}/review/complete")
+def complete_design_review(design_id: str, body: ReviewCompleteBody = ReviewCompleteBody(), classifier: Optional[str] = None):
+    """Store the design as training rows and put it in the open batch, when every flagged component is decided (also for a design
+    with none to review).  409 with the reason when it cannot be."""
+    from ml import review as ml_review
+    row, raw, jev, displayed = _review_inputs(design_id, classifier)
+    out = ml_review.complete_design(design_id, str(row.get("name") or ""), raw, displayed, jev, readd=body.readd)
+    if out["status"] == "skipped":
+        raise HTTPException(status_code=409, detail=out["reason"])
+    return out
+
+
+def _training_source(source: str):
+    """("base" | "batch", batch dict or None) for a path like /training-data/base/... or /training-data/3/..."""
+    from ml import batches as ml_batches
+    if source == "base":
+        return "base", None
+    if not source.isdigit():
+        raise HTTPException(status_code=404, detail="source must be 'base' or a batch number")
+    b = next((x for x in ml_batches.summary()["batches"] if x["id"] == int(source)), None)
+    if b is None:
+        raise HTTPException(status_code=404, detail="no batch %s" % source)
+    return "batch", b
+
+
+def _rows_payload(kind: str, batch: Optional[dict], rows: list, **filters) -> dict:
+    from ml import batch_data
+    try:
+        page = batch_data.page_of(rows, **filters)
+    except batch_data.BatchDataError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    if kind == "base":
+        editable, reason = False, "The base dataset is read-only: it is never changed. Corrections go into a batch."
+    elif batch["status"] == "trained":
+        editable, reason = False, "Batch %d was already trained on, so its rows are read-only." % batch["id"]
+    else:
+        editable, reason = True, ""
+    return {**page, "source": kind, "batch_id": batch["id"] if batch else None, "status": batch["status"] if batch else None,
+            "editable": editable, "reason": reason, "n_rows_file": len(rows)}
+
+
+@app.get("/training-data/{source}/rows")
+def get_training_rows(source: str, columns: str = "key", page: int = 1, page_size: int = 50, q: str = "", column: str = "",
+                      value: str = "", changed_only: bool = False, design_id: str = ""):
+    """A page of a training CSV: a batch's reviewed rows ('3') or the base dataset ('base', read-only).  Key columns by default,
+    columns=all for all 143.  `changed` = the label differs from Jev's, compared after collapsing Jev's label to 4 classes."""
+    from ml import batch_data
+    kind, batch = _training_source(source)
+    try:
+        rows = batch_data.read_rows(batch_data.base_path() if kind == "base" else batch_data.batch_path(batch["id"]))
+    except batch_data.BatchDataError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    return _rows_payload(kind, batch, rows, columns=columns, page=page, page_size=page_size, q=q, column=column, value=value,
+                         changed_only=changed_only, design_id=design_id)
+
+
+@app.get("/training-data/{source}/download")
+def download_training_csv(source: str):
+    """The file as stored."""
+    from ml import batch_data
+    kind, batch = _training_source(source)
+    path = batch_data.base_path() if kind == "base" else batch_data.batch_path(batch["id"])
+    if not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="this batch has no rows yet")
+    return FileResponse(path, media_type="text/csv", filename=os.path.basename(path))
+
+
+class RowLabelBody(BaseModel):
+    design_id: str
+    node_id: str
+    label: str
+
+
+@app.put("/training-data/{source}/rows/label")
+def put_training_row_label(source: str, body: RowLabelBody):
+    """Change the label of one row of a batch file: one of chart, kpi_card, table, other. 409 once the batch was trained, 403 for the
+    base dataset, 404 for an unknown row. label_jev is not touched; the change is appended to the batch's edit log."""
+    from ml import batch_data
+    kind, batch = _training_source(source)
+    if kind == "base":
+        raise HTTPException(status_code=403, detail="The base dataset is read-only.")
+    try:
+        return batch_data.edit_label(batch["id"], batch["status"] == "trained", body.design_id, body.node_id, body.label)
+    except batch_data.Locked as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except batch_data.UnknownRow as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except batch_data.BatchDataError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+@app.get("/designs/{design_id}/training-rows")
+def get_design_training_rows(design_id: str, columns: str = "key", page: int = 1, page_size: int = 50, q: str = "", column: str = "",
+                             value: str = "", changed_only: bool = False):
+    """This design's rows from the batch file it is in (the same payload as /training-data/<batch>/rows)."""
+    from ml import batch_data, batches as ml_batches
+    have = ml_batches.batch_of(design_id)
+    if have is None or have.get("format") != "clean":
+        raise HTTPException(status_code=404, detail="this design has no training rows yet: finish its review")
+    batch = next(x for x in ml_batches.summary()["batches"] if x["id"] == have["id"])
+    return _rows_payload("batch", batch, batch_data.read_rows(batch_data.batch_path(batch["id"])), columns=columns, page=page,
+                         page_size=page_size, q=q, column=column, value=value, changed_only=changed_only, design_id=design_id)
+
+
+_retrain_lock = threading.Lock()
+_retrain_job: dict = {"running": False, "result": None}
+
+
+class RetrainBody(BaseModel):
+    force: bool = False
+    min_new: int = 5
+    tolerance: float = 0.02
+
+
+@app.get("/ml/retrain")
+def retrain_status():
+    from ml import retrain as ml_retrain
+    return {**ml_retrain.status(), "running": _retrain_job["running"], "last_result": _retrain_job["result"]}
+
+
+@app.post("/ml/retrain", status_code=202)
+def start_retrain(body: RetrainBody = RetrainBody()):
+    """Retrain in the background (it cross-validates 400-tree forests, so it takes a while).  The new model replaces
+    the live one only if it passes the gate; poll GET /ml/retrain for the outcome."""
+    from ml import retrain as ml_retrain
+    with _retrain_lock:
+        if _retrain_job["running"]:
+            raise HTTPException(status_code=409, detail="a retrain is already running")
+        _retrain_job.update(running=True, result=None)
+
+    def work():
+        try:
+            _retrain_job["result"] = ml_retrain.retrain(body.min_new, body.tolerance, body.force)
+        except Exception as e:
+            _retrain_job["result"] = {"status": "error", "message": str(e)}
+        finally:
+            _retrain_job["running"] = False
+
+    threading.Thread(target=work, daemon=True).start()
+    return {"started": True}
+
+
+# -------------------------
+# Batches: review -> add/remove -> auto-close at N designs -> train with replay (ml/batches.py)
+# -------------------------
+
+class BatchDesignBody(BaseModel):
+    design_id: str
+
+
+class BatchRemoveBody(BaseModel):
+    reason: str = ""
+
+
+class BatchRowsBody(BaseModel):
+    node_ids: list[str] = []       # the complete list of rows left out of training; [] restores them all
+
+
+class BatchTrainBody(BaseModel):
+    tolerance: float = 0.02
+    force: bool = False            # train a batch that is still open
+    allow_ungated: bool = False    # a batch of the review flow needs a live model to gate on; train without one anyway
+
+
+def _batch_call(fn, *args):
+    from ml import batches as ml_batches
+    try:
+        return fn(*args)
+    except ml_batches.BatchError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@app.get("/batches")
+def get_batches():
+    from ml import batch_data, batches as ml_batches
+    out = ml_batches.summary()
+    for b in out["batches"]:                                    # rows in the batch's own file (review-flow batches)
+        b["n_rows"] = batch_data.count_rows(b["id"]) if b.get("format") == "clean" else None
+    return {**out, "running": _retrain_job["running"], "last_result": _retrain_job["result"]}
+
+
+@app.post("/batches/designs")
+def add_batch_design(body: BatchDesignBody):
+    """Add a reviewed design to the open batch; the batch closes by itself at batch_size designs."""
+    from ml import batches as ml_batches
+    return _batch_call(ml_batches.add_design, body.design_id)
+
+
+@app.delete("/batches/designs/{design_id}")
+def remove_batch_design(design_id: str, body: BatchRemoveBody = BatchRemoveBody()):
+    """Take a design out of its batch for good: it is never trained on."""
+    from ml import batches as ml_batches
+    return _batch_call(ml_batches.remove_design, design_id, body.reason)
+
+
+@app.put("/batches/designs/{design_id}/dropped-rows")
+def put_batch_dropped_rows(design_id: str, body: BatchRowsBody):
+    """Leave single component rows of an included design out of training."""
+    from ml import batches as ml_batches
+    return _batch_call(ml_batches.set_dropped_rows, design_id, body.node_ids)
+
+
+@app.get("/batches/{batch_id}/plan")
+def get_batch_plan(batch_id: int):
+    """The designs a training run of this batch would use (its own, the replay sample, the hold-out)."""
+    from ml import batches as ml_batches
+    return _batch_call(ml_batches.plan, batch_id)
+
+
+@app.post("/batches/{batch_id}/train", status_code=202)
+def train_batch(batch_id: int, body: BatchTrainBody = BatchTrainBody()):
+    """Train a closed batch with replay in the background; the model goes live only if it passes the cross-validation
+    gate and the hold-out gate.  Poll GET /batches for the outcome."""
+    from ml import batches as ml_batches
+    _batch_call(ml_batches.plan, batch_id)          # a 409 for an unknown batch before anything starts
+    batch = next(b for b in ml_batches.summary()["batches"] if b["id"] == batch_id)
+    if batch["status"] == "trained" or (batch["status"] == "open" and not body.force) or not batch["included"]:
+        raise HTTPException(status_code=409, detail="batch %d is %s with %d design(s): nothing to train" % (
+            batch_id, batch["status"], batch["n_included"]))
+    with _retrain_lock:
+        if _retrain_job["running"]:
+            raise HTTPException(status_code=409, detail="a retrain is already running")
+        _retrain_job.update(running=True, result=None)
+
+    def work():
+        try:
+            _retrain_job["result"] = ml_batches.train_batch(batch_id, body.tolerance, force=body.force, allow_ungated=body.allow_ungated)
+        except Exception as e:
+            _retrain_job["result"] = {"status": "error", "message": str(e)}
+        finally:
+            _retrain_job["running"] = False
+
+    threading.Thread(target=work, daemon=True).start()
+    return {"started": True}
+
+
+# -------------------------
+# Human-in-the-loop feedback: review queue -> human labels -> automatic gated retrain (feedback/)
+# -------------------------
+
+class QueueLabelBody(BaseModel):
+    item_id: str
+    label: str                       # a fine label (line_chart, kpi_card, header ...); collapsed to the 4 classes
+    reviewer: str
+
+
+class FeedbackRetrainBody(BaseModel):
+    force: bool = False
+
+
+@app.post("/designs/{design_id}/review-queue")
+def queue_design_for_review(design_id: str):
+    """Run the extractor on the whole design and the model on its components; queue the ones the model is unsure
+    about plus a random share of the others."""
+    from feedback import queue as fb_queue
+    row = _fetch_design_row(design_id)
+    model = _ml_errors(lambda p: p.get_model())
+    if not model.get("structure_model"):
+        raise HTTPException(status_code=503, detail="The live model has no structure model: train one first.")
+    added = _ml_errors(lambda p: fb_queue.build_for_design(row["design_json"], design_id, str(row.get("name") or ""), model))
+    return {"design_id": design_id, "added": added, "pending": len(fb_queue.list_items("pending", design_id))}
+
+
+@app.get("/review-queue")
+def get_review_queue(design_id: Optional[str] = None, status: Optional[str] = "pending"):
+    from feedback import queue as fb_queue
+    return {"items": fb_queue.list_items(status or None, design_id), "counts": fb_queue.counts()}
+
+
+@app.post("/review-queue/label")
+def label_queue_item(body: QueueLabelBody):
+    """Store a reviewer's decision: the design is loaded, the extractor run on all of it, and the component's row
+    (with the collapsed label) appended to the human-label log.  Retrains in the background when enough are in."""
+    from feedback import queue as fb_queue, rows as fb_rows, store as fb_store, trainer as fb_trainer
+    if not body.reviewer.strip():
+        raise HTTPException(status_code=422, detail="reviewer is required")
+    item = fb_queue.get(body.item_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="no such queue item")
+    if item["status"] != "pending":
+        raise HTTPException(status_code=409, detail="this item was already reviewed")
+    raw = _fetch_design_row(item["design_id"])["design_json"]
+    try:
+        built = fb_rows.build_rows(raw, item, body.label, body.reviewer.strip(), time.strftime("%Y-%m-%d %H:%M:%S"))
+    except fb_rows.RowError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    fb_store.append_rows(built)
+    fb_queue.mark_done(item["id"], body.reviewer.strip(), body.label)
+    st = fb_trainer.status()
+    started = st["due"] and fb_trainer.start_background()
+    return {"item_id": item["id"], "label": built[0]["label"], "rows_added": len(built), "retrain_started": bool(started),
+            "feedback": fb_trainer.status()}
+
+
+@app.get("/feedback/status")
+def feedback_status():
+    from feedback import queue as fb_queue, trainer as fb_trainer
+    from ml.taxonomy import LABELS
+    return {**fb_trainer.status(), "queue": fb_queue.counts(), "labels": list(LABELS)}
+
+
+@app.post("/feedback/retrain", status_code=202)
+def feedback_retrain(body: FeedbackRetrainBody = FeedbackRetrainBody()):
+    from feedback import trainer as fb_trainer
+    if not fb_trainer.start_background(force=body.force):
+        raise HTTPException(status_code=409, detail="a retrain is already running")
+    return {"started": True}
 
 
 # -------------------------

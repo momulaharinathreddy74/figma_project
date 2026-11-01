@@ -78,6 +78,7 @@ def train(dataset: str = DATASET_PATH, out: str = MODEL_PATH, exclude_names: boo
     lines = ["dataset %s: %d rows, %d designs, %d features%s" % (
         dataset, len(df), len(set(groups)), len(feats), " (layer-name features excluded)" if exclude_names else "")]
     models = {}
+    cv_label_f1 = cv_label_accuracy = None
     df["label"] = df["label"].fillna("").astype(str)
     df["structure"] = df["structure"].fillna("").astype(str)
     has_label = df["label"] != ""
@@ -94,6 +95,9 @@ def train(dataset: str = DATASET_PATH, out: str = MODEL_PATH, exclude_names: boo
         pred = _cross_validate(Xm, ym, gm, folds)
         if pred is not None:
             _report("%s: cross-validated on unseen designs" % name, ym, pred, lines)
+            if name == "label":
+                cv_label_f1 = float(f1_score(ym, pred, average="macro", zero_division=0))
+                cv_label_accuracy = float(accuracy_score(ym, pred))
         model = new_forest().fit(Xm, ym)
         models[name] = model
         imp = sorted(zip(feats, model.feature_importances_), key=lambda t: -t[1])[:15]
@@ -102,7 +106,8 @@ def train(dataset: str = DATASET_PATH, out: str = MODEL_PATH, exclude_names: boo
     os.makedirs(os.path.dirname(out), exist_ok=True)
     joblib.dump({"version": MODEL_VERSION, "extractor_version": EXTRACTOR_VERSION, "features": feats, "label_model": models["label"],
                  "structure_model": models.get("structure"), "n_rows": len(df), "n_designs": len(set(groups)),
-                 "trained_at": time.strftime("%Y-%m-%d %H:%M:%S"), "exclude_names": exclude_names}, out)
+                 "trained_at": time.strftime("%Y-%m-%d %H:%M:%S"), "exclude_names": exclude_names,
+                 "cv_label_f1": cv_label_f1, "cv_label_accuracy": cv_label_accuracy}, out)
     report = "\n".join(lines)
     with open(os.path.splitext(out)[0] + "_report.txt", "w", encoding="utf-8") as f:
         f.write(report)

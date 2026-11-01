@@ -57,3 +57,9 @@ node_modules/
 *.log
 frontend/openapi.json
 frontend/dist-landing/
+
+# SSL certificates for local development
+backend/cert.pem
+backend/key.pem
+cert.pem
+key.pem

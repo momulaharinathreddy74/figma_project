@@ -131,14 +131,15 @@ def merge(strict: bool = True) -> Tuple[List[dict], List[str]]:
     return rows, problems
 
 
-def write_dataset(rows: List[dict]) -> str:
-    os.makedirs(DATA_DIR, exist_ok=True)
+def write_dataset(rows: List[dict], path: Optional[str] = None) -> str:
+    path = path or DATASET_PATH
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     cols = CSV_COLS + ["label", "structure", "notes"]
-    with open(DATASET_PATH, "w", newline="", encoding="utf-8") as f:
+    with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
-    return DATASET_PATH
+    return path
 
 
 def _table(rows: List[dict]) -> str:

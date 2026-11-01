@@ -4,7 +4,10 @@ Used by POST /designs/{id}/generate.  It only reshapes what the generator alread
 tile positions come from validate_page.flow_positions (the same flow-order placement the
 validator uses), so a front end never has to place tiles itself.
 """
+import hashlib
+import itertools
 import re
+import uuid
 
 import regroup
 from .build_page import build_page_traced
@@ -293,6 +296,20 @@ def default_slide_id(design_id):
     return "G" + re.sub(r"[^0-9A-Za-z]", "", str(design_id or "")).upper()[-4:].rjust(4, "0")
 
 
+def stable_ids(seed):
+    """An id factory for build_page: the same seed gives the same ids in the same order, so a design that is generated again
+    gets the same pageId, tileIds and widgetIds (a data contract needs ids it can point at later).  Each id is a valid UUID
+    v4 (version and variant bits set), as validate_page requires.  Different seeds (design ids) give different ids."""
+    counter = itertools.count()
+
+    def next_id():
+        raw = bytearray(hashlib.sha256(("%s:%d" % (seed, next(counter))).encode("utf-8")).digest()[:16])
+        raw[6] = (raw[6] & 0x0F) | 0x40
+        raw[8] = (raw[8] & 0x3F) | 0x80
+        return str(uuid.UUID(bytes=bytes(raw)))
+    return next_id
+
+
 def generate(raw_document, classify_result, design_id=None, name=None, include_chrome=False, slide_id=None, title=None):
     """-> {"page", "report", "layout", "source", "flags", "unplaced"} for one design.
 
@@ -302,8 +319,9 @@ def generate(raw_document, classify_result, design_id=None, name=None, include_c
     raw_document, rg = regroup.prepare(raw_document)
     # an explicit slide id (exactly 5 characters) becomes contentId/slideId and the staticData labels follow it
     slide_id = slide_id or default_slide_id(design_id)
+    ids = {"id_factory": stable_ids(design_id)} if design_id not in (None, "") else {}      # no design id: random ids as before
     page, report, trace = build_page_traced(classify_result, raw_document, slide_id=slide_id, title=name,
-                                            include_chrome=include_chrome)
+                                            include_chrome=include_chrome, **ids)
     if title:
         page["title"] = title                       # an explicit title always wins over the name / header text
     report["regroup"] = regroup_report(rg, classify_result)

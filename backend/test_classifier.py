@@ -229,3 +229,13 @@ def test_real_page_chrome_and_small_cards_stay_whole():
     page = _n("page", "FRAME", 0, 0, 1000, 800, [card, _n("filler", "FRAME", 600, 90, 380, 300, [_t("ft", "Other panel", 610, 100)])])
     _, labels = _run(page, {"card": ("kpi_strip", 0.8, "single_widget", 0.8)})
     assert labels["card"] == "kpi_strip" and "a" not in labels
+
+
+def test_page_sized_wrapper_of_header_strip_and_content_area_is_looked_into():
+    # design 01 (healthcare1): main = header strip (widget_part) + content (container): only 1 of 2 kids is widget-like
+    answers = dict(KNOWN, main=("header", 0.39, "layout_container", 0.61), head=("header", 0.9, "widget_part", 0.22),
+                   content=("kpi_strip", 0.84, "layout_container", 0.31))
+    res, labels = _run(_page(), answers)
+    assert "main" not in labels and {"k0", "k1", "k2", "chart", "table"} <= set(labels)
+    assert next(s for s in res["skeleton"] if s["id"] == "main")["role"] == "container"
+    assert any(p["id"] == "head" for p in res["parts"])

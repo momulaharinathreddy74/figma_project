@@ -17,7 +17,7 @@ from layout_capture import attach_layout, _index_raw  # noqa: F401  (re-exported
 
 # Part of the classify-cache key (see classify_cache.py).  Bump it whenever the splitter, the
 # normalizer or the Jev prompt/model changes, so cached results are not reused for new behaviour.
-CLASSIFIER_VERSION = "3"
+CLASSIFIER_VERSION = "4"
 
 CONFIDENCE_THRESHOLD = 0.7
 
@@ -559,7 +559,16 @@ def classify_design(normalized_tree, raw_document=None, classify_fn=None):
                     record(node, "widget", depth, parent_id, index, {"stacked_table": True})
                     continue
                 widget_kids = [k for k, kr in zip(kids, kid_results) if _is_widget_like(k, kr)]
-                if len(widget_kids) >= MIN_WIDGET_CHILDREN:
+                # A page-sized wrapper whose only widget-like child is itself a container, the rest being fragments
+                # (a header strip Jev calls widget_part), is a content area, not one widget (design 01: main = header
+                # strip + content, so 1/2 widgets kept the whole 1224 x 1024 area as one "header").  The fragments
+                # stay in "parts".
+                wrapper = (len(widget_kids) == 1 and len(kids) >= MIN_WIDGET_CHILDREN
+                           and is_page_sized(node, kids)
+                           and cache[widget_kids[0]["id"]].get("structure") == "layout_container"
+                           and all(cache[k["id"]].get("structure") == "widget_part"
+                                   for k in kids if k not in widget_kids))
+                if len(widget_kids) >= MIN_WIDGET_CHILDREN or wrapper:
                     # COMMIT: this is a container, recurse.
                     res["role"] = "container"
                     res["commit"] = f"{len(widget_kids)}/{len(kids)} children are widgets"
