@@ -1,5 +1,6 @@
 # Python
 .venv/
+.venv311/
 __pycache__/
 *.pyc
 *.pyo
@@ -63,3 +64,12 @@ backend/cert.pem
 backend/key.pem
 cert.pem
 key.pem
+
+# Log files
+*.log
+backend/backend.log
+frontend/frontend.log
+
+# SSL certificates for local development
+backend/cert.pem
+backend/key.pem

@@ -13,3 +13,7 @@ typesafe-sdk
 # AI explanation of a component on hover (optional; needs GROQ_API_KEY or ANTHROPIC_API_KEY)
 groq
 anthropic
+
+# Mapping and sample data (data_synth/)
+openai
+apscheduler

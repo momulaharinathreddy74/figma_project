@@ -99,3 +99,14 @@ def mark_done(iid: str, reviewer: str, label_fine: str) -> None:
 def counts() -> Dict[str, int]:
     items = _load()
     return {"pending": sum(i["status"] == "pending" for i in items), "done": sum(i["status"] == "done" for i in items)}
+
+
+def drop_design(design_id: str) -> int:
+    """Take a design's pending items out of the queue (its reviewed items stay, they are training history);
+    -> how many were dropped."""
+    with _lock:
+        items = _load()
+        keep = [i for i in items if not (i["design_id"] == str(design_id) and i["status"] == "pending")]
+        if len(keep) != len(items):
+            _save(keep)
+        return len(items) - len(keep)

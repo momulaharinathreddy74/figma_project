@@ -2,6 +2,7 @@
 
 One document for the whole repository. It was written by reading the code in this checkout (not from memory of the older docs), and
 points to the source file for each claim. Where something could not be determined from the code it says **TODO: confirm**.
+Last reviewed 2026-11-13 (security notes in section 16 and new gaps in section 17).
 
 - Older, narrower docs still in the repo: `README.md`, `ARCHITECTURE.md`, `PROJECT_OVERVIEW.md`, `CHAT_SUMMARY.md`,
   `backend/AI_EXPLANATIONS.md`, `backend/SUPABASE_SETUP.md`, `backend/README_HTTPS.md`, `backend/feedback/README.md`,
@@ -33,6 +34,7 @@ points to the source file for each claim. Where something could not be determine
 19. [Glossary](#19-glossary)
 20. [Open questions (TODO: confirm)](#20-open-questions-todo-confirm)
 21. [Catalog export](#21-catalog-export-get-designsidcatalog)
+22. [Mapping and sample data](#22-mapping-and-sample-data)
 
 ---
 
@@ -241,6 +243,8 @@ All server settings are read from `backend/.env` (git-ignored).
 | `CLASSIFIER_BACKEND` | optional | `auto` (default) \| `jev` \| `jev_ml` \| `ml` \| `labels` |
 | `GROQ_API_KEY`, `GROQ_MODEL` | optional | hover AI; code default model `openai/gpt-oss-120b` (`AI_EXPLANATIONS.md` says `llama-3.3-70b-versatile`: TODO: confirm) |
 | `ANTHROPIC_API_KEY`, `COMPONENT_AI_MODEL` | optional | fallback AI provider; default model `claude-opus-5-5` |
+| `OPENAI_API_KEY`, `DATA_AI_MODEL` | for Mapping | step 1 of Mapping ([22](#22-mapping-and-sample-data)); default model `gpt-4o-mini`. Without `OPENAI_API_KEY` Mapping uses `GROQ_API_KEY` / `GROQ_MODEL` (Groq's OpenAI-compatible API); with neither, Understand answers 503 |
+| `MAPPING_REFRESH_MINUTES` | optional | Mapping: when set (e.g. `5`), a background job appends the next time step of values for every mapped design on that interval; unset = off. Also the length of one time bucket (default 60 s) |
 | `FEEDBACK_RETRAIN_AFTER` (25), `FEEDBACK_SAMPLE_FRAC` (0.15), `FEEDBACK_LABEL_MIN` / `FEEDBACK_STRUCT_MIN` (0.60), `FEEDBACK_TOLERANCE` (0.0), `FEEDBACK_SEED` (0) | optional | review-and-retrain loop (`backend/feedback/config.py`) |
 
 Front end: `BACKEND_URL` (dev proxy target, default `http://127.0.0.1:8001`).
@@ -268,12 +272,16 @@ The backend reads and writes the table named by `SUPABASE_TABLE` (default **`des
 `backend/setup_supabase.sql` creates `designs_new` with **both** `design_json` and `raw_json`. `supabase/schema.sql` and the SQL in `README.md`
 still create a table called `designs` with only `design_json`: use `designs_new` + `setup_supabase.sql` (TODO: confirm the live table).
 
+Mapping ([22](#22-mapping-and-sample-data)) adds three tables, created by the "Mapping and sample data" section of `backend/setup_supabase.sql`:
+`widget_metric_map` (one metric definition per widget), `metric_values` (the generated values) and `mapping_runs` (when each step last ran).
+
 ### 7.2 Local state (git-ignored unless noted)
 
 | Path | Holds |
 |---|---|
 | `backend/.cache/classify/<id>.json` | cached classifier result per design (key: design id + design hash + `CLASSIFIER_VERSION` + definitions hash) |
 | `backend/.cache/runs/<id>.json` | summary of the last generate run per design (counts and tile rectangles only) |
+| `backend/.cache/mapping/<id>.json` | Mapping step 1: the model's answer per design (key: design hash + `CLASSIFIER_VERSION`); `?refresh=true` replaces it |
 | `backend/.cache/baseline.json` | baseline for `python -m generator.compare` |
 | `backend/ml/models/component_clf.joblib` | live model path used by the code (**not present in this checkout**) |
 | `backend/component_clf.joblib` | tracked model file: version "1", extractor version "6", 72 designs, 1,224 rows, trained 2026-10-11 |
@@ -549,6 +557,10 @@ Routes are served at `/…` and also under `/api/…`. Interactive docs: `/docs`
 | `GET /designs/{id}/training-rows` | the same page, only this design's rows from its batch file; 404 until it is in a batch |
 | `POST /designs/{id}/review-queue`, `GET /review-queue`, `POST /review-queue/label` | components the model is unsure about, and a reviewer's label (`feedback/`) |
 | `GET /feedback/status`, `POST /feedback/retrain` | state of the human-label loop; force a gated retrain |
+| `GET /mapping`, `GET /designs/{id}/mapping` | Mapping: every design's status; one design's domain, widgets with definitions, confidence, reviewed flag, latest values, and `status` (when each step ran). Section 22 |
+| `POST /designs/{id}/mapping/understand` · `/generate` · `/apply` | Mapping's three steps: the model describes the metrics (`?refresh=true`), Python generates values (`?steps=12`), the page is built with them; 409 when run out of order. Section 22 |
+| `PUT /designs/{id}/mapping/{widget_id}`, `POST /designs/{id}/mapping/refresh`, `POST /designs/{id}/mapping` | correct one widget's metric (marked reviewed); append the next time step; all three steps in one call |
+| `GET /data/{metric_id}[?design_id=]` | the latest generated values of a metric (for a future Vista API data source) |
 | `GET /legacy` | old Backend Manager page (`static/dashboard.html`) |
 
 HTTP codes used: 200/202, 403 (the read-only base dataset), 404 (not found), 409 (model/extractor version, already reviewed, running job, trained batch), 422 (validation, nothing to generate), 500, 503 (no model).
@@ -571,10 +583,13 @@ HTTP codes used: 200/202, 403 (the read-only base dataset), 404 (not found), 409
 - **Score all:** generates every design and tabulates widgets, tiles, attention/info items, errors and time.
 - **Batches:** every batch with "n of 10 designs", its designs (View CSV, Rows, Remove), Train when a batch is full, the result of the last run, and **Base dataset (read-only)**. Designs join a batch
   from the Workspace review (a removed design can be put back here with Add back). The CSV drawer (`CsvGrid`) is shared with the Workspace.
+- **Mapping:** every design's mapping status (search, pages of 20, **Run all 3 steps**, **Open**); one design shows the three steps as numbered buttons
+  (**1 · Understand (GPT)**, **2 · Generate data (Python)**, **3 · Map to design**), the widget table (Edit corrects a metric), Refresh data, a live demo and the 12 × 12 panel with
+  the generated values. Section 22.
 - **Status:** `GET /health?deep=true`.
 
 **Structure:** `src/api.ts`, `types.ts`, `ops.ts` (Normalize/Classify/Generate wording), `review.ts` (report grouping), `format.ts`, `designs.ts`, `package.ts`,
-`labelReview.ts`, `batches.ts`, `componentPopover.ts`, `tileReview.ts` (tile state and review wording), `trainingRows.ts` (grid query and edit rules); `components/`, `hooks/` (`useBulk`, `usePlan`, `useScore`, `useHoverCard`, …), `figma/` (link form + hook),
+`labelReview.ts`, `batches.ts`, `componentPopover.ts`, `tileReview.ts` (tile state and review wording), `trainingRows.ts` (grid query and edit rules), `mapping.ts` (Mapping: step states, wording, the edit form); `components/`, `hooks/` (`useBulk`, `usePlan`, `useScore`, `useHoverCard`, …), `figma/` (link form + hook),
 `landing/` (marketing site: `/`, `/technicality`, `/limits`, `/about`). Pure logic has Vitest unit tests; there are no component or browser tests.
 
 **Deploying:** only the landing site is meant for a public host (`npm run build:landing` → `frontend/dist-landing/`). Never deploy the backend or the app.
@@ -716,6 +731,10 @@ Last run (Nov 2026, `typesafe-sdk` stubbed): backend 618 passed, 3 skipped; fron
 - **Secrets in git:** `.env` files are ignored, but `git ls-files` shows `figma-plugin/figma report generator/config.local.ts` and `config.local.js` as **tracked** despite
   the `.gitignore` rule (they hold the Supabase URL and publishable key). `backend/cert.pem` and `key.pem` exist locally and are ignored. Review and untrack the tracked files
   (TODO: confirm and rotate keys if they were pushed).
+- **Shared copy of the project (review 2026-11-13):** the copy in the project folder has **no `.gitignore` or `.dockerignore`**, and it contains `backend/key.pem`
+  (an RSA private key for a self-signed `CN=localhost` certificate, valid until 2027-10-29), `backend/cert.pem`, and `config.local.ts` with a live `sb_publishable_…` key.
+  Without `.dockerignore`, `COPY backend/ ./` in the `Dockerfile` also puts `key.pem` and any `backend/.env` into the image. Restore both ignore files before
+  sharing or building from this copy, and generate the certificate locally with `run_https.sh` instead of distributing it.
 - **HTTPS (local):** `backend/run_https.sh` generates a self-signed certificate; browsers show a warning (see `backend/README_HTTPS.md`).
 - Only the landing site may be deployed publicly (`frontend/dist-landing`).
 
@@ -724,6 +743,12 @@ Last run (Nov 2026, `typesafe-sdk` stubbed): backend 618 passed, 3 skipped; fron
 ## 17. Known limits and gaps
 
 From the code and the older docs:
+
+- **`POST /designs` writes the wrong column:** it inserts `design_json` (`backend/main.py:201`), but the plugin's table stores the tree in `raw_json`. Unless the table
+  also has a `design_json` column, the front end's *Paste JSON* save is rejected by Supabase. The fix is to write `raw_json` (reads already accept either column).
+- **Model file in the source tree:** `backend/component_clf.joblib` (15 MB binary) is kept beside the code; consider Git LFS or a release artifact.
+- **Repository size and clutter:** about 70 per-design CSVs each in `ml/data/candidates/` and `ml/data/jev/`, two dataset versions, and overlapping docs
+  (`README.md` 64 KB, this file 62 KB, `ARCHITECTURE.md`, `PROJECT_OVERVIEW.md`, `CHAT_SUMMARY.md`). Consider making this file the single reference and trimming the others.
 
 - **No Vista runtime** to confirm the output; `table` and image templates, label + bar pairs, chart `paletteColors`, annotation offsets and chip margins are unverified.
 - **Jev output varies between fresh runs**; results are cached per design, so reruns are stable until the design, `CLASSIFIER_VERSION` or definitions change.
@@ -791,7 +816,7 @@ From the code and the older docs:
 4. Production dependency pins and the intended Groq default model.
 5. Where the company guide (`handoff/docs/TARGET_FORMAT.md`) and the Vista runtime that reads `…/dashboard/…/page.json` are; no `dashboard.page.json` file exists in this repo.
 6. Whether the older mechanisms (the label editor's own data, the gated retrain, the feedback queue) are kept now that the Workspace review feeds batches, and whether `ml/data/batch_files/` and `batches.json` belong in git.
-7. Whether `config.local.ts` / `config.local.js` should be untracked and the keys rotated.
+7. Whether `config.local.ts` / `config.local.js` should be untracked and the keys rotated, and whether `backend/key.pem` / `cert.pem` were ever pushed.
 8. Whether logging, retries and a Jev call counter should be added, and the team's actual evaluation setup for benchmarks.
 
 ---
@@ -832,3 +857,66 @@ Component: `{node_id, label, confidence, tile_id, widget_id, metric_name, texts[
 ```bash
 curl -s http://127.0.0.1:8000/api/designs/<design_id>/catalog | python3 -m json.tool
 ```
+
+---
+
+## 22. Mapping and sample data
+
+No real data exists for the designs, so Mapping gives every data widget of a classified design a **metric** and **generated sample values**, stores them in Supabase and
+builds the page with them. **Every value is generated sample data, not real data**: the API says so in every Mapping answer, the report carries the notice and the app shows a
+"Sample data" badge wherever such values appear.
+
+### 22.1 Three steps
+
+| Step | What happens | Model call | Writes |
+|---|---|---|---|
+| **1 · Understand (GPT)** | `data_synth/context.py` lists every classified widget (type, every visible text in reading order, position and size, page title), read from the **stored** classification only (never Jev; 422 "classify it first"). `data_synth/infer.py` sends them all in **one** call (structured JSON, temperature 0.2), so the page shares one domain. The model only **describes** the data (`data_synth/schema.py`: KPI, bar/line series, donut or table, with unit, range, trend, categories / time axis / segments / columns, `confidence`, `assumptions`); it never writes numbers. The answer is validated and asked for once more if invalid. A widget with little text gets confidence below 0.6 | yes, cached per design hash + classifier version in `backend/.cache/mapping/<id>.json` (**Ask again** / `?refresh=true` ignores it) | `widget_metric_map` (rows a person reviewed are kept) |
+| **2 · Generate data (Python)** | `data_synth/generate.py` makes repeatable values from the definitions: the seed is a hash of design id, metric id, label and time bucket, values move gently from step to step. Rules: widgets with the same metric agree; a KPI with a chart's metric equals that chart's total; donut segments add up to exactly 100. **Time steps** (default 12, 2–60) sets the points of each time series | no | `metric_values` |
+| **3 · Map to design** | each mapped widget gets its metric's latest values; the page is built with `data=synthetic` (`generator/synthetic.py`): chart and donut `staticData`, the KPI headline in its own style ("$128.4k" → "$131.9k") and its change line, table rows. Filled widgets get `value_sources` = `"synthetic"` and the report a `sample_data` notice. Uses the stored classification and writes **no** run summary, so the Designs list is unchanged | no | `mapping_runs.applied_at` |
+
+Steps run in order: Generate data before Understand, or Map to design before Generate data, answers **409** ("Run Understand first" / "Generate data first"). `mapping_runs`
+keeps when each step last ran, so the app shows which are done after a reload; a step is **outdated** when an earlier step ran after it (re-running Understand makes steps 2
+and 3 outdated). **Edit** (a person's correction of one widget) marks the row reviewed, generates that metric again and makes step 3 outdated. **Refresh data** appends the next
+time step (every refresh is a new step, even several within one bucket: `mapping_runs.bucket`); the app maps to the design again when step 3 was done. The **live demo** does
+that every 10 s while the tab is visible. `MAPPING_REFRESH_MINUTES` runs the same refresh for every mapped design in the background (APScheduler, off unless set).
+
+Without a mapping, or without `?data=synthetic`, `POST /designs/{id}/generate` is exactly what it was.
+
+### 22.2 API (also under `/api`)
+
+| Method + path | Answer |
+|---|---|
+| `GET /mapping` | every design: `status` (`not_mapped` / `mapped` / `reviewed`), `mapped`, `reviewed`, `low_confidence`, `domain`, `last_refreshed` |
+| `GET /designs/{id}/mapping` | `domain`, `notice`, `last_refreshed`, `status: {understood_at, generated_at, applied_at, steps}`, `widgets[]` (tile title, label, widget type, metric id, definition, confidence, reviewed, low_confidence, the widget's latest values), `unmapped[]` |
+| `POST /designs/{id}/mapping/understand[?refresh=true]` | `{domain, widgets, unmapped, model: fresh/cached, cached, mapped, saved, kept_reviewed, took_ms, status}`; 404, 422 not classified, 503 no key, 502 invalid answer twice |
+| `POST /designs/{id}/mapping/generate[?steps=12]` | `{metrics, rows_written, steps, took_ms, status}`; 409 "Run Understand first"; 422 for steps outside 2–60 |
+| `POST /designs/{id}/mapping/apply` | the `POST /designs/{id}/generate` answer plus `mapping: [{widget_id, tile_id, metric_id, values_preview}]` and `status`; 409 before steps 1 or 2 |
+| `PUT /designs/{id}/mapping/{widget_id}` | body `{definition}` (validated like the model's answer: 422 with the reasons); 404 for a widget not on the page |
+| `POST /designs/{id}/mapping/refresh` | the next time step for every metric; 409 before Understand |
+| `POST /designs/{id}/mapping[?refresh=&steps=]` | all three steps in one call (kept for earlier callers) |
+| `GET /data/{metric_id}[?design_id=]` | the latest values `{label, value}`; 404 when there are none |
+| `POST /designs/{id}/generate?data=synthetic` | the page with the latest generated values (any other `data` value: 422) |
+
+### 22.3 Supabase setup (safe to re-run)
+
+Run the **"Mapping and sample data"** section at the end of `backend/setup_supabase.sql` in the SQL editor of the project in `SUPABASE_URL` (the project id is the first part of
+that URL). It drops nothing: tables are created if missing, every column the code writes is added if missing (so older versions of the tables are upgraded), the open policies
+are re-created and the last line (`notify pgrst, 'reload schema'`) makes the Supabase API see new columns at once. Run it again after pulling a version that adds columns.
+Until then every Mapping request answers **503** naming the missing columns and the project, e.g. *"Missing columns: widget_metric_map.label, widget_type; mapping_runs.bucket …
+in the SQL editor of Supabase project abcd…"*.
+
+### 22.4 Code
+
+| Path | Holds |
+|---|---|
+| `backend/data_synth/context.py` | the widgets of one design for the model (reuses `catalog_export`) |
+| `backend/data_synth/schema.py` | the definition format (pydantic) |
+| `backend/data_synth/infer.py` | the model call (OpenAI SDK; Groq fallback), validation, retry, cache; API keys are never logged or returned |
+| `backend/data_synth/generate.py` | the value generator and its rules |
+| `backend/data_synth/service.py` | the three steps, refresh, Edit, status, the views; `store.py` reads Supabase (and checks the schema); `scheduler.py` the optional background refresh |
+| `backend/generator/synthetic.py` | fills a built page with the values (only with a mapping) |
+| `frontend/src/components/MappingScreen.tsx`, `frontend/src/mapping.ts` | the Mapping tab; step states and wording (pure, Vitest) |
+| `backend/test_data_synth.py`, `backend/test_mapping_api.py`, `frontend/src/mapping.test.ts` | tests; the model is always stubbed |
+
+**Limits:** a table definition has no row names, so text cells read "Region / State 1", "Specialty 1", …; a KPI shows the generated total and change, other numbers on a card
+(for example "▲ 126 this quarter") are left as designed; values are per design (two designs with the same metric id do not share values).

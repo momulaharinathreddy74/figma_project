@@ -562,10 +562,14 @@ def classify_design(normalized_tree, raw_document=None, classify_fn=None):
                 # A page-sized wrapper whose only widget-like child is itself a container, the rest being fragments
                 # (a header strip Jev calls widget_part), is a content area, not one widget (design 01: main = header
                 # strip + content, so 1/2 widgets kept the whole 1224 x 1024 area as one "header").  The fragments
-                # stay in "parts".
-                wrapper = (len(widget_kids) == 1 and len(kids) >= MIN_WIDGET_CHILDREN
+                # stay in "parts".  The lone child also qualifies when it is itself page-sized, whatever Jev's
+                # structure answer (Design 03 - Member list: the content frame has its own surface and came back
+                # as single_widget 0.50, which kept the whole main area as one "header").
+                lone = widget_kids[0] if len(widget_kids) == 1 else None
+                wrapper = (lone is not None and len(kids) >= MIN_WIDGET_CHILDREN
                            and is_page_sized(node, kids)
-                           and cache[widget_kids[0]["id"]].get("structure") == "layout_container"
+                           and (cache[lone["id"]].get("structure") == "layout_container"
+                                or is_page_sized(lone, _candidates(lone)))
                            and all(cache[k["id"]].get("structure") == "widget_part"
                                    for k in kids if k not in widget_kids))
                 if len(widget_kids) >= MIN_WIDGET_CHILDREN or wrapper:

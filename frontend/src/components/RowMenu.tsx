@@ -7,6 +7,7 @@ export interface MenuItem {
   label: string;
   onSelect: () => void;
   disabled?: boolean;
+  danger?: boolean; // a destructive action: drawn in red, after a separator
 }
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -83,11 +84,14 @@ export function RowMenu({ label, items, disabled = false }: { label: string; ite
       {open && createPortal(
         <div ref={menu} className="menu" role="menu" aria-label={label} style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: "hidden" }}
           onKeyDown={onMenuKey} onClick={stop} onDoubleClick={stop} onMouseDown={stop}>
-          {items.map(it => (
-            <button key={it.id} type="button" role="menuitem" className="menu-item" disabled={it.disabled}
-              onClick={() => { close(); it.onSelect(); }}>
-              {it.label}
-            </button>
+          {items.map((it, i) => (
+            <span key={it.id} style={{ display: "contents" }}>
+              {it.danger && i > 0 && !items[i - 1].danger && <div className="menu-sep" role="separator" />}
+              <button type="button" role="menuitem" className={`menu-item${it.danger ? " danger" : ""}`} disabled={it.disabled}
+                onClick={() => { close(); it.onSelect(); }}>
+                {it.label}
+              </button>
+            </span>
           ))}
         </div>,
         document.body,

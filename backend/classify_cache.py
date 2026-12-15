@@ -98,3 +98,12 @@ def has_current(design_id, version, criteria_hash=None) -> bool:
         return False
     h = re.search(r'"criteria_hash": (null|"([^"]*)")', head)
     return criteria_hash is None or h is None or h.group(2) in (None, criteria_hash)
+
+
+def remove(design_id) -> bool:
+    """Delete the cached result of one design; -> True when a file was there."""
+    try:
+        os.remove(_path(design_id))
+        return True
+    except OSError:
+        return False

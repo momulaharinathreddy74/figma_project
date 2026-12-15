@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Download, Info, TriangleAlert } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, Info, Trash2, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BulkMsg, BulkOp, BulkState } from "../hooks/useBulk";
 import type { PlanState } from "../hooks/usePlan";
@@ -19,6 +19,7 @@ interface Props {
   onRun: (op: BulkOp) => void;
   onStop: () => void;
   onClear: () => void;
+  onDelete: () => void;
   onDismiss: () => void;
 }
 
@@ -103,7 +104,7 @@ function PkLine({ row, value, entry, locked, onPk }: {
 
 // Slides up from the bottom while rows are ticked. Top part: the package (where each design goes). Bottom bar: what to do
 // with the ticked designs.
-export function Tray({ rows, bulk, msg, shared, plan, pk, onShared, onPk, onRun, onStop, onClear, onDismiss }: Props) {
+export function Tray({ rows, bulk, msg, shared, plan, pk, onShared, onPk, onRun, onStop, onClear, onDelete, onDismiss }: Props) {
   const running = bulk.status === "running";
   const hidden = rows.length === 0;
   const [open, setOpen] = useState(true);
@@ -187,6 +188,9 @@ export function Tray({ rows, bulk, msg, shared, plan, pk, onShared, onPk, onRun,
           </div>
           <div className="tray-actions">
             <button type="button" className="btn btn-ghost" disabled={running} onClick={onClear}>Clear</button>
+            <button type="button" className="btn btn-stop" disabled={running} onClick={onDelete}>
+              <Trash2 size={16} aria-hidden="true" />Delete
+            </button>
             {op("normalize")}{op("classify")}{op("generate")}
             <button type="button" className="btn btn-primary" disabled={running} onClick={() => onRun("zip")}>
               {running && bulk.op === "zip" ? <Spinner /> : <Download size={16} aria-hidden="true" />}

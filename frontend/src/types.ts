@@ -517,3 +517,124 @@ export interface CatalogExport {
     texts: { node_id: string; text: string; is_sample: boolean; count?: number }[];
   }[];
 }
+
+// Mapping and sample data (PROJECT.md section 22): one metric per widget (widget_metric_map) and generated values behind it.
+export type MappingStatus = "not_mapped" | "mapped" | "reviewed";
+
+export interface MetricDefinition {
+  kind: "kpi" | "series" | "donut" | "table";
+  metric_id: string;
+  metric_name?: string;
+  unit?: string;
+  confidence: number;
+  assumptions?: string;
+  value_min?: number; // kpi, series
+  value_max?: number;
+  change_pct_range?: [number, number]; // kpi
+  chart?: "bar" | "line"; // series
+  categories?: string[] | null; // series: categories OR time_axis
+  time_axis?: { granularity: "hour" | "day" | "week" | "month" | "quarter" | "year"; count: number } | null;
+  trend?: "up" | "down" | "flat" | "seasonal";
+  segments?: string[]; // donut
+  columns?: { name: string; type: "text" | "number" | "percent" | "currency" | "date"; unit?: string | null }[]; // table
+  row_count?: number;
+}
+
+export interface MappingListRow {
+  design_id: string;
+  name: string | null;
+  classified: boolean | null;
+  status: MappingStatus;
+  mapped: number;
+  reviewed: number;
+  low_confidence: number;
+  domain: string | null;
+  last_refreshed: string | null;
+}
+
+export interface MappingList {
+  designs: MappingListRow[];
+  notice: string;
+}
+
+export interface MappedWidget {
+  widget_id: string;
+  tile_id: string | null;
+  tile_title: string | null;
+  label: string | null;
+  widget_type: string | null;
+  metric_id: string;
+  definition: MetricDefinition;
+  confidence: number | null;
+  reviewed: boolean;
+  low_confidence: boolean;
+  values: { label: string; value: number }[];
+}
+
+export interface UnmappedWidget {
+  widget_id: string;
+  tile_id: string | null;
+  tile_title: string | null;
+  label: string | null;
+  widget_type: string | null;
+  texts: string[];
+}
+
+// POST /designs/{id}/mapping (all three steps): the Understand summary plus the number of values written.
+export interface MappingRun {
+  domain: string;
+  model: "fresh" | "cached";
+  cached: boolean;
+  mapped: number;
+  saved: number;
+  kept_reviewed: string[];
+  took_ms: number;
+  values: number;
+}
+
+// When each Mapping step last ran (mapping_runs); null = never.
+export interface MappingRunStatus {
+  understood_at: string | null;
+  generated_at: string | null;
+  applied_at: string | null;
+  steps: number | null;
+}
+
+export interface DesignMapping {
+  design_id: string;
+  design_name: string | null;
+  domain: string | null;
+  notice: string;
+  last_refreshed: string | null;
+  status: MappingRunStatus;
+  widgets: MappedWidget[];
+  unmapped: UnmappedWidget[];
+  run?: MappingRun;
+}
+
+// POST /designs/{id}/mapping/understand, /generate, /apply
+export interface UnderstandResult {
+  domain: string;
+  model: "fresh" | "cached";
+  cached: boolean;
+  mapped: number;
+  saved: number;
+  kept_reviewed: string[];
+  took_ms: number;
+  widgets: MappedWidget[];
+  unmapped: UnmappedWidget[];
+  status: MappingRunStatus;
+}
+
+export interface GenerateDataResult {
+  metrics: number;
+  rows_written: number;
+  steps: number;
+  took_ms: number;
+  status: MappingRunStatus;
+}
+
+export interface ApplyResult extends GenerateResponse {
+  mapping: { widget_id: string; tile_id: string | null; metric_id: string; values_preview: string }[];
+  status: MappingRunStatus;
+}

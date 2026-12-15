@@ -1,5 +1,6 @@
 import { normalizeRow, normalizeRows } from "./designs";
 import type {
+  ApplyResult, DesignMapping, GenerateDataResult, MappingList, MetricDefinition, UnderstandResult,
   CatalogExport, ClassifyResponse, DeepHealth, DesignList, FigmaFramesResponse, FigmaImportResponse, GenerateResponse, LabelItem, LabelsResponse,
   NormalizeResponse,
   FeedbackStatus, QueueItem,
@@ -89,6 +90,7 @@ export const api = {
     const { data, ms } = await call<RawSavedDesign>(`/designs/${enc(id)}`);
     return { data: { ...data, data: normalizeRow(data.data) }, ms };
   },
+  deleteDesign: (id: string) => call<{ success: boolean; id: string }>(`/designs/${enc(id)}`, { method: "DELETE" }),
   saveDesign: async (body: { name: string; figma_node_id: string; design_json: unknown }): Promise<{ data: SaveResponse; ms: number }> => {
     const { data, ms } = await call<RawSaveResponse>("/designs", json(body));
     return { data: { ...data, data: normalizeRows(data.data ?? []) }, ms };
@@ -107,9 +109,10 @@ export const api = {
   normalize: (id: string) => call<NormalizeResponse>(`/designs/${enc(id)}/normalize`, { method: "POST" }),
   classify: (id: string, reclassify: boolean) =>
     call<ClassifyResponse>(`/designs/${enc(id)}/classify${reclassify ? "?reclassify=true" : ""}`, { method: "POST" }),
-  generate: (id: string, o: { reclassify: boolean; includeChrome: boolean; pkg?: PackageParams }) => {
+  generate: (id: string, o: { reclassify: boolean; includeChrome: boolean; pkg?: PackageParams; sampleData?: boolean }) => {
     const q = new URLSearchParams();
     if (o.reclassify) q.set("reclassify", "true");
+    if (o.sampleData) q.set("data", "synthetic");
     if (o.includeChrome) q.set("include_chrome", "true");
     for (const [k, v] of Object.entries(o.pkg ?? {})) if (v) q.set(k, v);
     const query = q.toString();
@@ -153,6 +156,23 @@ export const api = {
     call<Batch>(`/batches/designs/${enc(designId)}/dropped-rows`, { ...json({ node_ids: nodeIds }), method: "PUT" }),
   batchPlan: (batchId: number) => call<BatchPlan>(`/batches/${batchId}/plan`),
   trainBatch: (batchId: number, force = false) => call<{ started: boolean }>(`/batches/${batchId}/train`, json({ force })),
+  // Mapping (PROJECT.md section 22): the model maps each widget to a metric once per design (cached; refresh asks again),
+  // values are generated sample data. Correcting a widget marks it reviewed; refresh appends the next time step.
+  mappingList: () => call<MappingList>("/mapping", {}, 30000),
+  designMapping: (id: string) => call<DesignMapping>(`/designs/${enc(id)}/mapping`, {}, 30000),
+  // The three steps, one request each: 1 the model describes the metrics, 2 Python generates values, 3 the page is built.
+  mappingUnderstand: (id: string, refresh = false) =>
+    call<UnderstandResult>(`/designs/${enc(id)}/mapping/understand${refresh ? "?refresh=true" : ""}`, { method: "POST" }, 180000),
+  mappingGenerate: (id: string, steps: number) =>
+    call<GenerateDataResult>(`/designs/${enc(id)}/mapping/generate?steps=${steps}`, { method: "POST" }, 60000),
+  mappingApply: (id: string) => call<ApplyResult>(`/designs/${enc(id)}/mapping/apply`, { method: "POST" }, 60000),
+  // All three steps in one request (the list's "Run all 3 steps").
+  mapDesign: (id: string, refresh = false) =>
+    call<DesignMapping>(`/designs/${enc(id)}/mapping${refresh ? "?refresh=true" : ""}`, { method: "POST" }, 180000),
+  correctMapping: (id: string, widgetId: string, definition: MetricDefinition) =>
+    call<{ saved: unknown; values: number }>(`/designs/${enc(id)}/mapping/${enc(widgetId)}`, { ...json({ definition }), method: "PUT" }, 30000),
+  refreshMapping: (id: string) =>
+    call<{ design_id: string; values: number; last_refreshed: string | null }>(`/designs/${enc(id)}/mapping/refresh`, { method: "POST" }, 30000),
   packagePlan: (body: PackageBody) => call<PlanResponse>("/package/plan", json(body)),
 
   // The zip is built by the backend (company layout + summary.json); this only downloads it.

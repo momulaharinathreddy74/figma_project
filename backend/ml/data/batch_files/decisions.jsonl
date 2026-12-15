@@ -1,0 +1,17 @@
+{"design_id": "10", "node_id": "3:5012", "label": "other", "jev_label": "table", "source": "labels", "at": "2026-11-01 23:21:06"}
+{"design_id": "10", "node_id": "3:5155", "label": "other", "jev_label": "kpi_card", "source": "labels", "at": "2026-11-01 23:21:42"}
+{"design_id": "10", "node_id": "3:5155", "label": "kpi_card", "jev_label": "kpi_card", "source": "labels", "at": "2026-11-01 23:21:47"}
+{"design_id": "11", "node_id": "3:6039", "label": "kpi_card", "jev_label": "donut_chart", "source": "labels", "at": "2026-11-02 10:01:22"}
+{"design_id": "11", "node_id": "3:6124", "label": "table", "jev_label": "ranked_list", "source": "labels", "at": "2026-11-02 10:01:33"}
+{"design_id": "11", "node_id": "3:6074", "label": "chart", "jev_label": "line_chart", "source": "labels", "at": "2026-11-02 10:01:42"}
+{"design_id": "11", "node_id": "3:6074", "label": "kpi_card", "jev_label": "line_chart", "source": "labels", "at": "2026-11-02 10:01:47"}
+{"design_id": "11", "node_id": "3:6267", "label": "table", "jev_label": "promo_card", "source": "labels", "at": "2026-11-02 10:01:53"}
+{"design_id": "11", "node_id": "3:6267", "label": "kpi_card", "jev_label": "promo_card", "source": "labels", "at": "2026-11-02 10:01:58"}
+{"design_id": "11", "node_id": "3:6267", "label": "table", "jev_label": "promo_card", "source": "labels", "at": "2026-11-02 10:02:08"}
+{"design_id": "11", "node_id": "3:5917", "label": "kpi_card", "jev_label": "header", "source": "labels", "at": "2026-11-02 10:02:20"}
+{"design_id": "16", "node_id": "1:772", "label": "kpi_card", "jev_label": "kpi_card", "source": "labels", "at": "2026-11-02 14:49:26"}
+{"design_id": "16", "node_id": "1:778", "label": "kpi_card", "jev_label": "kpi_strip", "source": "labels", "at": "2026-11-02 14:49:41"}
+{"design_id": "16", "node_id": "1:956", "label": "table", "jev_label": "table", "source": "labels", "at": "2026-11-02 14:49:50"}
+{"design_id": "16", "node_id": "1:841", "label": "kpi_card", "jev_label": "bar_chart", "source": "labels", "at": "2026-11-02 14:49:55"}
+{"design_id": "16", "node_id": "1:1110", "label": "other", "jev_label": "kpi_card", "source": "labels", "at": "2026-11-02 14:49:58"}
+{"design_id": "16", "node_id": "1:1110", "label": "kpi_card", "jev_label": "kpi_card", "source": "labels", "at": "2026-11-02 14:50:01"}

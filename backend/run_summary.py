@@ -91,3 +91,12 @@ def load(design_id):
     except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) and data.get("design_id") == str(design_id) else None
+
+
+def remove(design_id) -> bool:
+    """Delete the saved run summary of one design; -> True when a file was there."""
+    try:
+        os.remove(_path(design_id))
+        return True
+    except OSError:
+        return False

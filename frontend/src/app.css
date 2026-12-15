@@ -40,6 +40,8 @@ input::placeholder { color: var(--ink-muted); }
 .btn-ghost:hover:not(:disabled) { background: var(--canvas); color: var(--ink); }
 .btn-stop { border-color: var(--failed); color: var(--failed); }
 .btn-stop:hover:not(:disabled) { background: var(--failed-bg); }
+.btn-danger { border-color: var(--failed); background: var(--failed); color: #fff; }
+.btn-danger:hover:not(:disabled) { filter: brightness(0.92); }
 .btn-open { border-color: var(--accent); color: var(--accent); }
 .btn-open:hover:not(:disabled) { background: var(--accent-soft); }
 .btn-mono { font: var(--weight-regular) var(--text-xs)/1 var(--font-mono); }
@@ -240,6 +242,8 @@ input::placeholder { color: var(--ink-muted); }
   text-align: left; font: var(--weight-regular) var(--text-md)/1 var(--font-sans); cursor: pointer; }
 .menu-item:hover:not(:disabled) { background: var(--canvas); }
 .menu-item:focus-visible { outline-offset: -2px; background: var(--canvas); }
+.menu-item.danger { color: var(--failed); }
+.menu-sep { height: 1px; margin: 4px 0; background: var(--line); }
 .toasts { position: fixed; z-index: 50; right: var(--space-4); bottom: calc(var(--tray-h, 0px) + var(--space-5)); display: flex; flex-direction: column;
   align-items: flex-end; gap: var(--space-2); pointer-events: none; transition: bottom var(--dur-tray) ease-out; }
 .toast { pointer-events: auto; display: flex; align-items: center; gap: 10px; max-width: min(420px, calc(100vw - 32px)); padding: 10px 8px 10px 14px;

@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, type PackageParams } from "./api";
 import { AddDesignScreen } from "./components/AddDesignScreen";
 import { BatchesScreen } from "./components/BatchesScreen";
+import { ConfirmDelete } from "./components/ConfirmDelete";
 import { DesignsScreen } from "./components/DesignsScreen";
 import { JsonDrawer } from "./components/JsonDrawer";
 import { Logo } from "./components/Logo";
+import { MappingScreen } from "./components/MappingScreen";
 import { ScoreScreen } from "./components/ScoreScreen";
 import { StatusScreen } from "./components/StatusScreen";
 import { Toasts } from "./components/Toasts";
@@ -25,12 +27,12 @@ import { noSelection, selectedInOrder } from "./selection";
 import { loadPageSize, type ListState, type RowOp, type ViewState } from "./state";
 import type { DesignRow, GenResult } from "./types";
 
-type Screen = "designs" | "workspace" | "add" | "score" | "batches" | "status";
+type Screen = "designs" | "workspace" | "add" | "score" | "batches" | "mapping" | "status";
 
 const TABS: [Exclude<Screen, "workspace">, string][] = [
-  ["designs", "Designs"], ["add", "Add design"], ["score", "Score all"], ["batches", "Batches"], ["status", "Status"],
+  ["designs", "Designs"], ["add", "Add design"], ["score", "Score all"], ["batches", "Batches"], ["mapping", "Mapping"], ["status", "Status"],
 ];
-const SCREEN_TITLE: Record<Exclude<Screen, "workspace">, string> = { designs: "Designs", add: "Add design", score: "Score all", batches: "Batches", status: "Status" };
+const SCREEN_TITLE: Record<Exclude<Screen, "workspace">, string> = { designs: "Designs", add: "Add design", score: "Score all", batches: "Batches", mapping: "Mapping", status: "Status" };
 const PAST: Record<OpName, string> = { normalize: "Normalized", classify: "Classified", generate: "Generated" };
 
 // An operation that finished is shown as "Updating…" until the list has been read again; then the row speaks for itself.
@@ -149,6 +151,32 @@ export default function App() {
 
   const onShared = (s: Shared) => { setShared(s); saveShared(s); };
   const onPk = (id: string, patch: Partial<PkValues>) => setPk(p => ({ ...p, [id]: { ...(p[id] ?? emptyPk()), ...patch } }));
+  // Delete: the dialog asks first, then the designs go one by one (DELETE /designs/{id}). The ones that went are taken out
+  // of the list and the selection at once; any that failed stay in the dialog with the reason, to try again or cancel.
+  const [del, setDel] = useState<{ ids: string[]; busy: boolean; error: string } | null>(null);
+  const askDelete = (ids: string[]) => { if (!bulkRunning && ids.length) setDel({ ids, busy: false, error: "" }); };
+  const runDelete = async () => {
+    if (!del) return;
+    setDel({ ...del, busy: true, error: "" });
+    const gone: string[] = [];
+    const failed: { id: string; message: string }[] = [];
+    for (const id of del.ids) {
+      try { await api.deleteDesign(id); gone.push(id); }
+      catch (e) {
+        if (e instanceof ApiError && e.status === 404) gone.push(id); // already gone: that is what was asked
+        else failed.push({ id, message: e instanceof Error ? e.message : String(e) });
+      }
+    }
+    const drop = <T,>(rec: Record<string, T>) => Object.fromEntries(Object.entries(rec).filter(([k]) => !gone.includes(k)));
+    setList(l => ({ ...l, designs: l.designs.filter(d => !gone.includes(d.id)), total: l.total == null ? null : Math.max(0, l.total - gone.length) }));
+    setView(v => ({ ...v, selected: new Set([...v.selected].filter(id => !gone.includes(id))), anchor: v.anchor && gone.includes(v.anchor) ? null : v.anchor }));
+    setRowOps(drop); setResults(drop); setOutputs(drop); setPk(drop);
+    if (gone.length) toast(gone.length === 1 ? `Deleted ${find(gone[0])?.name || "design"}` : `Deleted ${plural(gone.length, "design", "designs")}`);
+    if (failed.length) setDel({ ids: failed.map(f => f.id), busy: false, error: `Couldn’t delete ${plural(failed.length, "design", "designs")}. ${failed[0].message}` });
+    else setDel(null);
+    refreshSoon();
+  };
+
   const clearSelection = () => { if (!bulkRunning) { setView(v => ({ ...v, ...noSelection() })); resetBulk(); } };
 
   const go = (s: Screen) => {
@@ -186,7 +214,7 @@ export default function App() {
       <main className="main">
         {screen === "designs" && (
           <DesignsScreen list={list} view={view} setView={setView} rowOps={rowOps} bulkRunning={bulkRunning} drawerOpen={!!drawer}
-            onRefresh={() => void loadList()} onRowOp={runRowOp} onOpen={open} onViewJson={id => setDrawer({ id, fromList: true })}
+            onRefresh={() => void loadList()} onRowOp={runRowOp} onOpen={open} onViewJson={id => setDrawer({ id, fromList: true })} onDelete={askDelete}
             onAdd={() => go("add")} onScore={() => go("score")} />
         )}
         {screen === "workspace" && ws && (
@@ -201,14 +229,20 @@ export default function App() {
         {screen === "add" && <AddDesignScreen add={add} figma={figma} onOpen={open} />}
         {screen === "score" && <ScoreScreen score={score} designCount={list.designs.length} onRun={runScore} onStop={stopScore} onOpen={open} />}
         {screen === "batches" && <BatchesScreen designs={list.designs} onOpen={open} />}
+        {screen === "mapping" && <MappingScreen onOpenDesign={open} />}
         {screen === "status" && <StatusScreen conn={conn} onTest={testConn} />}
       </main>
 
       {screen === "designs" && (
         <Tray rows={selectedIds.map(id => find(id)).filter((d): d is DesignRow => !!d)} bulk={bulk} msg={bulkMsg} shared={shared} plan={plan} pk={pk}
-          onShared={onShared} onPk={onPk} onRun={runBulk} onStop={stopBulk} onClear={clearSelection} onDismiss={() => setBulkMsg(null)} />
+          onShared={onShared} onPk={onPk} onRun={runBulk} onStop={stopBulk} onClear={clearSelection} onDelete={() => askDelete(selectedIds)} onDismiss={() => setBulkMsg(null)} />
       )}
       <Toasts toasts={toasts} onDismiss={dismissToast} />
+
+      {del && (
+        <ConfirmDelete rows={del.ids.map(id => find(id) ?? ({ id, name: null } as DesignRow))} busy={del.busy} error={del.error}
+          onConfirm={() => void runDelete()} onCancel={() => setDel(null)} />
+      )}
 
       {drawer && dd && (
         <JsonDrawer key={dd.id} id={dd.id} name={dd.name || "Untitled"} nodeId={dd.figma_node_id ?? "–"} onClose={closeDrawer}

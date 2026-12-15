@@ -12,6 +12,7 @@ import uuid
 import regroup
 from .build_page import build_page_traced
 from .oversized import oversized_widgets
+from .synthetic import apply_synthetic
 from .validate_page import flow_positions
 
 LOW_CONFIDENCE = 0.7          # same threshold the classifier uses for needs_review
@@ -69,6 +70,7 @@ VALUE_SOURCE_TEXT = {
     "relative": "relative chart values (tallest bar = 100): fewer than 2 usable axis ticks",
     "placeholder": "placeholder chart values: line/area paths carry only bounding boxes",
     "none": "no chart values found: values are zero",
+    "synthetic": "All values are generated sample data, not real data.",
 }
 
 INFO_PATTERN = re.compile(r"digit-roll|joined number|digit string", re.I)
@@ -310,7 +312,8 @@ def stable_ids(seed):
     return next_id
 
 
-def generate(raw_document, classify_result, design_id=None, name=None, include_chrome=False, slide_id=None, title=None):
+def generate(raw_document, classify_result, design_id=None, name=None, include_chrome=False, slide_id=None, title=None,
+             synthetic=None):
     """-> {"page", "report", "layout", "source", "flags", "unplaced"} for one design.
 
     classify_result is classify_design()'s dict ({"widgets", "parts", "skeleton"}).  A flat frame is regrouped
@@ -324,6 +327,8 @@ def generate(raw_document, classify_result, design_id=None, name=None, include_c
                                             include_chrome=include_chrome, **ids)
     if title:
         page["title"] = title                       # an explicit title always wins over the name / header text
+    if synthetic:                                   # {widget_id: {definition, values}} from data_synth.store.load_mapped
+        apply_synthetic(page, report, synthetic)
     report["regroup"] = regroup_report(rg, classify_result)
     layout = build_layout(page, report, trace, oversized_widgets(trace["components"], raw_document.get("document", raw_document), trace["page_box"]))
     source = build_source(trace, layout)

@@ -5,7 +5,7 @@ import time
 from typing import Optional
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -16,9 +16,13 @@ import regroup
 import classify_cache
 import run_summary
 from generator.package import (build_zip, plan_entries, plan_problems, relative_target, summary_row,
-                               validate_shared, validate_target)
+                               validate_shared, validate_target, default_target, write_page, DEFAULT_OUT)
 from classifier import CLASSIFIER_VERSION, definitions_hash, classify_design as split_and_classify
 from generator.service import generate as generate_page
+from data_synth.store import load_mapped
+from data_synth import scheduler as mapping_scheduler, service as mapping
+from data_synth.context import build_context
+from data_synth.infer import InferenceError, MissingKey, cache_key as mapping_cache_key
 
 load_dotenv()
 
@@ -393,6 +397,40 @@ def get_all_designs(limit: int = 100, offset: int = 0):
             status_code=500,
             detail=str(e)
         )
+
+# -------------------------
+# Delete a saved design
+# -------------------------
+
+@app.delete("/designs/{design_id}")
+def delete_design(design_id: str):
+    """Delete a design row and what this backend keeps for it alone: the classifier cache, the last-run summary and
+    its pending review-queue items.  Training data (labelled rows, batches, reviewed queue items) is left as it is,
+    so a deleted design does not change what the model was or will be trained on.  404 when there is no such row."""
+    try:
+        found = supabase.table(SUPABASE_TABLE).select("id").eq("id", design_id).execute().data
+        if not found:
+            raise HTTPException(status_code=404, detail="Design not found")
+        deleted = supabase.table(SUPABASE_TABLE).delete().eq("id", design_id).execute().data
+        if not deleted:
+            # PostgREST answers 200 with no rows when Row Level Security has no DELETE policy for this key, so the
+            # row is still there.  Say so instead of reporting a delete that did not happen.
+            raise HTTPException(status_code=403, detail=(
+                f"Supabase did not delete the design: the {SUPABASE_TABLE} table has no DELETE policy for this key. "
+                "Run backend/allow_delete.sql in the Supabase SQL editor, then try again."))
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    try:
+        from feedback import queue as fb_queue
+        queued = fb_queue.drop_design(design_id)
+    except Exception:                             # the ML extras are optional; the row is gone either way
+        queued = 0
+    return {"success": True, "id": design_id,
+            "removed": {"classify_cache": classify_cache.remove(design_id), "last_run": run_summary.remove(design_id),
+                        "queue_items": queued}}
+
 
 def _with_design_json(row: dict) -> dict:
     """Saved rows keep the Figma tree in `design_json` (this backend's POST /designs, the old plugin) or in
@@ -1135,13 +1173,14 @@ def feedback_retrain(body: FeedbackRetrainBody = FeedbackRetrainBody()):
 # Generate Vista page.json (normalize -> classify -> generator)
 # -------------------------
 
-def _generate_one(design_id, row, reclassify=False, include_chrome=False, slide_id=None, title=None, backend=None):
+def _generate_one(design_id, row, reclassify=False, include_chrome=False, slide_id=None, title=None, backend=None,
+                  data=None):
     """classify (cached when valid) -> generate for one saved design row; 422 when there is nothing to
     generate (such results are not cached).  Returns generate()'s result plus "classifier".  Whatever the outcome,
     a summary of the run is saved (run_summary), so the design list can show where each design stands."""
     started = time.perf_counter()
     try:
-        out = _generate_one_run(design_id, row, reclassify, include_chrome, slide_id, title, backend)
+        out = _generate_one_run(design_id, row, reclassify, include_chrome, slide_id, title, backend, data)
     except Exception as e:
         run_summary.store(run_summary.failure(design_id, getattr(e, "detail", e), (time.perf_counter() - started) * 1000))
         raise
@@ -1149,15 +1188,16 @@ def _generate_one(design_id, row, reclassify=False, include_chrome=False, slide_
     return out
 
 
-def _generate_one_run(design_id, row, reclassify, include_chrome, slide_id, title, backend=None):
+def _generate_one_run(design_id, row, reclassify, include_chrome, slide_id, title, backend=None, data=None):
     raw_json = row["design_json"]
     result, status, token = _classify_cached(design_id, raw_json, reclassify, backend)
     if not result["widgets"]:
         raise HTTPException(status_code=422, detail=(
             "The classifier returned no components for this design (a flat or ungrouped frame?), "
             "so there is nothing to generate. Not cached."))
+    synthetic = load_mapped(supabase, design_id) if data == "synthetic" else None
     out = generate_page(raw_json, result, design_id=design_id, name=row.get("name"),
-                        include_chrome=include_chrome, slide_id=slide_id, title=title)
+                        include_chrome=include_chrome, slide_id=slide_id, title=title, synthetic=synthetic)
     if not out["page"]["widgets"]:
         raise HTTPException(status_code=422, detail=(
             f"The generator produced 0 widgets from {len(result['widgets'])} classified component(s) "
@@ -1170,7 +1210,8 @@ def _generate_one_run(design_id, row, reclassify, include_chrome, slide_id, titl
 @app.post("/designs/{design_id}/generate")
 def generate_design(design_id: str, reclassify: bool = False, include_chrome: bool = False,
                     slide_id: Optional[str] = None, title: Optional[str] = None, subject_area: Optional[str] = None,
-                    topic: Optional[str] = None, slide_name: Optional[str] = None, classifier: Optional[str] = None):
+                    topic: Optional[str] = None, slide_name: Optional[str] = None, classifier: Optional[str] = None,
+                    data: Optional[str] = None):
     """Returns {page, report, layout, source, flags, unplaced, classifier}: the page.json, the
     generator's review report, one layout entry per tile (flow-order cell position, widget type, title,
     source node ids, flag), the classified boxes with the frame size, the flags split into "attention"
@@ -1182,13 +1223,17 @@ def generate_design(design_id: str, reclassify: bool = False, include_chrome: bo
     lowercase / kebab-case; the response then names the target path) package the page for the Vista static API.
     ?include_chrome=true keeps the page chrome (sidebar, filter bars, search, pagination)
     in the tiles; by default components labelled sidebar_nav, filter_bar, search_bar or pagination (page chrome) are left out and the grid reflows.
+    ?data=synthetic fills every widget that has a widget_metric_map row with its metric's latest metric_values
+    (POST /designs/{id}/synthesize first); those widgets get value_sources "synthetic".
     422 when there is nothing to generate; such results are not cached."""
     try:
         problems = validate_target(slide_id, subject_area, topic, slide_name)
+        if data not in (None, "", "synthetic"):
+            problems.append("data must be 'synthetic' or left out")
         if problems:
             raise HTTPException(status_code=422, detail="; ".join(problems))
         out = _generate_one(design_id, _fetch_design_row(design_id), reclassify, include_chrome, slide_id, title,
-                            classifier)
+                            classifier, data or None)
         if subject_area and topic and slide_name:       # where `python -m generator.package` would write it
             out["target_path"] = relative_target(subject_area, topic, slide_name)
         return out
@@ -1198,6 +1243,233 @@ def generate_design(design_id: str, reclassify: bool = False, include_chrome: bo
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# -------------------------
+# Mapping and sample data (data_synth/, PROJECT.md section 22)
+# -------------------------
+
+def _mapping_inputs(design_id: str, classifier: Optional[str] = None):
+    """(row, stored classification, generated page in memory) for Mapping, exactly as the catalog reads them: the STORED
+    classification only (never Jev), 404 for an unknown design, 422 when it was never classified.  Nothing is written."""
+    row = _fetch_design_row(design_id)
+    raw_json = row["design_json"]
+    result = _stored_classification(design_id, raw_json, _backend(classifier))
+    if result is None or not result.get("widgets"):
+        raise HTTPException(status_code=422, detail="This design has not been classified yet: classify it first "
+                            "(Mapping never calls the classifier).")
+    generated = generate_page(raw_json, result, design_id=design_id, name=row.get("name"))
+    return row, result, generated
+
+
+def _mapping_context(design_id: str):
+    """(row, context, generated) for a classified design; 404 / 422 as _mapping_inputs."""
+    row, result, generated = _mapping_inputs(design_id)
+    return row, build_context(design_id, row.get("name"), row["design_json"], result, generated), generated
+
+
+def _mapping_db_errors(e: Exception):
+    """Supabase errors as readable HTTP errors.  Row-level security without policies (42501) and missing tables or columns
+    (42P01 / 42703 / PGRST204 / PGRST205) mean the "Mapping and sample data" SQL has not been run in THIS project: the 503
+    names the exact missing columns and the project id (the first part of SUPABASE_URL)."""
+    info = e.args[0] if e.args and isinstance(e.args[0], dict) else {}
+    code = getattr(e, "code", None) or info.get("code")
+    msg = getattr(e, "message", None) or info.get("message") or str(e)
+    if code not in ("42501", "42P01", "42703", "PGRST204", "PGRST205"):
+        return HTTPException(status_code=500, detail=str(e))
+    from data_synth.store import missing_schema, schema_text
+    import urllib.parse
+    project = (urllib.parse.urlparse(SUPABASE_URL or "").hostname or "").split(".")[0] or "of SUPABASE_URL"
+    try:
+        missing = missing_schema(supabase)
+    except Exception:
+        missing = {}
+    what = f"Missing columns: {schema_text(missing)}." if missing else f"Supabase refused the request ({msg})."
+    return HTTPException(status_code=503, detail=f"Supabase is not set up for Mapping. {what} Run the \"Mapping and sample "
+                         f"data\" section of backend/setup_supabase.sql (safe to re-run) in the SQL editor of Supabase "
+                         f"project {project}.")
+
+
+@app.get("/mapping")
+def list_mapping():
+    """Every saved design with its mapping status: not_mapped / mapped / reviewed (every row reviewed), how many widgets are
+    mapped, reviewed and low-confidence (< 0.6, not reviewed), the page domain and when values were last written."""
+    try:
+        designs = (supabase.table(SUPABASE_TABLE).select("id,name,figma_node_id,created_at")
+                   .order("created_at", desc=True).range(0, 499).execute().data or [])
+        designs = [_with_state(d) for d in designs]
+        return {"designs": mapping.list_view(supabase, designs), "notice": mapping.NOTICE}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise _mapping_db_errors(e)
+
+
+def _mapping_call(fn):
+    """Run one Mapping step with the errors the routes share: 503 no API key, 502 invalid model answer, 409 a step run out
+    of order, 503 Supabase not set up (with the missing columns), 500 anything else."""
+    try:
+        return fn()
+    except HTTPException:
+        raise
+    except MissingKey as e:
+        raise HTTPException(status_code=503, detail=str(e))
+    except InferenceError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    except (mapping.NotUnderstood, mapping.NoValues) as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except Exception as e:
+        raise _mapping_db_errors(e)
+
+
+def _understand(design_id, refresh):
+    row, context, generated = _mapping_context(design_id)
+    key = mapping_cache_key(classify_cache.design_hash(row["design_json"]), CLASSIFIER_VERSION)
+    run = mapping.understand(supabase, design_id, context, key, refresh_cache=refresh)
+    return row, context, generated, run
+
+
+def _apply(design_id):
+    """The page built with the stored classification (never Jev) and the latest values; no run summary is written, so
+    the Designs list is unchanged.  -> generate's response plus `mapping` and `status`."""
+    row, result, _ = _mapping_inputs(design_id)                    # 404 unknown design, 422 not classified
+    mapped = mapping.values_for_page(supabase, design_id)          # 409 before Understand / Generate data
+    out = generate_page(row["design_json"], result, design_id=design_id, name=row.get("name"), synthetic=mapped)
+    mapping.mark_applied(supabase, design_id)
+    return {**out, "classifier": "stored", "mapping": mapping.bindings(mapped, out),
+            "status": mapping.get_status(supabase, design_id)}
+
+
+@app.post("/designs/{design_id}/mapping/understand")
+def mapping_understand(design_id: str, refresh: bool = False):
+    """Step 1 · Understand: ONE model call with every widget of the classified design (type, visible texts, position, page
+    title); the metric definitions it returns are stored in widget_metric_map (rows a person reviewed are kept).  No values
+    are generated.  Cached per design hash and classifier version; ?refresh=true asks again.  -> {domain, widgets, model,
+    cached, took_ms, ...}.  404 unknown design, 422 not classified, 503 no OPENAI_API_KEY (or GROQ_API_KEY)."""
+    def run():
+        row, context, generated, info = _understand(design_id, refresh)
+        view = mapping.design_view(supabase, design_id, row.get("name"), context, generated)
+        return {**info, "widgets": view["widgets"], "unmapped": view["unmapped"], "status": view["status"]}
+    return _mapping_call(run)
+
+
+@app.post("/designs/{design_id}/mapping/generate")
+def mapping_generate(design_id: str, steps: int = Query(12, ge=2, le=60)):
+    """Step 2 · Generate data: the deterministic Python generator writes values for every stored definition (no model
+    call).  ?steps= sets the points of each time series (default 12; category charts, donuts and tables keep their size).
+    -> {metrics, rows_written, steps, took_ms, status}.  404 unknown design, 409 "Run Understand first"."""
+    def run():
+        _fetch_design_row(design_id)
+        out = mapping.generate_values(supabase, design_id, steps=steps)
+        return {**out, "status": mapping.get_status(supabase, design_id)}
+    return _mapping_call(run)
+
+
+@app.post("/designs/{design_id}/mapping/apply")
+def mapping_apply(design_id: str):
+    """Step 3 · Map to design: each mapped widget gets its metric's latest values and the page is built with
+    data=synthetic.  -> the same shape as POST /designs/{id}/generate plus `mapping` [{widget_id, tile_id, metric_id,
+    values_preview}] and `status`.  404 unknown design, 422 not classified, 409 "Run Understand first" / "Generate data
+    first"."""
+    return _mapping_call(lambda: _apply(design_id))
+
+
+@app.post("/designs/{design_id}/mapping")
+def map_design(design_id: str, refresh: bool = False, steps: int = Query(12, ge=2, le=60)):
+    """All three steps in a row (kept for earlier callers): Understand (?refresh=true asks the model again), Generate data
+    (?steps=), Map to design.  -> the same as GET /designs/{id}/mapping plus `run` (the Understand summary with the number
+    of values written)."""
+    def run():
+        row, context, generated, info = _understand(design_id, refresh)
+        gen_out = mapping.generate_values(supabase, design_id, steps=steps)
+        _apply(design_id)
+        view = mapping.design_view(supabase, design_id, row.get("name"), context, generated)
+        return {**view, "run": {**info, "values": gen_out["rows_written"]}}
+    return _mapping_call(run)
+
+
+@app.get("/designs/{design_id}/mapping")
+def get_design_mapping(design_id: str):
+    """The page domain and every mapped widget: tile title, label, Vista widget type, metric id, definition, confidence,
+    reviewed, low_confidence and the latest values; `unmapped` lists the widgets without a metric.  404 unknown design.
+    A design that is not classified still answers (without tile titles and unmapped widgets)."""
+    try:
+        try:
+            row, context, generated = _mapping_context(design_id)
+        except HTTPException as e:
+            if e.status_code != 422:
+                raise
+            row, context, generated = _fetch_design_row(design_id), None, None
+        return mapping.design_view(supabase, design_id, row.get("name"), context, generated)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise _mapping_db_errors(e)
+
+
+class MappingEdit(BaseModel):
+    definition: dict
+
+
+@app.put("/designs/{design_id}/mapping/{widget_id}")
+def correct_mapping(design_id: str, widget_id: str, body: MappingEdit):
+    """Correct one widget's metric definition (validated like the model's answer: 422 with the reasons).  The row is
+    marked reviewed, so a later POST /mapping keeps it, and that metric's values are generated again.  404 unknown design
+    or a widget id that is not on the page."""
+    from pydantic import ValidationError
+    try:
+        row, context, generated = _mapping_context(design_id)
+        widget = next((w for w in context["widgets"] if w.get("widget_id") == widget_id), None)
+        if widget is None:
+            raise HTTPException(status_code=404, detail="This widget is not on the design's page.")
+        try:
+            saved, written = mapping.correct(supabase, design_id, widget, body.definition)
+        except ValidationError as e:
+            raise HTTPException(status_code=422, detail=e.errors(include_url=False, include_context=False))
+        return {"saved": saved, "values": len(written)}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise _mapping_db_errors(e)
+
+
+@app.post("/designs/{design_id}/mapping/refresh")
+def refresh_mapping(design_id: str):
+    """Append the next time step of values for every mapped metric of the design (what the scheduler does), with the time
+    steps of the last Generate data.  404 unknown design, 409 "Run Understand first"."""
+    def run():
+        _fetch_design_row(design_id)
+        written = mapping.refresh(supabase, design_id)
+        if not written:
+            raise mapping.NotUnderstood("Run Understand first: this design has no metric definitions yet.")
+        return {"design_id": design_id, "values": len(written), "last_refreshed": mapping.last_refreshed(supabase, design_id),
+                "status": mapping.get_status(supabase, design_id)}
+    return _mapping_call(run)
+
+
+@app.get("/data/{metric_id}")
+def get_metric_data(metric_id: str, design_id: Optional[str] = None):
+    """The latest generated values of one metric ({label, value}), for a future Vista API data source; ?design_id= narrows it
+    to one design.  404 when there are none.  Every value is generated sample data."""
+    try:
+        values = mapping.latest(supabase, metric_id, design_id)
+    except Exception as e:
+        raise _mapping_db_errors(e)
+    if not values:
+        raise HTTPException(status_code=404, detail=f"No values for metric {metric_id!r}.")
+    return {"metric_id": metric_id, "design_id": design_id, "notice": mapping.NOTICE,
+            "values": [{"label": k, "value": v} for k, v in values.items()]}
+
+
+@app.on_event("startup")
+def _start_mapping_refresh():
+    """Only when MAPPING_REFRESH_MINUTES is set: refresh every mapped design on that interval (data_synth/scheduler.py)."""
+    mapping_scheduler.start(lambda: supabase)
+
+
+@app.on_event("shutdown")
+def _stop_mapping_refresh():
+    mapping_scheduler.stop()
 
 
 # -------------------------

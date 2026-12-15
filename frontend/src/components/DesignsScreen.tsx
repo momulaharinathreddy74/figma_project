@@ -24,6 +24,7 @@ interface Props {
   onRowOp: (id: string, op: OpName) => void;
   onOpen: (id: string) => void;
   onViewJson: (id: string) => void;
+  onDelete: (ids: string[]) => void;
   onAdd: () => void;
   onScore: () => void;
 }
@@ -261,6 +262,7 @@ export function DesignsScreen(p: Props) {
                     items={[
                       ...(["normalize", "classify", "generate"] as OpName[]).map(name => ({ id: name, label: OP_VERB[name], onSelect: () => p.onRowOp(d.id, name) })),
                       { id: "json", label: "View JSON", onSelect: () => p.onViewJson(d.id) },
+                      { id: "delete", label: "Delete", danger: true, onSelect: () => p.onDelete([d.id]) },
                     ]} />
                 </div>
               </div>

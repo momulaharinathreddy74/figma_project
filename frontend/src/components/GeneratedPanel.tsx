@@ -3,6 +3,7 @@ import { placePopover } from "../componentPopover";
 import { useHoverCard } from "../hooks/useHoverCard";
 import type { GenerateResponse, ReviewState } from "../types";
 import type { Target } from "../review";
+import { hasSampleData, sampleWidgetIds, tileValueLines } from "../mapping";
 import { tileComponents, tileIsFlagged, tileState } from "../tileReview";
 import { Spinner } from "./Spinner";
 import { TilePopover } from "./ComponentPopover";
@@ -20,19 +21,28 @@ interface Props {
   reviewError?: string;
   onReviewTile?: (tileId: string | null) => void;
   onChoose?: (nodeId: string, label: string) => void;
+  sampleLive?: boolean; // sample data is on and the panel asks for new values every few seconds
 }
 
 // The 12 x 12 page. Every tile sits where layout[] says (col, row, cols, rows); nothing is placed here.
-export function GeneratedPanel({ res, busy, selected, onSelect, designId, review = null, reviewTile = null, saving = null, reviewError = "", onReviewTile, onChoose }: Props) {
+export function GeneratedPanel({ res, busy, selected, onSelect, designId, review = null, reviewTile = null, saving = null, reviewError = "", onReviewTile, onChoose, sampleLive = false }: Props) {
   const frame = res?.source.frame;
   const gridRef = useRef<HTMLDivElement>(null);
   const card = useHoverCard<{ x: number; y: number; w: number; h: number }>(res);
   const rectOf = (el: HTMLElement) => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
+  const sampleIds = sampleWidgetIds(res);
   return (
     <section aria-labelledby="gen-h" className="panel">
       <div className="panel-head">
         <h2 id="gen-h">Generated (12 x 12)</h2>
-        <span>{res ? (res.layout.length === 1 ? "1 tile" : `${res.layout.length} tiles`) : ""}</span>
+        <span className="gen-meta">
+          {hasSampleData(res) && (
+            <span className={`sample-badge${sampleLive ? " live" : ""}`} title={sampleLive ? "Generated sample values, refreshed every few seconds" : "Generated sample values, not real data"}>
+              <span className="dot" aria-hidden="true" />Sample data
+            </span>
+          )}
+          <span>{res ? (res.layout.length === 1 ? "1 tile" : `${res.layout.length} tiles`) : ""}</span>
+        </span>
       </div>
       <div className="col-nums" aria-hidden="true">
         {Array.from({ length: 12 }, (_, i) => <span key={i}>{i + 1}</span>)}
@@ -44,8 +54,9 @@ export function GeneratedPanel({ res, busy, selected, onSelect, designId, review
             const types = t.widget_types.join(" + ") || "widget";
             const rs = tileState(t.tile_id, res.source.boxes, review);
             const amber = tileIsFlagged(t, rs);
+            const values = t.widget_ids.some(w => sampleIds.has(w)) ? tileValueLines(res, t, Math.max(1, t.rows * 2 - 1)) : [];
             return (
-              <button key={t.tile_id} data-tile={t.tile_id} aria-pressed={on} className={`tile${amber ? " flag" : ""}${on ? " on" : ""}${t.rows === 1 ? " short" : ""}`}
+              <button key={t.tile_id} data-tile={t.tile_id} aria-pressed={on} className={`tile${values.length ? " sample" : ""}${amber ? " flag" : ""}${on ? " on" : ""}${t.rows === 1 ? " short" : ""}`}
                 style={{ gridColumn: `${t.col + 1} / span ${t.cols}`, gridRow: `${t.row + 1} / span ${t.rows}` }}
                 onClick={() => { onSelect({ kind: "tile", id: t.tile_id }); if (rs === "pending") onReviewTile?.(reviewTile === t.tile_id ? null : t.tile_id); }}
                 onMouseEnter={designId ? e => card.show(t.tile_id, rectOf(e.currentTarget)) : undefined} onMouseLeave={designId ? card.hide : undefined}
@@ -56,7 +67,10 @@ export function GeneratedPanel({ res, busy, selected, onSelect, designId, review
                   {!amber && rs === "reviewed" && <span className="review done">Reviewed</span>}
                 </span>
                 <span className="title">{t.title || types}</span>
-                {t.rows > 1 && t.lines.length > 0 && (
+                {values.length > 0 && (
+                  <span className="lines values" aria-label="Sample values">{values.map((l, i) => <span key={i}>{l}</span>)}</span>
+                )}
+                {values.length === 0 && t.rows > 1 && t.lines.length > 0 && (
                   <span className="lines">{t.lines.map((l, i) => <span key={i}>{l}</span>)}</span>
                 )}
               </button>

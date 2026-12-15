@@ -59,6 +59,11 @@ class _Query:
         self.count_mode = count
         return self
 
+    def delete(self):
+        self.db.calls.append(("delete",))
+        self.deleting = True
+        return self
+
     def eq(self, col, val):
         self.col, self.val = col, val
         return self
@@ -75,6 +80,11 @@ class _Query:
         rows = self.db.rows
         if self.col is not None:
             rows = [r for r in rows if str(r.get(self.col)) == str(self.val)]      # PostgREST casts the text to the column type (id 52 matches "52")
+        if getattr(self, "deleting", False):
+            if getattr(self.db, "rls_blocks_delete", False):              # RLS without a DELETE policy: 200, no rows
+                return _Result([])
+            self.db.rows = [r for r in self.db.rows if r not in rows]
+            return _Result(rows)
         total = len(rows) if self.count_mode == "exact" else None        # PostgREST counts before the range is applied
         if self.window:
             rows = rows[self.window[0]:self.window[1] + 1]
@@ -164,6 +174,42 @@ def test_design_list_stays_paginated_without_design_json(client):
     selects = [c[1] for c in client.db.calls if c[0] == "select"]
     assert selects and "design_json" not in selects[-1]
     assert ("range", 0, 499) in client.db.calls                  # limit capped at 500, offset floored at 0
+
+
+def test_delete_removes_the_row_and_its_cached_files(client, monkeypatch, tmp_path):
+    from feedback import config as fb_config
+    import run_summary
+    queue_path = tmp_path / "review_queue.json"
+    queue_path.write_text(json.dumps([
+        {"id": DESIGN_ID + "|1", "design_id": DESIGN_ID, "status": "pending"},
+        {"id": DESIGN_ID + "|2", "design_id": DESIGN_ID, "status": "done"},          # reviewed: training history, kept
+        {"id": "other|1", "design_id": "other", "status": "pending"},
+    ]))
+    monkeypatch.setattr(fb_config, "QUEUE_PATH", str(queue_path))
+    assert client.post(f"/designs/{DESIGN_ID}/generate").status_code == 200       # leaves a cache file and a run summary
+    assert classify_cache.has_current(DESIGN_ID, main.CLASSIFIER_VERSION) and run_summary.load(DESIGN_ID)
+
+    r = client.delete(f"/api/designs/{DESIGN_ID}")
+    assert r.status_code == 200
+    assert r.json()["removed"] == {"classify_cache": True, "last_run": True, "queue_items": 1}
+    assert client.db.rows == []
+    assert not classify_cache.has_current(DESIGN_ID, main.CLASSIFIER_VERSION) and run_summary.load(DESIGN_ID) is None
+    assert [i["id"] for i in json.loads(queue_path.read_text())] == [DESIGN_ID + "|2", "other|1"]
+    assert client.get(f"/designs/{DESIGN_ID}").status_code == 404
+
+
+def test_delete_of_an_unknown_id_is_a_404_and_deletes_nothing(client):
+    r = client.delete("/designs/no-such-design")
+    assert r.status_code == 404
+    assert ("delete",) not in client.db.calls and len(client.db.rows) == 1
+
+
+def test_delete_blocked_by_supabase_rls_is_an_error_and_keeps_the_cache(client):
+    assert client.post(f"/designs/{DESIGN_ID}/generate").status_code == 200
+    client.db.rls_blocks_delete = True
+    r = client.delete(f"/designs/{DESIGN_ID}")
+    assert r.status_code == 403 and "allow_delete.sql" in r.json()["detail"]
+    assert len(client.db.rows) == 1 and classify_cache.has_current(DESIGN_ID, main.CLASSIFIER_VERSION)
 
 
 # ---------------------------------------------------------------------------
